@@ -1,7 +1,9 @@
 import { useState, useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { SearchInput } from '@/components/shared/SearchInput'
+import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { downloadXlsx } from '@/lib/xlsx-export'
 import { classesApi } from '@/api/classes.api'
 import { trainersApi } from '@/api/trainers.api'
 import { formatDateTime, formatCurrency } from '@/lib/utils'
@@ -9,7 +11,7 @@ import type { GymClass } from '@/types/class.types'
 import type { TrainerProfile } from '@/types/trainer.types'
 import {
   CalendarDays, Users, Zap, CheckCircle2, XCircle,
-  Clock, DollarSign, TrendingUp, BarChart2,
+  Clock, DollarSign, TrendingUp, BarChart2, Download,
 } from 'lucide-react'
 
 const STATUS_CFG: Record<string, { label: string; cls: string }> = {
@@ -212,6 +214,21 @@ export default function ClassesReportPage() {
               <option value="all">All types</option>
               {CLASS_TYPES.map(t => <option key={t} value={t} className="capitalize">{t}</option>)}
             </select>
+            <Button size="sm" variant="outline" disabled={filtered.length === 0} onClick={() => {
+              const rows: (string | number)[][] = [
+                ['Class Name', 'Type', 'Trainer', 'Start Time', 'Enrolled', 'Max Capacity', 'Fill Rate %', 'Price', 'Status'],
+                ...filtered.map(cls => {
+                  const name = trainerMap.get(cls.trainer_id ?? 0) ?? '—'
+                  const enrolled = cls.current_enrollment ?? 0
+                  const capacity = cls.max_capacity ?? 0
+                  const fill = capacity > 0 ? Math.round((enrolled / capacity) * 100) : 0
+                  return [cls.name, cls.class_type, name, formatDateTime(cls.start_time), enrolled, capacity, fill, cls.is_free ? 'Free' : ((cls as any).price ?? 0), cls.status]
+                }),
+              ]
+              downloadXlsx('classes-report.xlsx', 'Classes', rows)
+            }}>
+              <Download className="h-4 w-4" /> Export XLSX
+            </Button>
           </div>
         </div>
 

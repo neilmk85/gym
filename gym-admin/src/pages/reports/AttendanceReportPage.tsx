@@ -14,6 +14,7 @@ import {
   LayoutList,
   TableProperties,
 } from 'lucide-react'
+import { downloadXlsx } from '@/lib/xlsx-export'
 import { trainersApi } from '@/api/trainers.api'
 import type { TrainerProfile, TrainerSchedule } from '@/types/trainer.types'
 import { getTrainerSalary } from '@/lib/service-types'
@@ -932,6 +933,23 @@ export default function AttendanceReportPage() {
         {/* Export */}
         <Button size="icon" variant="outline" className="border-0 shadow-none h-7 w-7" onClick={() => downloadCSV(filteredSummaries, month, year)} disabled={filteredSummaries.length === 0} title="Export CSV">
           <Download className="h-3.5 w-3.5" />
+        </Button>
+        <Button size="sm" variant="outline" className="gap-1 h-7 text-xs" disabled={filteredSummaries.length === 0}
+          onClick={() => {
+            const monthName = MONTH_NAMES[month - 1]
+            downloadXlsx(`trainer-attendance-${monthName}-${year}.xlsx`, 'Attendance', [
+              ['Name', 'Specialization', 'Days Present', 'Total Hours', 'Avg Hours/Day', 'Attendance %'],
+              ...filteredSummaries.map(r => [
+                trainerName(r.trainer),
+                r.trainer.specialization ?? r.trainer.designation ?? 'Trainer',
+                r.presentDays,
+                +r.totalHours.toFixed(2),
+                r.presentDays > 0 ? +(r.totalHours / r.presentDays).toFixed(2) : 0,
+                r.attendancePct,
+              ]),
+            ])
+          }}>
+          XLSX
         </Button>
       </div>
 

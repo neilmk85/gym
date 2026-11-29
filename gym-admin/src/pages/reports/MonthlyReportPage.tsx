@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { SearchInput } from '@/components/shared/SearchInput'
 import { Skeleton } from '@/components/ui/skeleton'
+import { downloadXlsx } from '@/lib/xlsx-export'
 import { attendanceApi } from '@/api/attendance.api'
 import { bookingsApi } from '@/api/bookings.api'
 import { membersApi } from '@/api/members.api'
@@ -24,6 +25,7 @@ import {
   Dumbbell,
   ExternalLink,
   Clock,
+  Download,
 } from 'lucide-react'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -440,6 +442,24 @@ export default function MonthlyReportPage() {
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
+              <Button size="sm" variant="outline" disabled={filtered.length === 0}
+                onClick={() => {
+                  const monthStr = `${year}-${String(month + 1).padStart(2, '0')}`
+                  const rows: (string | number)[][] = [
+                    ['Member', 'Code', 'Present Days', 'Check-ins', 'PT Sessions', 'Last Visit'],
+                    ...filtered.map(r => [
+                      `${r.member.user.first_name} ${r.member.user.last_name}`,
+                      r.member.member_code ?? '',
+                      r.presentDays.size,
+                      r.checkIns.length,
+                      r.ptSessions.length,
+                      r.lastVisit ? r.lastVisit.slice(0, 10) : '',
+                    ]),
+                  ]
+                  downloadXlsx(`monthly-report-${monthStr}.xlsx`, 'Attendance', rows)
+                }}>
+                <Download className="w-3.5 h-3.5" /> Export XLSX
+              </Button>
             </div>
           </div>
         </div>

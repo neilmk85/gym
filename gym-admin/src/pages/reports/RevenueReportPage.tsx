@@ -8,10 +8,12 @@ import { paymentsApi } from '@/api/payments.api'
 import { QUERY_KEYS } from '@/lib/constants'
 import { formatCurrency, formatDate, formatDateTime } from '@/lib/utils'
 import type { Payment } from '@/types/payment.types'
+import { Button } from '@/components/ui/button'
+import { downloadXlsx } from '@/lib/xlsx-export'
 import {
   TrendingUp, IndianRupee, ArrowDownLeft, Receipt,
   CreditCard, Banknote, Smartphone, Building, ChevronDown,
-  ArrowUpRight, Minus, Search, ChevronLeft, ChevronRight, Calendar,
+  ArrowUpRight, Minus, Search, ChevronLeft, ChevronRight, Calendar, Download,
 } from 'lucide-react'
 
 // ── Date presets ──────────────────────────────────────────────────────────────
@@ -242,6 +244,13 @@ export default function RevenueReportPage() {
                 )}
               </div>
               <CSVExportButton endpoint="/reports/revenue" params={{ from, to }} filename={`revenue-report-${from}-${to}.csv`} />
+              <Button size="sm" variant="outline" disabled={byMethod.length === 0}
+                onClick={() => downloadXlsx(`revenue-report-${from}-to-${to}.xlsx`, 'By Method', [
+                  ['Method', 'Transactions', 'Revenue (₹)'],
+                  ...byMethod.map(r => [r.method, r.count, r.amount]),
+                ])}>
+                <Download className="h-4 w-4" /> Export XLSX
+              </Button>
             </div>
           </div>
         </div>

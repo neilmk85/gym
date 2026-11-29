@@ -9,10 +9,11 @@ import { plansApi } from '@/api/plans.api'
 import { formatCurrency, formatDate } from '@/lib/utils'
 import type { Subscription } from '@/types/subscription.types'
 import type { Plan } from '@/types/plan.types'
+import { downloadXlsx } from '@/lib/xlsx-export'
 import {
   CreditCard, ChevronLeft, ChevronRight,
   CheckCircle2, XCircle, PauseCircle, Clock,
-  Users, TrendingUp, AlertTriangle, RefreshCw,
+  Users, TrendingUp, AlertTriangle, RefreshCw, Download,
 } from 'lucide-react'
 
 const PER_PAGE = 25
@@ -228,6 +229,20 @@ export default function MembershipsReportPage() {
               <option value="cancelled">Cancelled</option>
               <option value="expired">Expired</option>
             </select>
+            <Button size="sm" variant="outline" disabled={subs.length === 0}
+              onClick={() => {
+                const rows: (string | number)[][] = [
+                  ['Member', 'Plan', 'Start Date', 'End Date', 'Days Left', 'Auto-Renew', 'Status'],
+                  ...subs.map(s => {
+                    const dl = daysLeft(s.end_date)
+                    const planName = planMap.get(s.plan_id)?.name ?? s.plan?.name ?? `Plan #${s.plan_id}`
+                    return [memberName(s), planName, formatDate(s.start_date), formatDate(s.end_date), dl, s.auto_renew ? 'Yes' : 'No', s.status]
+                  }),
+                ]
+                downloadXlsx('memberships-report.xlsx', 'Memberships', rows)
+              }}>
+              <Download className="h-4 w-4" /> Export XLSX
+            </Button>
           </div>
         </div>
 

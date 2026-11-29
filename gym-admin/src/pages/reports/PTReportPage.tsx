@@ -9,10 +9,11 @@ import { ptApi, type MemberPTPackage } from '@/api/pt.api'
 import { trainersApi } from '@/api/trainers.api'
 import { commissionApi } from '@/api/commission.api'
 import { formatCurrency, formatDate } from '@/lib/utils'
+import { downloadXlsx } from '@/lib/xlsx-export'
 import {
   Dumbbell, ChevronLeft, ChevronRight,
   Users, TrendingUp, CheckCircle2, AlertTriangle,
-  UserCheck, Timer,
+  UserCheck, Timer, Download,
 } from 'lucide-react'
 
 const PER_PAGE = 20
@@ -144,6 +145,16 @@ export default function PTReportPage() {
           <TrendingUp className="w-4 h-4 text-muted-foreground" />
           <p className="font-semibold text-sm">Trainer Breakdown</p>
           <span className="ml-auto text-xs text-muted-foreground">{trainerRows.length} trainers</span>
+          <Button size="sm" variant="outline" disabled={trainerRows.length === 0}
+            onClick={() => downloadXlsx('pt-report.xlsx', 'Trainer Breakdown', [
+              ['Trainer', 'Clients', 'Packages', 'Revenue', 'Sessions Sold', 'Done', 'Remaining', '% Done'],
+              ...trainerRows.map(r => {
+                const pct = r.sessionsTotal > 0 ? Math.round((r.sessionsUsed / r.sessionsTotal) * 100) : 0
+                return [r.name, r.clientCount, r.packages, r.revenue, r.sessionsTotal, r.sessionsUsed, r.sessionsTotal - r.sessionsUsed, pct]
+              }),
+            ])}>
+            <Download className="h-4 w-4" /> Export XLSX
+          </Button>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">

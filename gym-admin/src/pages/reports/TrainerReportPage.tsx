@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
+import { downloadXlsx } from '@/lib/xlsx-export'
 import {
   Dumbbell, Users, TrendingUp, CheckCircle2, Timer,
-  ArrowLeft, AlertTriangle, ChevronDown, Wallet, Clock,
+  ArrowLeft, AlertTriangle, ChevronDown, Wallet, Clock, Download,
 } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { Card, CardContent } from '@/components/ui/card'
@@ -294,6 +295,16 @@ export default function TrainerReportPage() {
                 <Input type="date" value={to} onChange={e => setTo(e.target.value)} className="h-8 w-32 text-xs" />
               </>
             )}
+            <Button size="sm" variant="outline" disabled={displayedRows.length === 0}
+              onClick={() => downloadXlsx(`trainer-${trainerId}-report.xlsx`, 'Members', [
+                ['Member', 'Packages', 'Amount Paid', 'Amount Earned', 'Sessions Sold', 'Done', 'Remaining'],
+                ...displayedRows.map(r => [
+                  r.name, r.packages.length, r.totalPaid, r.totalEarned,
+                  r.sessionsSold, r.sessionsUsed, r.sessionsSold - r.sessionsUsed,
+                ]),
+              ])}>
+              <Download className="h-4 w-4" /> Export XLSX
+            </Button>
           </div>
         </div>
         <div className="overflow-x-auto">

@@ -5,6 +5,7 @@ import { SearchInput } from '@/components/shared/SearchInput'
 import { Card } from '@/components/ui/card'
 import { billingApi, type Invoice } from '@/api/billing.api'
 import { formatCurrency, formatDate } from '@/lib/utils'
+import { downloadXlsx } from '@/lib/xlsx-export'
 import {
   Receipt, ChevronLeft, ChevronRight,
   TrendingUp, FileText, DollarSign,
@@ -440,6 +441,24 @@ export default function GSTReportPage() {
                   >
                     <span className="font-medium">Tally Import CSV</span>
                     <span className="text-xs text-gray-400">TallyPrime / Tally ERP 9 voucher format</span>
+                  </button>
+                  <div className="my-1 border-t border-gray-100" />
+                  <button
+                    onClick={() => {
+                      const rows: (string | number | null)[][] = [
+                        ['Invoice #', 'Date', 'Customer', 'GSTIN', 'Taxable Amount', 'Tax Amount', 'Total', 'Status'],
+                        ...filtered.map(inv => {
+                          const total = (inv.taxable_amount ?? 0) + (inv.tax_amount ?? 0)
+                          return [inv.invoice_number ?? '', inv.issue_date.slice(0, 10), inv.buyer_name ?? '', inv.buyer_gstin ?? '', inv.taxable_amount ?? 0, inv.tax_amount ?? 0, total, inv.status]
+                        }),
+                      ]
+                      downloadXlsx(`GST-report-${from}-to-${to}.xlsx`, 'GST Report', rows)
+                      setExportOpen(false)
+                    }}
+                    className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-teal-50 flex flex-col gap-0.5"
+                  >
+                    <span className="font-medium">Export XLSX</span>
+                    <span className="text-xs text-gray-400">Excel spreadsheet format</span>
                   </button>
                 </div>
               )}

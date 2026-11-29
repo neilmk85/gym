@@ -6,9 +6,11 @@ import { CSVExportButton } from '@/components/shared/CSVExportButton'
 import { Card, CardContent } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
+import { Button } from '@/components/ui/button'
+import { downloadXlsx } from '@/lib/xlsx-export'
 import { reportsApi } from '@/api/reports.api'
 import { QUERY_KEYS } from '@/lib/constants'
-import { Users, TrendingUp, UserCheck } from 'lucide-react'
+import { Users, TrendingUp, UserCheck, Download } from 'lucide-react'
 
 function getDefaultDates() {
   const to = new Date()
@@ -49,11 +51,27 @@ export default function MembersReportPage() {
         title="Members Report"
         subtitle="Member growth and demographics"
         actions={
-          <CSVExportButton
-            endpoint="/reports/members"
-            params={{ from, to }}
-            filename={`members-report-${from}-${to}.csv`}
-          />
+          <div className="flex items-center gap-2">
+            <CSVExportButton
+              endpoint="/reports/members"
+              params={{ from, to }}
+              filename={`members-report-${from}-${to}.csv`}
+            />
+            <Button size="sm" variant="outline" disabled={dailyBreakdown.length === 0}
+              onClick={() => {
+                const rows: (string | number)[][] = [
+                  ['Date', 'New Members', 'Churned', 'Net'],
+                  ...dailyBreakdown.map(row => {
+                    const r = row as { date?: string; new_members?: number; churned?: number }
+                    const net = (r.new_members ?? 0) - (r.churned ?? 0)
+                    return [r.date ?? '', r.new_members ?? 0, r.churned ?? 0, net]
+                  }),
+                ]
+                downloadXlsx(`members-report-${from}-to-${to}.xlsx`, 'Members', rows)
+              }}>
+              <Download className="h-4 w-4" /> Export XLSX
+            </Button>
+          </div>
         }
       />
 

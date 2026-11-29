@@ -8,9 +8,10 @@ import { plansApi } from '@/api/plans.api'
 import { reportsApi, type SubscriptionReport } from '@/api/reports.api'
 import { formatCurrency } from '@/lib/utils'
 import type { Plan } from '@/types/plan.types'
+import { downloadXlsx } from '@/lib/xlsx-export'
 import {
   Package2, Zap, Ban, Users, CalendarDays,
-  Layers, DollarSign, Clock4, CheckCircle2, XCircle,
+  Layers, DollarSign, Clock4, CheckCircle2, XCircle, Download,
 } from 'lucide-react'
 
 export default function PackagesReportPage() {
@@ -112,6 +113,17 @@ export default function PackagesReportPage() {
               {pkgLoading ? 'Loading…' : `${filteredPkgs.length} package${filteredPkgs.length !== 1 ? 's' : ''}`}
             </p>
             <SearchInput placeholder="Search packages…" value={pkgSearch} onChange={setPkgSearch} className="w-56" />
+            <Button size="sm" variant="outline" disabled={filteredPkgs.length === 0}
+              onClick={() => downloadXlsx('packages-report.xlsx', 'PT Packages', [
+                ['Package Name', 'Sessions', 'Validity (days)', 'Price (₹)', 'Per Session (₹)', 'Status'],
+                ...filteredPkgs.map(p => [
+                  p.name, p.sessions, p.validity_days ?? '',
+                  p.price, p.sessions > 0 ? Math.round(p.price / p.sessions) : '',
+                  p.is_active ? 'Active' : 'Inactive',
+                ]),
+              ])}>
+              <Download className="h-4 w-4" /> Export XLSX
+            </Button>
           </div>
 
           <div className="overflow-x-auto">
