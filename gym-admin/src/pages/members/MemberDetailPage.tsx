@@ -851,47 +851,40 @@ export default function MemberDetailPage() {
             </span>
           </button>
         }
-        statLayout="inline"
+        statLayout="grid"
         stats={[
           {
-            label: 'Status',
-            value: m?.membership_status
-              ? m.membership_status.charAt(0).toUpperCase() + m.membership_status.slice(1)
-              : '—',
-            sub: 'membership',
-          },
-          {
             label: 'Plan',
-            value: plan?.name ?? '—',
-            sub: plan?.type ?? 'subscription',
+            value: subsLoading ? '…' : plan?.name ?? '—',
+            sub: plan?.type ? plan.type.charAt(0).toUpperCase() + plan.type.slice(1) : undefined,
           },
           {
-            label: 'Start Date',
+            label: 'Active Since',
             value: subsLoading ? '…' : activeSub?.start_date ? formatDate(activeSub.start_date) : '—',
-            sub: 'plan start',
           },
           {
-            label: 'End Date',
+            label: 'Expires',
             value: (() => {
               if (subsLoading) return '…'
               if (!activeSub?.end_date) return '—'
               const daysLeft = Math.ceil((new Date(activeSub.end_date).setHours(0,0,0,0) - new Date().setHours(0,0,0,0)) / 86400000)
-              const cls = daysLeft < 0 ? 'text-red-500' : daysLeft <= 7 ? 'text-red-500' : daysLeft <= 30 ? 'text-amber-600' : 'text-emerald-600'
+              const cls = daysLeft < 0 ? 'text-red-500 font-bold' : daysLeft <= 7 ? 'text-red-500 font-bold' : daysLeft <= 30 ? 'text-amber-600 font-bold' : 'text-emerald-600 font-bold'
               return <span className={cls}>{formatDate(activeSub.end_date)}</span>
             })(),
-            sub: 'plan expiry',
+            sub: (() => {
+              if (subsLoading || !activeSub?.end_date) return undefined
+              const daysLeft = Math.ceil((new Date(activeSub.end_date).setHours(0,0,0,0) - new Date().setHours(0,0,0,0)) / 86400000)
+              return daysLeft < 0 ? `Expired ${Math.abs(daysLeft)} days ago` : daysLeft === 0 ? 'Expires today' : `${daysLeft} days remaining`
+            })(),
           },
           {
-            label: 'Fees Paid',
-            value: subsLoading ? '…' : activeSub?.plan?.price_amount != null
+            label: 'Amount Paid',
+            value: subsLoading ? '…' : activeSub?.final_amount != null
+              ? `₹${(activeSub.final_amount as number).toLocaleString('en-IN')}`
+              : activeSub?.plan?.price_amount != null
               ? `₹${(activeSub.plan.price_amount as number).toLocaleString('en-IN')}`
               : '—',
-            sub: 'membership fee',
-          },
-          {
-            label: 'BMI',
-            value: bmi ? bmi.value : '—',
-            sub: bmi ? bmi.label : 'not recorded',
+            sub: activeSub?.status === 'active' ? 'current plan' : activeSub?.status ?? undefined,
           },
         ]}
         actions={

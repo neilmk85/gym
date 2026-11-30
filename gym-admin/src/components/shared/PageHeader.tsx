@@ -126,10 +126,10 @@ export function PageHeader({ title, section, titleBadge, subtitle, actions, icon
           style={{ gridTemplateColumns: `repeat(${stats!.length}, minmax(0, 1fr))` }}
         >
           {stats!.map((stat, i) => (
-            <div key={i} className="px-6 py-4">
-              <p className="text-xl font-bold leading-none text-[#1a1a2e]">{stat.value}</p>
-              <p className="text-xs font-medium text-slate-600 mt-1">{stat.label}</p>
-              {stat.sub && <p className="text-xs text-slate-400 mt-0.5">{stat.sub}</p>}
+            <div key={i} className="px-7 py-5">
+              <p className="text-[10px] font-semibold tracking-widest uppercase text-slate-400 mb-2">{stat.label}</p>
+              <p className="text-lg font-bold leading-tight text-[#1a1a2e]">{stat.value}</p>
+              {stat.sub && <p className="text-xs text-slate-500 mt-1.5">{stat.sub}</p>}
             </div>
           ))}
         </div>
