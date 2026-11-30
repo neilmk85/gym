@@ -2127,58 +2127,50 @@ export default function MemberDetailPage() {
               <p className="text-sm text-gray-400">No attendance data yet</p>
             </div>
           ) : (
-            <div className="space-y-0">
-              {/* ── Top KPI strip as table rows ── */}
-              <div className="divide-y divide-gray-50">
-                {[
-                  {
-                    icon: <Zap className="h-4 w-4 text-amber-500" />,
-                    label: 'Current Streak',
-                    value: `${attStats.streak ?? 0} days`,
-                  },
-                  {
-                    icon: <Activity className="h-4 w-4 text-teal-500" />,
-                    label: 'Total Visits',
-                    value: `${attStats.total_visits ?? 0} visits`,
-                  },
-                  {
-                    icon: <Repeat className="h-4 w-4 text-indigo-500" />,
-                    label: 'Avg / Week',
-                    value: `${(attStats.avg_visits_per_week ?? 0).toFixed(1)} days/wk`,
-                  },
-                  {
-                    icon: <Clock className="h-4 w-4 text-blue-500" />,
-                    label: 'Last Visit',
-                    value: attStats.last_visit_at
-                      ? new Date(attStats.last_visit_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
-                      : '—',
-                  },
-                  {
-                    icon: <Calendar className="h-4 w-4 text-teal-500" />,
-                    label: 'This Week',
-                    value: attStats.week ? `${attStats.week.present} / ${attStats.week.days_in_period} days` : '—',
-                  },
-                  {
-                    icon: <Calendar className="h-4 w-4 text-indigo-500" />,
-                    label: 'This Month',
-                    value: attStats.month ? `${attStats.month.present} / ${attStats.month.days_in_period} days` : '—',
-                  },
-                  {
-                    icon: <Calendar className="h-4 w-4 text-blue-500" />,
-                    label: 'This Quarter',
-                    value: attStats.quarter ? `${attStats.quarter.present} / ${attStats.quarter.days_in_period} days` : '—',
-                  },
-                ].map((row, i) => (
-                  <div key={i} className="flex items-center justify-between px-5 py-3.5">
-                    <div className="flex items-center gap-2.5">
-                      {row.icon}
-                      <span className="text-sm text-gray-500">{row.label}</span>
-                    </div>
-                    <span className="text-sm font-semibold text-gray-800">{row.value}</span>
-                  </div>
-                ))}
-              </div>
-
+            <div className="grid grid-cols-7 divide-x divide-gray-100">
+              {[
+                {
+                  label: 'Current streak',
+                  value: `${attStats.streak ?? 0} days`,
+                },
+                {
+                  label: 'Total visits',
+                  value: `${attStats.total_visits ?? 0}`,
+                },
+                {
+                  label: 'Average / week',
+                  value: `${(attStats.avg_visits_per_week ?? 0).toFixed(1)} days`,
+                },
+                {
+                  label: 'Last visit',
+                  value: attStats.last_visit_at
+                    ? new Date(attStats.last_visit_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })
+                    : '—',
+                },
+                {
+                  label: 'This week',
+                  value: attStats.week && attStats.week.days_in_period > 0
+                    ? `${Math.round((attStats.week.present / attStats.week.days_in_period) * 100)}%`
+                    : '0%',
+                },
+                {
+                  label: 'This month',
+                  value: attStats.month && attStats.month.days_in_period > 0
+                    ? `${Math.round((attStats.month.present / attStats.month.days_in_period) * 100)}%`
+                    : '0%',
+                },
+                {
+                  label: 'This quarter',
+                  value: attStats.quarter && attStats.quarter.days_in_period > 0
+                    ? `${Math.round((attStats.quarter.present / attStats.quarter.days_in_period) * 100)}%`
+                    : '0%',
+                },
+              ].map((col, i) => (
+                <div key={i} className="px-4 py-4">
+                  <p className="text-xs text-gray-400 mb-1.5">{col.label}</p>
+                  <p className="text-sm font-bold text-gray-900">{col.value}</p>
+                </div>
+              ))}
             </div>
           )}
         </CardContent>
