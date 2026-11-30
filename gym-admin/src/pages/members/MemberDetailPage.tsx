@@ -818,31 +818,30 @@ export default function MemberDetailPage() {
       </nav>
 
       {/* ── Profile Card ── */}
-      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 relative overflow-hidden">
-        {/* Decorative background — teal wave circles */}
-        <div className="pointer-events-none absolute right-0 top-0 h-full w-72 opacity-[0.08]"
-          style={{ background: 'radial-gradient(ellipse at 90% 50%, #0d9488 0%, transparent 65%)' }} />
-        <svg className="pointer-events-none absolute right-0 top-1/2 -translate-y-1/2 h-48 w-48 opacity-[0.08]"
+      <div className="rounded-2xl border border-teal-100 relative overflow-hidden"
+        style={{ background: 'linear-gradient(135deg, #e6f4f3 0%, #f0faf9 40%, #f7fdfc 100%)' }}>
+        {/* Decorative wave circles — top right */}
+        <svg className="pointer-events-none absolute right-0 top-1/2 -translate-y-1/2 h-52 w-52 opacity-20"
           viewBox="0 0 200 200" fill="none">
-          <circle cx="160" cy="100" r="90" stroke="#0d9488" strokeWidth="18" />
-          <circle cx="160" cy="100" r="60" stroke="#0d9488" strokeWidth="12" />
-          <circle cx="160" cy="100" r="30" stroke="#0d9488" strokeWidth="8" />
+          <circle cx="170" cy="100" r="85" stroke="#0d9488" strokeWidth="22" />
+          <circle cx="170" cy="100" r="58" stroke="#0d9488" strokeWidth="14" />
+          <circle cx="170" cy="100" r="31" stroke="#0d9488" strokeWidth="8" />
         </svg>
 
-        <div className="flex items-center justify-between gap-4 relative">
-          <div className="flex items-center gap-5">
+        <div className="flex items-center justify-between gap-4 relative px-6 py-5">
+          <div className="flex items-center gap-0">
             {/* Avatar */}
-            <button onClick={() => setPhotoViewOpen(true)} className="relative group shrink-0 focus:outline-none" title="Update photo">
+            <button onClick={() => setPhotoViewOpen(true)} className="relative group shrink-0 focus:outline-none mr-6" title="Update photo">
               {photoUrl ? (
                 <AvatarWithFallback
                   src={photoUrl}
                   firstName={m?.user?.first_name}
                   lastName={m?.user?.last_name}
-                  className="h-20 w-20 text-xl border-2 border-white shadow-md"
+                  className="h-20 w-20 text-2xl border-2 border-white shadow-md"
                 />
               ) : (
                 <div className="h-20 w-20 rounded-full bg-teal-600 flex items-center justify-center border-2 border-white shadow-md shrink-0">
-                  <span className="text-white text-xl font-bold leading-none">
+                  <span className="text-white text-2xl font-bold leading-none select-none">
                     {m?.user?.first_name?.[0]?.toUpperCase() ?? ''}{m?.user?.last_name?.[0]?.toUpperCase() ?? ''}
                   </span>
                 </div>
@@ -852,10 +851,13 @@ export default function MemberDetailPage() {
               </span>
             </button>
 
+            {/* Vertical divider */}
+            <div className="self-stretch w-px bg-teal-200 mr-6 my-1" />
+
             {/* Info */}
             <div>
               {isLoading
-                ? <div className="h-7 w-40 bg-gray-100 rounded animate-pulse mb-2" />
+                ? <div className="h-7 w-40 bg-teal-100 rounded animate-pulse mb-2" />
                 : <h1 className="text-2xl font-bold text-gray-900 leading-tight">{fullName}</h1>}
 
               <div className="flex items-center gap-2.5 mt-1.5 flex-wrap">
@@ -864,10 +866,10 @@ export default function MemberDetailPage() {
                 )}
                 {m?.membership_status && (
                   <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
-                    m.membership_status === 'active'  ? 'border-teal-500 text-teal-600 bg-teal-50' :
-                    m.membership_status === 'paused'  ? 'border-sky-400 text-sky-600 bg-sky-50' :
-                    m.membership_status === 'expired' ? 'border-amber-400 text-amber-600 bg-amber-50' :
-                    'border-gray-300 text-gray-500 bg-gray-50'
+                    m.membership_status === 'active'  ? 'border-teal-500 text-teal-600 bg-white/70' :
+                    m.membership_status === 'paused'  ? 'border-sky-400 text-sky-600 bg-white/70' :
+                    m.membership_status === 'expired' ? 'border-amber-400 text-amber-600 bg-white/70' :
+                    'border-gray-300 text-gray-500 bg-white/70'
                   }`}>
                     {m.membership_status.charAt(0).toUpperCase() + m.membership_status.slice(1)}
                   </span>
@@ -882,7 +884,7 @@ export default function MemberDetailPage() {
                 )}
                 {m?.user?.email && (
                   <>
-                    <span className="text-gray-200 select-none">|</span>
+                    <span className="text-teal-200 select-none">|</span>
                     <span className="flex items-center gap-1.5">
                       <Mail className="h-3.5 w-3.5 text-gray-400" /> {m.user.email}
                     </span>
@@ -890,7 +892,7 @@ export default function MemberDetailPage() {
                 )}
                 {m?.joined_date && (
                   <>
-                    <span className="text-gray-200 select-none">|</span>
+                    <span className="text-teal-200 select-none">|</span>
                     <span className="flex items-center gap-1.5">
                       <Calendar className="h-3.5 w-3.5 text-gray-400" /> Joined: {formatDate(m.joined_date)}
                     </span>
@@ -898,7 +900,7 @@ export default function MemberDetailPage() {
                 )}
                 {(m as any)?.batch_time && (
                   <>
-                    <span className="text-gray-200 select-none">|</span>
+                    <span className="text-teal-200 select-none">|</span>
                     <span className="flex items-center gap-1.5">
                       <Clock className="h-3.5 w-3.5 text-gray-400" />
                       {BATCH_LABELS[(m as any).batch_time] ?? (m as any).batch_time}
@@ -912,7 +914,7 @@ export default function MemberDetailPage() {
           {/* Action buttons */}
           <div className="flex items-center gap-2 shrink-0">
             <Button
-              className="bg-teal-600 hover:bg-teal-700 text-white gap-1.5"
+              className="bg-teal-600 hover:bg-teal-700 text-white gap-1.5 shadow-sm"
               onClick={() => navigate(`/pt/enroll?member_id=${memberId}`)}
             >
               <ShoppingCart className="h-4 w-4" /> Sell PT Package
