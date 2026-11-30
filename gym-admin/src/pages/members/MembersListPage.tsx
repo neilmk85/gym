@@ -1598,29 +1598,23 @@ export default function MembersListPage() {
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-teal-400 opacity-75" />
                   <span className="relative inline-flex rounded-full h-2 w-2 bg-teal-500" />
                 </span>
-                <p className="text-sm text-muted-foreground">Waiting for scan… ask the member to scan their finger</p>
+                <p className="text-sm text-muted-foreground">
+                  {memberToLink.device_user_id
+                    ? 'Waiting for scan… ask the member to scan their finger'
+                    : 'After enrolling on the device, ask member to scan their finger here…'}
+                </p>
               </div>
             ) : null}
 
-            {/* Register new fingerprint — only for members with no existing biometric */}
-            {!memberToLink.device_user_id && !enrollPending && (
-              <div className="mb-4 p-3 rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800">
-                <p className="text-xs text-amber-700 dark:text-amber-400 mb-2">
-                  This member has no registered fingerprint. You can enroll them directly from the biometric machine.
-                </p>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="w-full border-amber-400 text-amber-700 hover:bg-amber-100 dark:border-amber-600 dark:text-amber-400"
-                  onClick={() => {
-                    membersApi.requestEnroll('member', memberToLink.id).then(res => {
-                      setEnrollDeviceId(res.device_user_id)
-                      setEnrollPending(true)
-                    }).catch(() => toast.error('Failed to start enrollment'))
-                  }}
-                >
-                  <Fingerprint className="h-4 w-4 mr-2" /> Register New Fingerprint
-                </Button>
+            {/* New member — guide to register on device first */}
+            {!memberToLink.device_user_id && (
+              <div className="mb-4 p-3 rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 space-y-1.5">
+                <p className="text-xs font-semibold text-amber-800 dark:text-amber-300">No fingerprint registered — enroll on the device first:</p>
+                <ol className="text-xs text-amber-700 dark:text-amber-400 list-decimal list-inside space-y-0.5 pl-1">
+                  <li>On the device: <span className="font-medium">Menu → User Mgmt → New User → enter any ID → scan finger 3 times</span></li>
+                  <li>Ask the member to place their finger on the device — the ID auto-fills below</li>
+                  <li>Click <span className="font-medium">Link</span> to save</li>
+                </ol>
               </div>
             )}
 
