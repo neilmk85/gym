@@ -819,26 +819,34 @@ export default function MemberDetailPage() {
 
       {/* ── Profile Card ── */}
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 relative overflow-hidden">
-        {/* Decorative background */}
-        <div className="pointer-events-none absolute right-0 top-0 h-full w-56 opacity-[0.07]"
-          style={{ background: 'radial-gradient(ellipse at 80% 50%, #0d9488 0%, transparent 70%)' }} />
-        <svg className="pointer-events-none absolute right-6 top-1/2 -translate-y-1/2 h-28 w-28 opacity-[0.06]"
-          viewBox="0 0 100 100" fill="none">
-          <circle cx="50" cy="50" r="45" stroke="#0d9488" strokeWidth="8" />
-          <circle cx="50" cy="50" r="30" stroke="#0d9488" strokeWidth="5" />
-          <circle cx="50" cy="50" r="15" stroke="#0d9488" strokeWidth="3" />
+        {/* Decorative background — teal wave circles */}
+        <div className="pointer-events-none absolute right-0 top-0 h-full w-72 opacity-[0.08]"
+          style={{ background: 'radial-gradient(ellipse at 90% 50%, #0d9488 0%, transparent 65%)' }} />
+        <svg className="pointer-events-none absolute right-0 top-1/2 -translate-y-1/2 h-48 w-48 opacity-[0.08]"
+          viewBox="0 0 200 200" fill="none">
+          <circle cx="160" cy="100" r="90" stroke="#0d9488" strokeWidth="18" />
+          <circle cx="160" cy="100" r="60" stroke="#0d9488" strokeWidth="12" />
+          <circle cx="160" cy="100" r="30" stroke="#0d9488" strokeWidth="8" />
         </svg>
 
         <div className="flex items-center justify-between gap-4 relative">
           <div className="flex items-center gap-5">
             {/* Avatar */}
             <button onClick={() => setPhotoViewOpen(true)} className="relative group shrink-0 focus:outline-none" title="Update photo">
-              <AvatarWithFallback
-                src={photoUrl}
-                firstName={m?.user?.first_name}
-                lastName={m?.user?.last_name}
-                className="h-20 w-20 text-xl border-2 border-white shadow-md"
-              />
+              {photoUrl ? (
+                <AvatarWithFallback
+                  src={photoUrl}
+                  firstName={m?.user?.first_name}
+                  lastName={m?.user?.last_name}
+                  className="h-20 w-20 text-xl border-2 border-white shadow-md"
+                />
+              ) : (
+                <div className="h-20 w-20 rounded-full bg-teal-600 flex items-center justify-center border-2 border-white shadow-md shrink-0">
+                  <span className="text-white text-xl font-bold leading-none">
+                    {m?.user?.first_name?.[0]?.toUpperCase() ?? ''}{m?.user?.last_name?.[0]?.toUpperCase() ?? ''}
+                  </span>
+                </div>
+              )}
               <span className="absolute inset-0 rounded-full bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
                 <Camera className="h-5 w-5 text-white" />
               </span>
@@ -855,11 +863,11 @@ export default function MemberDetailPage() {
                   <span className="text-sm text-gray-500 font-medium">ID: {m.member_code}</span>
                 )}
                 {m?.membership_status && (
-                  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${
-                    m.membership_status === 'active'  ? 'bg-emerald-100 text-emerald-700' :
-                    m.membership_status === 'paused'  ? 'bg-sky-100 text-sky-700' :
-                    m.membership_status === 'expired' ? 'bg-amber-100 text-amber-700' :
-                    'bg-gray-100 text-gray-600'
+                  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
+                    m.membership_status === 'active'  ? 'border-teal-500 text-teal-600 bg-teal-50' :
+                    m.membership_status === 'paused'  ? 'border-sky-400 text-sky-600 bg-sky-50' :
+                    m.membership_status === 'expired' ? 'border-amber-400 text-amber-600 bg-amber-50' :
+                    'border-gray-300 text-gray-500 bg-gray-50'
                   }`}>
                     {m.membership_status.charAt(0).toUpperCase() + m.membership_status.slice(1)}
                   </span>
