@@ -281,8 +281,10 @@ func (h *BiometricHandler) EnrollRequested(w http.ResponseWriter, r *http.Reques
 		} else if !req.EnrollSentAt.IsZero() && time.Since(req.EnrollSentAt) < 60*time.Second {
 			// Enrollment command already sent recently — don't re-trigger.
 			phase = ""
-		} else if time.Since(req.UserInfoSentAt) >= 5*time.Second {
+		} else if time.Since(req.UserInfoSentAt) >= 12*time.Second {
 			// Phase 2: user slot created, now enroll the fingerprint.
+			// Wait at least 12s (> one full device poll cycle of 10s) so the
+			// device has time to process the USERINFO command before ENROLL_FP arrives.
 			req.EnrollSentAt = time.Now()
 			phase = "enroll_fp"
 		}
