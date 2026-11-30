@@ -818,168 +818,111 @@ export default function MemberDetailPage() {
       </nav>
 
       {/* ── Profile Card ── */}
-      <div className="rounded-2xl relative overflow-hidden" style={{ background: '#111827', minHeight: '130px' }}>
+      <div className="rounded-2xl border border-teal-100 relative overflow-hidden"
+        style={{ background: 'linear-gradient(135deg, #e6f4f3 0%, #f0faf9 40%, #f7fdfc 100%)' }}>
+        {/* Decorative wave circles — top right */}
+        <svg className="pointer-events-none absolute right-0 top-1/2 -translate-y-1/2 h-52 w-52 opacity-20"
+          viewBox="0 0 200 200" fill="none">
+          <circle cx="170" cy="100" r="85" stroke="#0d9488" strokeWidth="22" />
+          <circle cx="170" cy="100" r="58" stroke="#0d9488" strokeWidth="14" />
+          <circle cx="170" cy="100" r="31" stroke="#0d9488" strokeWidth="8" />
+        </svg>
 
-        {/* ── Diagonal colour stripes (bottom-left → top-right) ── */}
-        <div className="pointer-events-none absolute inset-0 overflow-hidden">
-          {/* stripe 1 – deep purple */}
-          <div className="absolute" style={{
-            width: '55%', height: '220%', top: '-60%', left: '-10%',
-            background: 'linear-gradient(100deg, transparent 38%, rgba(109,40,217,0.55) 38%, rgba(109,40,217,0.55) 48%, transparent 48%)',
-            transform: 'rotate(-15deg)',
-          }} />
-          {/* stripe 2 – magenta / pink */}
-          <div className="absolute" style={{
-            width: '55%', height: '220%', top: '-60%', left: '5%',
-            background: 'linear-gradient(100deg, transparent 38%, rgba(192,38,211,0.5) 38%, rgba(192,38,211,0.5) 46%, transparent 46%)',
-            transform: 'rotate(-15deg)',
-          }} />
-          {/* stripe 3 – rose */}
-          <div className="absolute" style={{
-            width: '55%', height: '220%', top: '-60%', left: '18%',
-            background: 'linear-gradient(100deg, transparent 38%, rgba(236,72,153,0.4) 38%, rgba(236,72,153,0.4) 44%, transparent 44%)',
-            transform: 'rotate(-15deg)',
-          }} />
-          {/* stripe 4 – teal accent */}
-          <div className="absolute" style={{
-            width: '55%', height: '220%', top: '-60%', left: '28%',
-            background: 'linear-gradient(100deg, transparent 38%, rgba(13,148,136,0.3) 38%, rgba(13,148,136,0.3) 42%, transparent 42%)',
-            transform: 'rotate(-15deg)',
-          }} />
-          {/* fade-out on right so photo stays visible */}
-          <div className="absolute inset-y-0 right-0 w-1/3"
-            style={{ background: 'linear-gradient(to left, #111827 0%, transparent 100%)' }} />
-        </div>
-
-        <div className="relative flex items-center justify-between px-7 py-5 gap-4">
-
-          {/* Left: name + details */}
-          <div className="flex-1 min-w-0">
-            {isLoading
-              ? <div className="h-7 w-40 bg-white/10 rounded animate-pulse mb-3" />
-              : <h1 className="text-2xl font-bold text-white leading-tight tracking-tight">{fullName}</h1>}
-
-            <div className="flex items-center gap-2.5 mt-2 flex-wrap">
-              {m?.member_code && (
-                <span className="text-sm text-white/60 font-medium">ID: {m.member_code}</span>
-              )}
-              {m?.membership_status && (
-                <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${
-                  m.membership_status === 'active'  ? 'bg-teal-500/20 text-teal-300 border border-teal-500/40' :
-                  m.membership_status === 'paused'  ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40' :
-                  m.membership_status === 'expired' ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' :
-                  'bg-white/10 text-white/60 border border-white/20'
-                }`}>
-                  {m.membership_status.charAt(0).toUpperCase() + m.membership_status.slice(1)}
-                </span>
-              )}
-            </div>
-
-            <div className="flex items-center gap-4 mt-2.5 text-sm text-white/50 flex-wrap">
-              {m?.user?.phone && (
-                <span className="flex items-center gap-1.5">
-                  <Phone className="h-3.5 w-3.5 text-white/40" /> {m.user.phone}
-                </span>
-              )}
-              {m?.user?.email && (
-                <>
-                  <span className="text-white/20 select-none">|</span>
-                  <span className="flex items-center gap-1.5">
-                    <Mail className="h-3.5 w-3.5 text-white/40" /> {m.user.email}
+        <div className="flex items-center justify-between gap-4 relative px-6 py-5">
+          <div className="flex items-center gap-0">
+            {/* Avatar */}
+            <button onClick={() => setPhotoViewOpen(true)} className="relative group shrink-0 focus:outline-none mr-6" title="Update photo">
+              {photoUrl ? (
+                <AvatarWithFallback
+                  src={photoUrl}
+                  firstName={m?.user?.first_name}
+                  lastName={m?.user?.last_name}
+                  className="h-20 w-20 text-2xl border-2 border-white shadow-md"
+                />
+              ) : (
+                <div className="h-20 w-20 rounded-full bg-teal-600 flex items-center justify-center border-2 border-white shadow-md shrink-0">
+                  <span className="text-white text-2xl font-bold leading-none select-none">
+                    {m?.user?.first_name?.[0]?.toUpperCase() ?? ''}{m?.user?.last_name?.[0]?.toUpperCase() ?? ''}
                   </span>
-                </>
+                </div>
               )}
-              {m?.joined_date && (
-                <>
-                  <span className="text-white/20 select-none">|</span>
-                  <span className="flex items-center gap-1.5">
-                    <Calendar className="h-3.5 w-3.5 text-white/40" /> Joined: {formatDate(m.joined_date)}
-                  </span>
-                </>
-              )}
-              {(m as any)?.batch_time && (
-                <>
-                  <span className="text-white/20 select-none">|</span>
-                  <span className="flex items-center gap-1.5">
-                    <Clock className="h-3.5 w-3.5 text-white/40" />
-                    {BATCH_LABELS[(m as any).batch_time] ?? (m as any).batch_time}
-                  </span>
-                </>
-              )}
-            </div>
+              <span className="absolute inset-0 rounded-full bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                <Camera className="h-5 w-5 text-white" />
+              </span>
+            </button>
 
-            {/* Action buttons */}
-            <div className="flex items-center gap-2.5 mt-4">
-              <Button
-                size="sm"
-                className="bg-teal-500 hover:bg-teal-400 text-white gap-1.5 shadow-none border-0"
-                onClick={() => navigate(`/pt/enroll?member_id=${memberId}`)}
-              >
-                <ShoppingCart className="h-3.5 w-3.5" /> Sell PT Package
-              </Button>
-              <Button size="sm" variant="outline"
-                className="gap-1.5 border-white/20 text-white/80 hover:bg-white/10 hover:text-white bg-transparent"
-                onClick={() => setEditOpen(true)}>
-                <Pencil className="h-3.5 w-3.5" /> Edit
-              </Button>
+            {/* Vertical divider */}
+            <div className="self-stretch w-px bg-teal-200 mr-6 my-1" />
+
+            {/* Info */}
+            <div>
+              {isLoading
+                ? <div className="h-7 w-40 bg-teal-100 rounded animate-pulse mb-2" />
+                : <h1 className="text-2xl font-bold text-gray-900 leading-tight">{fullName}</h1>}
+
+              <div className="flex items-center gap-2.5 mt-1.5 flex-wrap">
+                {m?.member_code && (
+                  <span className="text-sm text-gray-500 font-medium">ID: {m.member_code}</span>
+                )}
+                {m?.membership_status && (
+                  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
+                    m.membership_status === 'active'  ? 'border-teal-500 text-teal-600 bg-white/70' :
+                    m.membership_status === 'paused'  ? 'border-sky-400 text-sky-600 bg-white/70' :
+                    m.membership_status === 'expired' ? 'border-amber-400 text-amber-600 bg-white/70' :
+                    'border-gray-300 text-gray-500 bg-white/70'
+                  }`}>
+                    {m.membership_status.charAt(0).toUpperCase() + m.membership_status.slice(1)}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-4 mt-2 text-sm text-gray-500 flex-wrap">
+                {m?.user?.phone && (
+                  <span className="flex items-center gap-1.5">
+                    <Phone className="h-3.5 w-3.5 text-gray-400" /> {m.user.phone}
+                  </span>
+                )}
+                {m?.user?.email && (
+                  <>
+                    <span className="text-teal-200 select-none">|</span>
+                    <span className="flex items-center gap-1.5">
+                      <Mail className="h-3.5 w-3.5 text-gray-400" /> {m.user.email}
+                    </span>
+                  </>
+                )}
+                {m?.joined_date && (
+                  <>
+                    <span className="text-teal-200 select-none">|</span>
+                    <span className="flex items-center gap-1.5">
+                      <Calendar className="h-3.5 w-3.5 text-gray-400" /> Joined: {formatDate(m.joined_date)}
+                    </span>
+                  </>
+                )}
+                {(m as any)?.batch_time && (
+                  <>
+                    <span className="text-teal-200 select-none">|</span>
+                    <span className="flex items-center gap-1.5">
+                      <Clock className="h-3.5 w-3.5 text-gray-400" />
+                      {BATCH_LABELS[(m as any).batch_time] ?? (m as any).batch_time}
+                    </span>
+                  </>
+                )}
+              </div>
             </div>
           </div>
 
-          {/* Right: avatar with partial-arc ring */}
-          {(() => {
-            const pct = attStats && attStats.month && attStats.month.days_in_period > 0
-              ? Math.round((attStats.month.present / attStats.month.days_in_period) * 100)
-              : null
-            const r = 46
-            const circ = 2 * Math.PI * r
-            const dash = pct != null ? (pct / 100) * circ * 0.75 : 0
-            const gap  = circ - dash
-            return (
-              <button onClick={() => setPhotoViewOpen(true)}
-                className="relative group shrink-0 focus:outline-none"
-                title="Update photo">
-                <svg width="120" height="120" viewBox="0 0 120 120" className="rotate-[-135deg]">
-                  {/* track */}
-                  <circle cx="60" cy="60" r={r} fill="none"
-                    stroke="rgba(255,255,255,0.12)" strokeWidth="5"
-                    strokeDasharray={`${circ * 0.75} ${circ * 0.25}`}
-                    strokeLinecap="round" />
-                  {/* progress */}
-                  {pct != null && pct > 0 && (
-                    <circle cx="60" cy="60" r={r} fill="none"
-                      stroke="#14b8a6" strokeWidth="5"
-                      strokeDasharray={`${dash} ${gap + circ * 0.25}`}
-                      strokeLinecap="round" />
-                  )}
-                </svg>
-                <div className="absolute inset-0 flex items-center justify-center">
-                  {photoUrl ? (
-                    <AvatarWithFallback
-                      src={photoUrl}
-                      firstName={m?.user?.first_name}
-                      lastName={m?.user?.last_name}
-                      className="h-20 w-20 text-2xl border-2 border-white/20"
-                    />
-                  ) : (
-                    <div className="h-20 w-20 rounded-full bg-teal-600 flex items-center justify-center border-2 border-white/20 shrink-0">
-                      <span className="text-white text-2xl font-bold leading-none select-none">
-                        {m?.user?.first_name?.[0]?.toUpperCase() ?? ''}{m?.user?.last_name?.[0]?.toUpperCase() ?? ''}
-                      </span>
-                    </div>
-                  )}
-                </div>
-                <span className="absolute inset-0 rounded-full bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity m-[10px]">
-                  <Camera className="h-5 w-5 text-white" />
-                </span>
-                {pct != null && (
-                  <div className="absolute -bottom-0 left-1/2 -translate-x-1/2 text-[10px] font-bold text-teal-300 whitespace-nowrap">
-                    {pct}% this month
-                  </div>
-                )}
-              </button>
-            )
-          })()}
-
+          {/* Action buttons */}
+          <div className="flex items-center gap-2 shrink-0">
+            <Button
+              className="bg-teal-600 hover:bg-teal-700 text-white gap-1.5 shadow-sm"
+              onClick={() => navigate(`/pt/enroll?member_id=${memberId}`)}
+            >
+              <ShoppingCart className="h-4 w-4" /> Sell PT Package
+            </Button>
+            <Button variant="outline" className="gap-1.5" onClick={() => setEditOpen(true)}>
+              <Pencil className="h-4 w-4" /> Edit
+            </Button>
+          </div>
         </div>
       </div>
 
