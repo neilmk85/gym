@@ -37,7 +37,7 @@ import {
   Activity, HeartPulse, ShieldCheck, IndianRupee, Repeat,
   Camera, RotateCcw, FlipHorizontal,
   Target, TrendingUp, TrendingDown, Zap, BarChart2, Droplets, Star,
-  LogIn, LogOut, Timer,
+  LogIn, LogOut, Timer, ShoppingCart, ChevronRight, Home,
 } from 'lucide-react'
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceLine } from 'recharts'
 
@@ -785,193 +785,290 @@ export default function MemberDetailPage() {
   const fullName = isLoading ? 'Loading…' : `${m?.user?.first_name ?? ''} ${m?.user?.last_name ?? ''}`
   const photoUrl = localPhotoUrl ?? m?.user?.profile_photo_url
 
+  // ── Computed membership summary values ──
+  const subDaysLeft = activeSub?.end_date
+    ? Math.ceil((new Date(activeSub.end_date).setHours(0,0,0,0) - new Date().setHours(0,0,0,0)) / 86400000)
+    : null
+  const subDaysLabel = subDaysLeft === null ? null
+    : subDaysLeft < 0  ? `Expired ${Math.abs(subDaysLeft)} days ago`
+    : subDaysLeft === 0 ? 'Expires today'
+    : `${subDaysLeft} days remaining`
+  const subAmountPaid = activeSub?.final_amount != null
+    ? (activeSub.final_amount as number)
+    : activeSub?.plan?.price_amount != null
+    ? (activeSub.plan.price_amount as number)
+    : null
+
+  const BATCH_LABELS: Record<string, string> = {
+    morning: 'Morning (6–8 AM)', mid_morning: 'Mid Morning (9–11 AM)',
+    afternoon: 'Afternoon (11 AM–1 PM)', evening: 'Evening (5–7 PM)',
+    late_evening: 'Late Evening (7–9 PM)', flexible: 'Flexible',
+  }
+
   return (
-    <div className="space-y-6">
-      <PageHeader
-        onBack={() => navigate('/members')}
-        backLabel="Members"
-        title={fullName}
-        subtitle={
-          <div className="flex items-center gap-3 flex-wrap mt-1 text-slate-500 text-sm">
-            {m?.member_code && (
-              <span className="font-mono text-xs font-bold bg-yellow-400 text-yellow-900 px-2.5 py-0.5 rounded-full border border-yellow-500/40">
-                {m.member_code}
-              </span>
-            )}
-            {m?.membership_status && (
-              <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold border ${
-                m.membership_status === 'active'  ? 'bg-emerald-100 border-emerald-200 text-emerald-700' :
-                m.membership_status === 'frozen'  ? 'bg-sky-100 border-sky-200 text-sky-700' :
-                m.membership_status === 'expired' ? 'bg-amber-100 border-amber-200 text-amber-700' :
-                'bg-gray-100 border-gray-200 text-gray-600'
-              }`}>
-                {m.membership_status.charAt(0).toUpperCase() + m.membership_status.slice(1)}
-              </span>
-            )}
-            {(m?.member_code || m?.membership_status) && (m?.user?.phone || m?.user?.email || m?.joined_date) && (
-              <span className="text-slate-300 select-none">·</span>
-            )}
-            {m?.user?.phone && (
-              <span className="flex items-center gap-1.5 text-slate-700 font-semibold text-base">
-                <Phone className="h-4 w-4 text-slate-400" /> {m.user.phone}
-              </span>
-            )}
-            {m?.user?.email && (
-              <span className="flex items-center gap-1">
-                <Mail className="h-3.5 w-3.5 opacity-70" /> {m.user.email}
-              </span>
-            )}
-            {m?.joined_date && (
-              <span className="flex items-center gap-1">
-                <Calendar className="h-3.5 w-3.5 opacity-70" /> Joined {formatDate(m.joined_date)}
-              </span>
-            )}
-            {(m as any)?.batch_time && (
-              <span className="flex items-center gap-1">
-                <Clock className="h-3.5 w-3.5 opacity-70" /> {({'morning':'Morning (6–8 AM)','mid_morning':'Mid Morning (9–11 AM)','afternoon':'Afternoon (11 AM–1 PM)','evening':'Evening (5–7 PM)','late_evening':'Late Evening (7–9 PM)','flexible':'Flexible'} as any)[(m as any).batch_time] ?? (m as any).batch_time}
-              </span>
-            )}
-          </div>
-        }
+    <div className="space-y-5">
 
-        icon={
-          <button
-            onClick={() => setPhotoViewOpen(true)}
-            className="relative group focus:outline-none"
-            title="View / update photo"
-          >
-            <AvatarWithFallback
-              src={photoUrl}
-              firstName={m?.user?.first_name}
-              lastName={m?.user?.last_name}
-              className="h-10 w-10 text-sm border-2 border-white/30"
-            />
-            <span className="absolute inset-0 rounded-full bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-              <Camera className="h-4 w-4 text-white" />
-            </span>
-          </button>
-        }
-        statLayout="grid"
-        stats={[
-          {
-            label: 'Plan',
-            value: subsLoading ? '…' : plan?.name ?? '—',
-            sub: plan?.type ? plan.type.charAt(0).toUpperCase() + plan.type.slice(1) : undefined,
-          },
-          {
-            label: 'Active Since',
-            value: subsLoading ? '…' : activeSub?.start_date ? formatDate(activeSub.start_date) : '—',
-          },
-          {
-            label: 'Expires',
-            value: (() => {
-              if (subsLoading) return '…'
-              if (!activeSub?.end_date) return '—'
-              const daysLeft = Math.ceil((new Date(activeSub.end_date).setHours(0,0,0,0) - new Date().setHours(0,0,0,0)) / 86400000)
-              const cls = daysLeft < 0 ? 'text-red-500 font-bold' : daysLeft <= 7 ? 'text-red-500 font-bold' : daysLeft <= 30 ? 'text-amber-600 font-bold' : 'text-emerald-600 font-bold'
-              return <span className={cls}>{formatDate(activeSub.end_date)}</span>
-            })(),
-            sub: (() => {
-              if (subsLoading || !activeSub?.end_date) return undefined
-              const daysLeft = Math.ceil((new Date(activeSub.end_date).setHours(0,0,0,0) - new Date().setHours(0,0,0,0)) / 86400000)
-              return daysLeft < 0 ? `Expired ${Math.abs(daysLeft)} days ago` : daysLeft === 0 ? 'Expires today' : `${daysLeft} days remaining`
-            })(),
-          },
-          {
-            label: 'Amount Paid',
-            value: subsLoading ? '…' : activeSub?.final_amount != null
-              ? `₹${(activeSub.final_amount as number).toLocaleString('en-IN')}`
-              : activeSub?.plan?.price_amount != null
-              ? `₹${(activeSub.plan.price_amount as number).toLocaleString('en-IN')}`
-              : '—',
-            sub: activeSub?.status === 'active' ? 'current plan' : activeSub?.status ?? undefined,
-          },
-        ]}
-        actions={
-          <div className="flex items-center gap-2">
-            <Button variant="outline" onClick={() => navigate(`/pt/enroll?member_id=${memberId}`)}>
-              <Dumbbell className="h-4 w-4 mr-1" /> Sell PT Package
+      {/* ── Breadcrumb ── */}
+      <nav className="flex items-center gap-1.5 text-sm text-gray-400 -mb-1">
+        <Home className="h-3.5 w-3.5" />
+        <ChevronRight className="h-3.5 w-3.5" />
+        <button onClick={() => navigate('/members')} className="hover:text-gray-600 transition-colors">Members</button>
+        <ChevronRight className="h-3.5 w-3.5" />
+        <span className="text-gray-700 font-medium">Member profile</span>
+      </nav>
+
+      {/* ── Profile Card ── */}
+      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 relative overflow-hidden">
+        {/* Decorative background */}
+        <div className="pointer-events-none absolute right-0 top-0 h-full w-56 opacity-[0.07]"
+          style={{ background: 'radial-gradient(ellipse at 80% 50%, #0d9488 0%, transparent 70%)' }} />
+        <svg className="pointer-events-none absolute right-6 top-1/2 -translate-y-1/2 h-28 w-28 opacity-[0.06]"
+          viewBox="0 0 100 100" fill="none">
+          <circle cx="50" cy="50" r="45" stroke="#0d9488" strokeWidth="8" />
+          <circle cx="50" cy="50" r="30" stroke="#0d9488" strokeWidth="5" />
+          <circle cx="50" cy="50" r="15" stroke="#0d9488" strokeWidth="3" />
+        </svg>
+
+        <div className="flex items-center justify-between gap-4 relative">
+          <div className="flex items-center gap-5">
+            {/* Avatar */}
+            <button onClick={() => setPhotoViewOpen(true)} className="relative group shrink-0 focus:outline-none" title="Update photo">
+              <AvatarWithFallback
+                src={photoUrl}
+                firstName={m?.user?.first_name}
+                lastName={m?.user?.last_name}
+                className="h-20 w-20 text-xl border-2 border-white shadow-md"
+              />
+              <span className="absolute inset-0 rounded-full bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                <Camera className="h-5 w-5 text-white" />
+              </span>
+            </button>
+
+            {/* Info */}
+            <div>
+              {isLoading
+                ? <div className="h-7 w-40 bg-gray-100 rounded animate-pulse mb-2" />
+                : <h1 className="text-2xl font-bold text-gray-900 leading-tight">{fullName}</h1>}
+
+              <div className="flex items-center gap-2.5 mt-1.5 flex-wrap">
+                {m?.member_code && (
+                  <span className="text-sm text-gray-500 font-medium">ID: {m.member_code}</span>
+                )}
+                {m?.membership_status && (
+                  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+                    m.membership_status === 'active'  ? 'bg-emerald-100 text-emerald-700' :
+                    m.membership_status === 'paused'  ? 'bg-sky-100 text-sky-700' :
+                    m.membership_status === 'expired' ? 'bg-amber-100 text-amber-700' :
+                    'bg-gray-100 text-gray-600'
+                  }`}>
+                    {m.membership_status.charAt(0).toUpperCase() + m.membership_status.slice(1)}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-4 mt-2 text-sm text-gray-500 flex-wrap">
+                {m?.user?.phone && (
+                  <span className="flex items-center gap-1.5">
+                    <Phone className="h-3.5 w-3.5 text-gray-400" /> {m.user.phone}
+                  </span>
+                )}
+                {m?.user?.email && (
+                  <>
+                    <span className="text-gray-200 select-none">|</span>
+                    <span className="flex items-center gap-1.5">
+                      <Mail className="h-3.5 w-3.5 text-gray-400" /> {m.user.email}
+                    </span>
+                  </>
+                )}
+                {m?.joined_date && (
+                  <>
+                    <span className="text-gray-200 select-none">|</span>
+                    <span className="flex items-center gap-1.5">
+                      <Calendar className="h-3.5 w-3.5 text-gray-400" /> Joined: {formatDate(m.joined_date)}
+                    </span>
+                  </>
+                )}
+                {(m as any)?.batch_time && (
+                  <>
+                    <span className="text-gray-200 select-none">|</span>
+                    <span className="flex items-center gap-1.5">
+                      <Clock className="h-3.5 w-3.5 text-gray-400" />
+                      {BATCH_LABELS[(m as any).batch_time] ?? (m as any).batch_time}
+                    </span>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Action buttons */}
+          <div className="flex items-center gap-2 shrink-0">
+            <Button
+              className="bg-teal-600 hover:bg-teal-700 text-white gap-1.5"
+              onClick={() => navigate(`/pt/enroll?member_id=${memberId}`)}
+            >
+              <ShoppingCart className="h-4 w-4" /> Sell PT Package
             </Button>
-            <Button variant="outline" onClick={() => setEditOpen(true)}>
-              <Pencil className="h-4 w-4 mr-1" /> Edit
+            <Button variant="outline" className="gap-1.5" onClick={() => setEditOpen(true)}>
+              <Pencil className="h-4 w-4" /> Edit
             </Button>
           </div>
-        }
-      />
+        </div>
+      </div>
+
+      {/* ── Membership Summary ── */}
+      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5">
+        <h2 className="text-sm font-semibold text-gray-900 mb-4 pl-3" style={{ borderLeft: '3px solid #0d9488' }}>
+          Membership Summary
+        </h2>
+        {subsLoading ? (
+          <div className="h-14 bg-gray-50 rounded-lg animate-pulse" />
+        ) : (
+          <div className="flex items-center divide-x divide-gray-100 flex-wrap gap-y-3">
+            {/* Plan name */}
+            <div className="flex items-center gap-2.5 pr-6">
+              <div className="h-9 w-9 rounded-full bg-teal-50 flex items-center justify-center shrink-0">
+                <User className="h-4 w-4 text-teal-600" />
+              </div>
+              <span className="font-semibold text-gray-900 text-sm">{plan?.name ?? '—'}</span>
+            </div>
+
+            {/* Plan type */}
+            <div className="px-6">
+              <p className="text-[11px] text-gray-400 font-medium uppercase tracking-wide mb-0.5">Plan</p>
+              <p className="text-sm font-semibold text-gray-800 capitalize">{plan?.type ?? '—'}</p>
+            </div>
+
+            {/* Status */}
+            <div className="px-6">
+              <p className="text-[11px] text-gray-400 font-medium uppercase tracking-wide mb-0.5">Status</p>
+              <div className="flex flex-col gap-0.5">
+                <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold w-fit ${
+                  m?.membership_status === 'active'  ? 'bg-emerald-100 text-emerald-700' :
+                  m?.membership_status === 'paused'  ? 'bg-sky-100 text-sky-700' :
+                  m?.membership_status === 'expired' ? 'bg-amber-100 text-amber-700' :
+                  'bg-gray-100 text-gray-600'
+                }`}>
+                  {m?.membership_status ? m.membership_status.charAt(0).toUpperCase() + m.membership_status.slice(1) : '—'}
+                </span>
+                {activeSub?.start_date && (
+                  <p className="text-[11px] text-gray-400">since {formatDate(activeSub.start_date)}</p>
+                )}
+              </div>
+            </div>
+
+            {/* Expires */}
+            <div className="px-6">
+              <p className="text-[11px] text-gray-400 font-medium uppercase tracking-wide mb-0.5">Expires</p>
+              {activeSub?.end_date ? (
+                <p className={`text-sm font-bold ${
+                  subDaysLeft !== null && subDaysLeft < 0   ? 'text-red-500' :
+                  subDaysLeft !== null && subDaysLeft <= 7  ? 'text-red-500' :
+                  subDaysLeft !== null && subDaysLeft <= 30 ? 'text-amber-600' :
+                  'text-gray-900'
+                }`}>{formatDate(activeSub.end_date)}</p>
+              ) : <p className="text-sm text-gray-400">—</p>}
+            </div>
+
+            {/* Time remaining */}
+            <div className="px-6">
+              <p className="text-[11px] text-gray-400 font-medium uppercase tracking-wide mb-0.5">Time Remaining</p>
+              {subDaysLabel ? (
+                <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${
+                  subDaysLeft !== null && subDaysLeft < 0   ? 'bg-red-50 text-red-600' :
+                  subDaysLeft !== null && subDaysLeft <= 7  ? 'bg-red-50 text-red-600' :
+                  subDaysLeft !== null && subDaysLeft <= 30 ? 'bg-amber-50 text-amber-600' :
+                  'bg-teal-50 text-teal-700'
+                }`}>{subDaysLabel}</span>
+              ) : <p className="text-sm text-gray-400">—</p>}
+            </div>
+
+            {/* Amount paid */}
+            <div className="pl-6">
+              <p className="text-[11px] text-gray-400 font-medium uppercase tracking-wide mb-0.5">Amount Paid</p>
+              <p className="text-base font-bold text-gray-900">
+                {subAmountPaid != null ? `₹${subAmountPaid.toLocaleString('en-IN')}` : '—'}
+              </p>
+            </div>
+          </div>
+        )}
+      </div>
 
 
-      {/* ── Row 1: Body Stats + Personal Trainer ── */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      {/* ── Row 1: Body Stats + (Personal Trainer + Classes) ── */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
 
         {/* Body Stats */}
-        <Card className="border-0 shadow-md overflow-hidden">
-          <SectionHeader icon={<HeartPulse className="h-3.5 w-3.5 text-blue-600" />} title="Body Stats" />
-          <CardContent className="p-5">
+        <Card className="border border-gray-100 shadow-sm rounded-2xl overflow-hidden">
+          <div className="flex items-center gap-2.5 px-5 py-4 border-b border-gray-100">
+            <div className="h-7 w-7 rounded-lg bg-teal-50 flex items-center justify-center shrink-0">
+              <BarChart2 className="h-4 w-4 text-teal-600" />
+            </div>
+            <h3 className="text-sm font-semibold text-gray-900">Body Stats</h3>
+          </div>
+          <CardContent className="p-0">
             {isLoading ? (
-              <div className="space-y-3">{[1,2,3,4].map(i => <Skeleton key={i} className="h-8 w-full" />)}</div>
+              <div className="p-5 space-y-3">{[1,2,3,4,5,6].map(i => <Skeleton key={i} className="h-10 w-full" />)}</div>
             ) : (
-              <div>
-                <div className="grid grid-cols-3 gap-2">
-                  {[
-                    {
-                      icon: <Ruler className="h-3.5 w-3.5 text-sky-500" />,
-                      label: 'Height',
-                      value: user?.height_cm ? `${user.height_cm} cm` : '—',
-                      sub: user?.height_cm ? `${Math.floor(user.height_cm / 30.48)}′${Math.round((user.height_cm % 30.48) / 2.54)}″` : null,
-                    },
-                    {
-                      icon: <Weight className="h-3.5 w-3.5 text-emerald-500" />,
-                      label: 'Weight',
-                      value: user?.weight_kg ? `${user.weight_kg} kg` : '—',
-                      sub: user?.weight_kg ? `${Math.round(user.weight_kg * 2.20462)} lbs` : null,
-                    },
-                    {
-                      icon: <Calendar className="h-3.5 w-3.5 text-blue-500" />,
-                      label: 'Age',
-                      value: age !== null ? `${age} yrs` : '—',
-                      sub: user?.date_of_birth ? formatDate(user.date_of_birth) : null,
-                    },
-                    {
-                      icon: <User className="h-3.5 w-3.5 text-amber-500" />,
-                      label: 'Gender',
-                      value: user?.gender === 'M' ? 'Male' : user?.gender === 'F' ? 'Female' : user?.gender ?? '—',
-                      sub: null,
-                    },
-                    {
-                      icon: <Activity className="h-3.5 w-3.5 shrink-0" style={{ color: bmi?.color ?? '#94a3b8' }} />,
-                      label: 'BMI',
-                      value: bmi ? bmi.value : '—',
-                      sub: bmi ? bmi.label : null,
-                      valueColor: bmi?.color,
-                      subColor: bmi?.color,
-                    },
-                    {
-                      icon: <HeartPulse className="h-3.5 w-3.5 text-blue-500" />,
-                      label: 'BMR',
-                      value: bmr ? bmr.toLocaleString() : '—',
-                      sub: bmr ? 'kcal/day' : null,
-                      valueColor: bmr ? '#1d4ed8' : undefined,
-                    },
-                  ].map((tile, i) => (
-                    <div key={i} className="flex flex-col gap-1 rounded-xl px-3 py-2.5 border border-border/50">
-                      <div className="flex items-center gap-1.5">
-                        {tile.icon}
-                        <p className="text-[10px] text-muted-foreground font-medium uppercase tracking-wide">{tile.label}</p>
-                      </div>
-                      <p className="text-sm font-bold leading-tight" style={{ color: (tile as any).valueColor ?? undefined }}>
-                        {tile.value}
-                      </p>
-                      {tile.sub && (
-                        <p className="text-[10px] text-muted-foreground leading-none" style={{ color: (tile as any).subColor ?? undefined }}>
-                          {tile.sub}
+              <><div className="divide-y divide-gray-50">
+                {[
+                  {
+                    label: 'Height',
+                    value: user?.height_cm ? `${user.height_cm} cm` : '—',
+                    sub: user?.height_cm ? `${Math.floor(user.height_cm / 30.48)}′${Math.round((user.height_cm % 30.48) / 2.54)}″` : null,
+                    bold: !!user?.height_cm,
+                  },
+                  {
+                    label: 'Weight',
+                    value: user?.weight_kg ? `${user.weight_kg} kg` : '—',
+                    sub: user?.weight_kg ? `${Math.round(user.weight_kg * 2.20462)} lbs` : null,
+                    bold: !!user?.weight_kg,
+                  },
+                  {
+                    label: 'Age',
+                    value: age !== null ? `${age} yrs` : '—',
+                    sub: user?.date_of_birth ? formatDate(user.date_of_birth) : null,
+                    bold: age !== null,
+                  },
+                  {
+                    label: 'Gender',
+                    value: user?.gender === 'M' ? 'Male' : user?.gender === 'F' ? 'Female' : '—',
+                    sub: null,
+                    bold: !!user?.gender,
+                  },
+                  {
+                    label: 'BMI',
+                    value: bmi ? String(bmi.value) : '—',
+                    sub: bmi ? bmi.label : null,
+                    bold: !!bmi,
+                    valueColor: bmi?.color,
+                    subColor: bmi?.color,
+                  },
+                  {
+                    label: 'BMR',
+                    value: bmr ? `${bmr.toLocaleString()} kcal/day` : '—',
+                    sub: null,
+                    bold: !!bmr,
+                    valueColor: bmr ? '#0f766e' : undefined,
+                  },
+                ].map((row, i) => (
+                  <div key={i} className="flex items-center justify-between px-5 py-3.5">
+                    <span className="text-sm text-gray-500">{row.label}</span>
+                    <div className="text-right">
+                      <span className={`text-sm ${row.bold ? 'font-semibold' : 'text-gray-400'}`}
+                        style={{ color: (row as any).valueColor ?? undefined }}>
+                        {row.value}
+                      </span>
+                      {row.sub && (
+                        <p className="text-[11px] text-gray-400 leading-none mt-0.5"
+                          style={{ color: (row as any).subColor ?? undefined }}>
+                          {row.sub}
                         </p>
                       )}
                     </div>
-                  ))}
-                </div>
-                {!user?.height_cm && !user?.weight_kg && !user?.date_of_birth && (
-                  <p className="text-sm text-muted-foreground text-center py-2 mt-2">No body stats recorded yet</p>
-                )}
+                  </div>
+                ))}
+              </div>
 
                 {/* ── BMI & BMR Tips ── */}
                 {(bmi || bmr) && (
@@ -1038,23 +1135,24 @@ export default function MemberDetailPage() {
                     )}
                   </div>
                 )}
-              </div>
+            </>
             )}
           </CardContent>
         </Card>
 
+        {/* Right column: PT + Classes stacked */}
+        <div className="flex flex-col gap-5">
+
         {/* Personal Trainer */}
-        <Card className="border-0 shadow-md overflow-hidden">
-          <SectionHeader
-            icon={<UserCheck className="h-3.5 w-3.5 text-blue-600" />}
-            title="Personal Trainer"
-            badge={
-              <span className={`flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full ${assignedTrainer ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 text-slate-500'}`}>
-                {assignedTrainer ? <CheckCircle2 className="h-3 w-3" /> : <Clock className="h-3 w-3" />}
-                {assignedTrainer ? 'Assigned' : 'Not Assigned'}
-              </span>
-            }
-          />
+        <Card className="border border-gray-100 shadow-sm rounded-2xl overflow-hidden">
+          <div className="flex items-center justify-between gap-2 px-5 py-4 border-b border-gray-100">
+            <div className="flex items-center gap-2.5">
+              <div className="h-7 w-7 rounded-lg bg-teal-50 flex items-center justify-center shrink-0">
+                <UserCheck className="h-4 w-4 text-teal-600" />
+              </div>
+              <h3 className="text-sm font-semibold text-gray-900">Personal Trainer</h3>
+            </div>
+          </div>
           <CardContent className="p-5">
             {subsLoading ? (
               <div className="space-y-3">{[1,2,3].map(i => <Skeleton key={i} className="h-10 w-full" />)}</div>
@@ -1263,7 +1361,73 @@ export default function MemberDetailPage() {
             )}
           </CardContent>
         </Card>
-      </div>
+
+        {/* Classes Joined (inside right column) */}
+        <Card className="border border-gray-100 shadow-sm rounded-2xl overflow-hidden">
+          <div className="flex items-center gap-2.5 px-5 py-4 border-b border-gray-100">
+            <div className="h-7 w-7 rounded-lg bg-teal-50 flex items-center justify-center shrink-0">
+              <Calendar className="h-4 w-4 text-teal-600" />
+            </div>
+            <h3 className="text-sm font-semibold text-gray-900">Classes Joined</h3>
+          </div>
+          <CardContent className="p-0">
+            {bookingsLoading ? (
+              <div className="p-5 space-y-3">{[1,2,3].map(i => <Skeleton key={i} className="h-12 w-full" />)}</div>
+            ) : bookings.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-10 gap-2 text-center">
+                <div className="h-12 w-12 rounded-full bg-gray-50 flex items-center justify-center">
+                  <Calendar className="h-5 w-5 text-gray-300" />
+                </div>
+                <p className="text-sm text-gray-400">No classes booked yet</p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="bg-gray-50">
+                    <tr>
+                      {['Class','Type','Date & Time','Trainer','Status'].map(h => (
+                        <th key={h} className="text-left px-5 py-3 text-xs font-medium text-gray-500 uppercase tracking-wide">{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-50">
+                    {bookings.map((b, idx) => {
+                      const cls = b.class
+                      const trainer = cls?.trainer?.user
+                      return (
+                        <tr key={b.id ?? idx} className="hover:bg-gray-50/50 transition-colors">
+                          <td className="px-5 py-3 font-medium text-gray-900">{cls?.name ?? '—'}</td>
+                          <td className="px-5 py-3">
+                            {cls?.class_type ? (
+                              <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium capitalize ${classTypeColor(cls.class_type)}`}>
+                                {cls.class_type}
+                              </span>
+                            ) : '—'}
+                          </td>
+                          <td className="px-5 py-3 text-gray-500">
+                            {cls?.start_time ? formatDate(cls.start_time) : b.booked_at ? formatDate(b.booked_at) : '—'}
+                          </td>
+                          <td className="px-5 py-3 text-gray-500">
+                            {trainer ? `${trainer.first_name} ${trainer.last_name}` : '—'}
+                          </td>
+                          <td className="px-5 py-3">
+                            <span className="flex items-center gap-1.5 capitalize text-sm">
+                              {bookingStatusIcon(b.status ?? '')}
+                              {b.status?.replace(/_/g, ' ') ?? '—'}
+                            </span>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        </div>{/* end right column */}
+      </div>{/* end 2-col grid */}
 
       {/* ── Body Composition & Targets ── */}
       {(user?.height_cm || user?.weight_kg || Object.keys(bodyComp).length > 0) && (
@@ -1929,204 +2093,112 @@ export default function MemberDetailPage() {
         </Card>
       )}
 
-      {/* ── Classes Joined ── */}
-      <Card className="border-0 shadow-md overflow-hidden">
-        <SectionHeader icon={<Dumbbell className="h-3.5 w-3.5 text-blue-600" />} title="Classes Joined" />
-        <CardContent className="p-0">
-          {bookingsLoading ? (
-            <div className="p-5 space-y-3">{[1,2,3].map(i => <Skeleton key={i} className="h-12 w-full" />)}</div>
-          ) : bookings.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-10 gap-2 text-center">
-              <div className="h-12 w-12 rounded-full bg-muted flex items-center justify-center">
-                <Dumbbell className="h-5 w-5 text-muted-foreground" />
-              </div>
-              <p className="text-sm font-medium text-muted-foreground">No classes booked yet</p>
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="bg-sidebar">
-                  <tr>
-                    <th className="text-left px-5 py-3 font-light text-sidebar-foreground text-xs uppercase tracking-wide">Class</th>
-                    <th className="text-left px-5 py-3 font-light text-sidebar-foreground text-xs uppercase tracking-wide">Type</th>
-                    <th className="text-left px-5 py-3 font-light text-sidebar-foreground text-xs uppercase tracking-wide">Date &amp; Time</th>
-                    <th className="text-left px-5 py-3 font-light text-sidebar-foreground text-xs uppercase tracking-wide">Duration</th>
-                    <th className="text-left px-5 py-3 font-light text-sidebar-foreground text-xs uppercase tracking-wide">Trainer</th>
-                    <th className="text-left px-5 py-3 font-light text-sidebar-foreground text-xs uppercase tracking-wide">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {bookings.map((b, idx) => {
-                    const cls = b.class
-                    const trainer = cls?.trainer?.user
-                    return (
-                      <tr key={b.id ?? idx} className="hover:bg-muted/30 transition-colors">
-                        <td className="px-5 py-3 font-medium text-foreground">{cls?.name ?? '—'}</td>
-                        <td className="px-5 py-3">
-                          {cls?.class_type ? (
-                            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium capitalize ${classTypeColor(cls.class_type)}`}>
-                              {cls.class_type}
-                            </span>
-                          ) : '—'}
-                        </td>
-                        <td className="px-5 py-3 text-muted-foreground">
-                          {cls?.start_time ? (
-                            <div>
-                              <p>{formatDate(cls.start_time)}</p>
-                              <p className="text-[11px]">
-                                {new Date(cls.start_time).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
-                              </p>
-                            </div>
-                          ) : b.booked_at ? formatDate(b.booked_at) : '—'}
-                        </td>
-                        <td className="px-5 py-3 text-muted-foreground">
-                          {cls?.duration_mins ? `${cls.duration_mins} min` : '—'}
-                        </td>
-                        <td className="px-5 py-3 text-muted-foreground">
-                          {trainer ? `${trainer.first_name} ${trainer.last_name}` : <span className="text-gray-300">—</span>}
-                        </td>
-                        <td className="px-5 py-3">
-                          <span className="flex items-center gap-1.5 capitalize text-sm">
-                            {bookingStatusIcon(b.status ?? '')}
-                            {b.status?.replace(/_/g, ' ') ?? '—'}
-                          </span>
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
       {/* ── Attendance Overview ── */}
-      <Card className="border-0 shadow-md overflow-hidden">
-        <SectionHeader
-          icon={<BarChart2 className="h-3.5 w-3.5 text-blue-600" />}
-          title="Attendance Overview"
-          badge={
-            attStats?.risk ? (
-              <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold border ${
-                attStats.risk === 'regular'   ? 'bg-emerald-100 border-emerald-200 text-emerald-700' :
-                attStats.risk === 'irregular' ? 'bg-amber-100 border-amber-200 text-amber-700' :
-                'bg-red-100 border-red-200 text-red-700'
-              }`}>
-                {attStats.risk === 'regular' ? <CheckCircle2 className="h-3 w-3" /> :
-                 attStats.risk === 'irregular' ? <AlertCircle className="h-3 w-3" /> :
-                 <XCircle className="h-3 w-3" />}
-                {attStats.risk === 'regular' ? 'Regular' :
-                 attStats.risk === 'irregular' ? 'Irregular' : 'At Risk'}
-              </span>
-            ) : undefined
-          }
-        />
-        <CardContent className="p-5">
+      <Card className="border border-gray-100 shadow-sm rounded-2xl overflow-hidden">
+        <div className="flex items-center justify-between gap-2 px-5 py-4 border-b border-gray-100">
+          <div className="flex items-center gap-2.5">
+            <div className="h-7 w-7 rounded-lg bg-teal-50 flex items-center justify-center shrink-0">
+              <BarChart2 className="h-4 w-4 text-teal-600" />
+            </div>
+            <h3 className="text-sm font-semibold text-gray-900">Attendance Overview</h3>
+          </div>
+          {attStats?.risk && (
+            <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold border ${
+              attStats.risk === 'regular'   ? 'bg-emerald-50 border-emerald-200 text-emerald-700' :
+              attStats.risk === 'irregular' ? 'bg-amber-50 border-amber-200 text-amber-700' :
+              'bg-red-50 border-red-200 text-red-700'
+            }`}>
+              {attStats.risk === 'regular' ? <CheckCircle2 className="h-3 w-3" /> :
+               attStats.risk === 'irregular' ? <AlertCircle className="h-3 w-3" /> :
+               <XCircle className="h-3 w-3" />}
+              {attStats.risk === 'regular' ? 'Regular' :
+               attStats.risk === 'irregular' ? 'Irregular' : 'At Risk'}
+            </span>
+          )}
+        </div>
+        <CardContent className="p-0">
           {statsLoading ? (
-            <div className="space-y-3">{[1,2].map(i => <Skeleton key={i} className="h-12 w-full" />)}</div>
+            <div className="p-5 space-y-3">{[1,2].map(i => <Skeleton key={i} className="h-12 w-full" />)}</div>
           ) : !attStats ? (
-            <p className="text-sm text-muted-foreground text-center py-4">No attendance data yet</p>
+            <div className="flex flex-col items-center justify-center py-10 gap-2 text-center">
+              <div className="h-12 w-12 rounded-full bg-gray-50 flex items-center justify-center">
+                <Activity className="h-5 w-5 text-gray-300" />
+              </div>
+              <p className="text-sm text-gray-400">No attendance data yet</p>
+            </div>
           ) : (
-            <div className="space-y-5">
-              {/* ── Top KPI strip ── */}
-              <div className="grid grid-cols-4 gap-3">
+            <div className="space-y-0">
+              {/* ── Top KPI strip as table rows ── */}
+              <div className="divide-y divide-gray-50">
                 {[
                   {
                     icon: <Zap className="h-4 w-4 text-amber-500" />,
                     label: 'Current Streak',
-                    value: `${attStats.streak ?? 0}`,
-                    unit: 'days',
-                    color: 'text-amber-600',
+                    value: `${attStats.streak ?? 0} days`,
                   },
                   {
-                    icon: <Activity className="h-4 w-4 text-blue-500" />,
+                    icon: <Activity className="h-4 w-4 text-teal-500" />,
                     label: 'Total Visits',
-                    value: `${attStats.total_visits ?? 0}`,
-                    unit: 'visits',
-                    color: 'text-blue-700',
+                    value: `${attStats.total_visits ?? 0} visits`,
                   },
                   {
                     icon: <Repeat className="h-4 w-4 text-indigo-500" />,
                     label: 'Avg / Week',
-                    value: `${(attStats.avg_visits_per_week ?? 0).toFixed(1)}`,
-                    unit: 'days/wk',
-                    color: 'text-indigo-700',
+                    value: `${(attStats.avg_visits_per_week ?? 0).toFixed(1)} days/wk`,
                   },
                   {
-                    icon: <Clock className="h-4 w-4 text-teal-500" />,
+                    icon: <Clock className="h-4 w-4 text-blue-500" />,
                     label: 'Last Visit',
                     value: attStats.last_visit_at
-                      ? new Date(attStats.last_visit_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })
+                      ? new Date(attStats.last_visit_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
                       : '—',
-                    unit: attStats.last_visit_at ? new Date(attStats.last_visit_at).getFullYear().toString() : '',
-                    color: 'text-teal-700',
                   },
-                ].map((kpi, i) => (
-                  <div key={i} className="rounded-xl border border-border/50 px-4 py-3 flex flex-col gap-1">
-                    <div className="flex items-center gap-1.5">
-                      {kpi.icon}
-                      <p className="text-[10px] font-medium text-muted-foreground uppercase tracking-wide">{kpi.label}</p>
+                  {
+                    icon: <Calendar className="h-4 w-4 text-teal-500" />,
+                    label: 'This Week',
+                    value: attStats.week ? `${attStats.week.present} / ${attStats.week.days_in_period} days` : '—',
+                  },
+                  {
+                    icon: <Calendar className="h-4 w-4 text-indigo-500" />,
+                    label: 'This Month',
+                    value: attStats.month ? `${attStats.month.present} / ${attStats.month.days_in_period} days` : '—',
+                  },
+                  {
+                    icon: <Calendar className="h-4 w-4 text-blue-500" />,
+                    label: 'This Quarter',
+                    value: attStats.quarter ? `${attStats.quarter.present} / ${attStats.quarter.days_in_period} days` : '—',
+                  },
+                ].map((row, i) => (
+                  <div key={i} className="flex items-center justify-between px-5 py-3.5">
+                    <div className="flex items-center gap-2.5">
+                      {row.icon}
+                      <span className="text-sm text-gray-500">{row.label}</span>
                     </div>
-                    <p className={`text-xl font-extrabold leading-tight ${kpi.color}`}>{kpi.value}</p>
-                    {kpi.unit && <p className="text-[10px] text-muted-foreground">{kpi.unit}</p>}
+                    <span className="text-sm font-semibold text-gray-800">{row.value}</span>
                   </div>
                 ))}
               </div>
 
-              {/* ── Period attendance bars ── */}
-              <div className="grid grid-cols-3 gap-4">
-                {([
-                  { label: 'This Week',    data: attStats.week,    accent: '#3b82f6' },
-                  { label: 'This Month',   data: attStats.month,   accent: '#8b5cf6' },
-                  { label: 'This Quarter', data: attStats.quarter, accent: '#06b6d4' },
-                ] as { label: string; data: typeof attStats.week; accent: string }[]).map(({ label, data, accent }) => {
-                  if (!data) return null
-                  const pct = data.days_in_period > 0
-                    ? Math.round((data.present / data.days_in_period) * 100)
-                    : 0
-                  return (
-                    <div key={label} className="rounded-xl border border-border/50 px-4 py-3 space-y-2.5">
-                      <div className="flex items-center justify-between">
-                        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{label}</p>
-                        <span className="text-xs font-bold" style={{ color: accent }}>{pct}%</span>
-                      </div>
-                      <div className="h-2 rounded-full bg-muted overflow-hidden">
-                        <div
-                          className="h-full rounded-full transition-all duration-500"
-                          style={{ width: `${pct}%`, background: accent }}
-                        />
-                      </div>
-                      <div className="flex items-center justify-between text-[11px]">
-                        <span className="font-semibold text-foreground">
-                          {data.present} <span className="text-muted-foreground font-normal">present</span>
-                        </span>
-                        <span className="text-muted-foreground">
-                          of {data.days_in_period} days
-                        </span>
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
             </div>
           )}
         </CardContent>
       </Card>
 
       {/* ── Attendance Log ── */}
-      <Card className="border-0 shadow-md overflow-hidden">
-        <SectionHeader
-          icon={<LogIn className="h-3.5 w-3.5 text-blue-600" />}
-          title="Attendance Log"
-          badge={
-            !attendanceLoading && attendanceRecords.length > 0 ? (
-              <span className="text-[10px] font-semibold bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">
-                {attendanceRecords.length} visit{attendanceRecords.length !== 1 ? 's' : ''}
-              </span>
-            ) : undefined
-          }
-        />
+      <Card className="border border-gray-100 shadow-sm rounded-2xl overflow-hidden">
+        <div className="flex items-center justify-between gap-2 px-5 py-4 border-b border-gray-100">
+          <div className="flex items-center gap-2.5">
+            <div className="h-7 w-7 rounded-lg bg-teal-50 flex items-center justify-center shrink-0">
+              <LogIn className="h-4 w-4 text-teal-600" />
+            </div>
+            <h3 className="text-sm font-semibold text-gray-900">Attendance Log</h3>
+          </div>
+          {!attendanceLoading && attendanceRecords.length > 0 && (
+            <span className="text-[10px] font-semibold bg-teal-50 text-teal-700 px-2 py-0.5 rounded-full border border-teal-100">
+              {attendanceRecords.length} visit{attendanceRecords.length !== 1 ? 's' : ''}
+            </span>
+          )}
+        </div>
         <CardContent className="p-0">
           {attendanceLoading ? (
             <div className="p-5 space-y-3">{[1,2,3].map(i => <Skeleton key={i} className="h-12 w-full" />)}</div>
@@ -2205,8 +2277,13 @@ export default function MemberDetailPage() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
 
         {/* Subscription */}
-        <Card className="border-0 shadow-md overflow-hidden">
-          <SectionHeader icon={<CreditCard className="h-3.5 w-3.5 text-blue-600" />} title="Current Subscription" />
+        <Card className="border border-gray-100 shadow-sm rounded-2xl overflow-hidden">
+          <div className="flex items-center gap-2.5 px-5 py-4 border-b border-gray-100">
+            <div className="h-7 w-7 rounded-lg bg-teal-50 flex items-center justify-center shrink-0">
+              <CreditCard className="h-4 w-4 text-teal-600" />
+            </div>
+            <h3 className="text-sm font-semibold text-gray-900">Current Subscription</h3>
+          </div>
           <CardContent className="p-5">
             {subsLoading ? (
               <div className="space-y-3">{[1,2,3,4].map(i => <Skeleton key={i} className="h-8 w-full" />)}</div>
@@ -2235,25 +2312,25 @@ export default function MemberDetailPage() {
         </Card>
 
         {/* Payment History */}
-        <Card className="border-0 shadow-md overflow-hidden">
-          <SectionHeader
-            icon={<CreditCard className="h-3.5 w-3.5 text-blue-600" />}
-            title="Payment History"
-            badge={
-              <div className="flex items-center gap-2">
-                {!paymentsLoading && payments.length > 0 && (
-                  <span className="text-[10px] font-semibold bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">
-                    {payments.length} {payments.length === 1 ? 'record' : 'records'}
-                  </span>
-                )}
-                <Button size="sm" variant="outline"
-                  className="h-6 text-[10px] px-2 py-0 border-blue-200 text-blue-700 hover:bg-blue-50"
-                  onClick={() => { setRecPayAmount(''); setRecPayMethod('cash'); setRecPayRef(''); setRecPayNotes(''); setRecPayOpen(true) }}>
-                  + Record Payment
-                </Button>
+        <Card className="border border-gray-100 shadow-sm rounded-2xl overflow-hidden">
+          <div className="flex items-center justify-between gap-2 px-5 py-4 border-b border-gray-100">
+            <div className="flex items-center gap-2.5">
+              <div className="h-7 w-7 rounded-lg bg-teal-50 flex items-center justify-center shrink-0">
+                <CreditCard className="h-4 w-4 text-teal-600" />
               </div>
-            }
-          />
+              <h3 className="text-sm font-semibold text-gray-900">Payment History</h3>
+              {!paymentsLoading && payments.length > 0 && (
+                <span className="text-[10px] font-semibold bg-teal-50 text-teal-700 px-2 py-0.5 rounded-full border border-teal-100">
+                  {payments.length} {payments.length === 1 ? 'record' : 'records'}
+                </span>
+              )}
+            </div>
+            <Button size="sm" variant="outline"
+              className="h-7 text-[11px] px-2.5 py-0 border-teal-200 text-teal-700 hover:bg-teal-50"
+              onClick={() => { setRecPayAmount(''); setRecPayMethod('cash'); setRecPayRef(''); setRecPayNotes(''); setRecPayOpen(true) }}>
+              + Record Payment
+            </Button>
+          </div>
           <CardContent className="p-0">
             {paymentsLoading ? (
               <div className="p-5 space-y-3">{[1,2,3].map(i => <Skeleton key={i} className="h-14 w-full" />)}</div>
