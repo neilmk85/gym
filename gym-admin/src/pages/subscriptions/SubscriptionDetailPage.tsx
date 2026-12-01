@@ -37,8 +37,9 @@ const pauseSchema = z.object({
   reason:     z.string().optional(),
 })
 const cancelSchema = z.object({
-  reason:   z.string().min(1, 'Reason is required'),
-  feedback: z.string().optional(),
+  reason:        z.string().min(1, 'Reason is required'),
+  feedback:      z.string().optional(),
+  refund_amount: z.coerce.number().min(0).optional(),
 })
 type PauseValues  = z.infer<typeof pauseSchema>
 type CancelValues = z.infer<typeof cancelSchema>
@@ -642,7 +643,7 @@ function CancelForm({ subId, onClose }: { subId: number; onClose: () => void }) 
     resolver: zodResolver(cancelSchema),
   })
   const mutation = useMutation({
-    mutationFn: (d: CancelValues) => subscriptionsApi.cancel(subId, d.reason, d.feedback),
+    mutationFn: (d: CancelValues) => subscriptionsApi.cancel(subId, d.reason, d.feedback, d.refund_amount || undefined),
     onSuccess: () => { toast.success('Subscription cancelled'); onClose() },
     onError: (err: Error) => toast.error(err.message || 'Failed to cancel'),
   })
@@ -662,6 +663,10 @@ function CancelForm({ subId, onClose }: { subId: number; onClose: () => void }) 
       <div className="space-y-1.5">
         <Label>Feedback <span className="text-muted-foreground text-xs">(optional)</span></Label>
         <Input placeholder="Additional details..." {...register('feedback')} />
+      </div>
+      <div className="space-y-1.5">
+        <Label>Refund Amount <span className="text-muted-foreground text-xs">(optional)</span></Label>
+        <Input type="number" min="0" step="1" placeholder="0" {...register('refund_amount')} />
       </div>
       <div className="flex justify-end gap-3 pt-2">
         <Button type="button" variant="outline" onClick={onClose} disabled={mutation.isPending}>Cancel</Button>

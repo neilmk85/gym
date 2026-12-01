@@ -30,10 +30,10 @@ export const subscriptionsApi = {
   resume: (id: number) =>
     apiFetch<Subscription>(`/subscriptions/${id}/resume`, { method: 'POST' }),
 
-  cancel: (id: number, reason: string, feedback?: string) =>
+  cancel: (id: number, reason: string, feedback?: string, refund_amount?: number) =>
     apiFetch<Subscription>(`/subscriptions/${id}/cancel`, {
       method: 'POST',
-      body: JSON.stringify({ reason, feedback }),
+      body: JSON.stringify({ reason, feedback, refund_amount }),
     }),
 
   upgrade: (id: number, newPlanId: number) =>
