@@ -561,6 +561,7 @@ interface DetailDrawerProps {
   onResume: () => void
   onCancel: () => void
   onUpgrade: () => void
+  onRenew: () => void
   onExtend: () => void
   onTransfer: () => void
   onToggleAutoRenew: () => void
@@ -569,11 +570,12 @@ interface DetailDrawerProps {
 
 function SubscriptionDetailDrawer({
   sub, canManage, onClose,
-  onPause, onResume, onCancel, onUpgrade, onExtend, onTransfer, onToggleAutoRenew, autoRenewPending,
+  onPause, onResume, onCancel, onUpgrade, onRenew, onExtend, onTransfer, onToggleAutoRenew, autoRenewPending,
 }: DetailDrawerProps) {
   const isActive    = sub.status === 'active'
   const isPaused    = sub.status === 'paused'
   const isCancelled = sub.status === 'cancelled'
+  const isExpired   = !isActive && !isPaused && !isCancelled
   const days        = daysRemaining(sub.end_date)
   const memberName  = sub.member?.user
     ? `${sub.member.user.first_name} ${sub.member.user.last_name}`
@@ -646,6 +648,18 @@ function SubscriptionDetailDrawer({
 
           {/* Action buttons + close — right side of header */}
           <div className="shrink-0 flex items-center gap-2">
+            {canManage && isExpired && (
+              <>
+                <button type="button" onClick={onRenew}
+                  className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-semibold text-white border border-white/30 bg-white/10 hover:bg-white/20 transition-colors backdrop-blur-sm">
+                  <RefreshCw className="h-3.5 w-3.5" /> Renew
+                </button>
+                <button type="button" onClick={onUpgrade}
+                  className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-semibold text-emerald-200 border border-emerald-400/40 bg-emerald-500/15 hover:bg-emerald-500/30 transition-colors backdrop-blur-sm">
+                  <ArrowUpCircle className="h-3.5 w-3.5" /> Upgrade
+                </button>
+              </>
+            )}
             {canManage && (isActive || isPaused) && (
               <>
                 {isActive && (
@@ -1322,13 +1336,22 @@ export default function SubscriptionsListPage() {
                                   </Button>
                                 )}
                                 {isExpired && (
-                                  <Button
-                                    variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-emerald-600"
-                                    title="Renew membership"
-                                    onClick={() => navigate(`/memberships/renew?subId=${sub.id}`)}
-                                  >
-                                    <RefreshCw className="h-3.5 w-3.5" />
-                                  </Button>
+                                  <>
+                                    <Button
+                                      variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-emerald-600"
+                                      title="Renew membership"
+                                      onClick={() => navigate(`/memberships/renew?subId=${sub.id}`)}
+                                    >
+                                      <RefreshCw className="h-3.5 w-3.5" />
+                                    </Button>
+                                    <Button
+                                      variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-blue-600"
+                                      title="Upgrade membership"
+                                      onClick={() => openDrawer('upgrade', sub)}
+                                    >
+                                      <ArrowUpCircle className="h-3.5 w-3.5" />
+                                    </Button>
+                                  </>
                                 )}
                               </div>
                             </td>
@@ -1366,7 +1389,7 @@ export default function SubscriptionsListPage() {
       )}
 
       {/* ── View Drawer ── */}
-      <FormDrawer isOpen={drawerType === 'view'} onClose={closeDrawer} title="" fullWidth glassmorphicClose>
+      <FormDrawer isOpen={drawerType === 'view'} onClose={closeDrawer} title="" fullWidth hideClose>
         {selectedSub && (
           <SubscriptionDetailDrawer
             sub={selectedSub as SubExtra}
@@ -1377,6 +1400,7 @@ export default function SubscriptionsListPage() {
             onResume={() => { setResumeTarget(selectedSub); closeDrawer() }}
             onCancel={() => { closeDrawer(); openDrawer('cancel', selectedSub) }}
             onUpgrade={() => { closeDrawer(); openDrawer('upgrade', selectedSub) }}
+            onRenew={() => { closeDrawer(); navigate(`/memberships/renew?subId=${selectedSub?.id}`) }}
             onExtend={() => { closeDrawer(); openDrawer('extend', selectedSub) }}
             onTransfer={() => { closeDrawer(); navigate('/memberships/transfer') }}
             onToggleAutoRenew={() => autoRenewMutation.mutate({ id: selectedSub.id, val: !selectedSub.auto_renew })}

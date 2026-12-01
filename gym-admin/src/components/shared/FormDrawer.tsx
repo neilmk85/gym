@@ -13,11 +13,13 @@ interface FormDrawerProps {
   fullWidth?: boolean
   size?: 'sm' | 'md' | 'lg' | 'xl' | '60'
   glassmorphicClose?: boolean
+  hideClose?: boolean
 }
 
 const GLASS_CLOSE = 'h-9 w-9 rounded-full bg-white/15 backdrop-blur-sm border border-white/25 text-white opacity-80 hover:opacity-100 hover:bg-white/25'
+const HIDDEN_CLOSE = 'hidden'
 
-export function FormDrawer({ isOpen, onClose, title, description, descriptionClassName, children, footer, wide, fullWidth, size, glassmorphicClose }: FormDrawerProps) {
+export function FormDrawer({ isOpen, onClose, title, description, descriptionClassName, children, footer, wide, fullWidth, size, glassmorphicClose, hideClose }: FormDrawerProps) {
   const widthClass = size === '60'
     ? 'w-[60vw] max-w-[60vw]'
     : fullWidth
@@ -30,7 +32,7 @@ export function FormDrawer({ isOpen, onClose, title, description, descriptionCla
     <Sheet open={isOpen} onOpenChange={onClose}>
       <SheetContent
         className={`${widthClass} overflow-y-auto flex flex-col`}
-        closeClassName={glassmorphicClose ? GLASS_CLOSE : undefined}
+        closeClassName={hideClose ? HIDDEN_CLOSE : glassmorphicClose ? GLASS_CLOSE : undefined}
       >
         {(title || description) && (
           <SheetHeader>

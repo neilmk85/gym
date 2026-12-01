@@ -30,7 +30,7 @@ import type { Member } from '@/types/member.types'
 import type { Facility } from '@/types/facility.types'
 import { subscriptionsApi } from '@/api/subscriptions.api'
 import type { Subscription } from '@/types/subscription.types'
-import { Plus, Pencil, Trash2, Snowflake, Sun, Eye, Users, UserCheck, UserX, Clock, Bell, CheckCircle2, Download, Fingerprint, Link, Unlink, BarChart3, TrendingUp, TrendingDown, Minus } from 'lucide-react'
+import { Plus, Pencil, Trash2, Snowflake, Sun, Eye, Users, UserCheck, UserX, Clock, Bell, CheckCircle2, Download, Fingerprint, Link, Unlink, BarChart3, TrendingUp, TrendingDown, Minus, RefreshCw, ArrowUpCircle } from 'lucide-react'
 import type { AttendanceStats } from '@/api/members.api'
 import * as XLSX from 'xlsx'
 
@@ -1101,6 +1101,20 @@ export default function MembersListPage() {
                                   title="Unfreeze membership" onClick={(e) => { e.stopPropagation(); openUnfreezeModal(member) }}>
                                   <Sun className="h-4 w-4" />
                                 </Button>
+                              )}
+                              {member.membership_status === 'expired' && (
+                                <>
+                                  <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-emerald-600"
+                                    title="Renew membership"
+                                    onClick={(e) => { e.stopPropagation(); navigate(member.current_subscription_id ? `/memberships/renew?subId=${member.current_subscription_id}` : `/members/${member.id}`) }}>
+                                    <RefreshCw className="h-4 w-4" />
+                                  </Button>
+                                  <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-blue-600"
+                                    title="Upgrade membership"
+                                    onClick={(e) => { e.stopPropagation(); navigate(`/members/${member.id}`) }}>
+                                    <ArrowUpCircle className="h-4 w-4" />
+                                  </Button>
+                                </>
                               )}
                               {isAdmin && (
                                 <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive"
