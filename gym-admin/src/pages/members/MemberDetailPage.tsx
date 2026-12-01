@@ -1085,14 +1085,15 @@ export default function MemberDetailPage() {
                   <span className="text-xs text-gray-500 font-medium bg-gray-100 px-2 py-0.5 rounded-md">ID {m.member_code}</span>
                 )}
                 {m?.membership_status && (
-                  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
-                    m.membership_status === 'active'  ? 'border-sky-400 text-sky-600 bg-sky-50' :
-                    m.membership_status === 'paused'  ? 'border-sky-400 text-sky-600 bg-sky-50' :
-                    m.membership_status === 'expired' ? 'border-amber-400 text-amber-600 bg-amber-50' :
-                    'border-gray-300 text-gray-500 bg-gray-50'
-                  }`}>
-                    {m.membership_status.charAt(0).toUpperCase() + m.membership_status.slice(1)}
-                  </span>
+                  <span
+                    title={m.membership_status.charAt(0).toUpperCase() + m.membership_status.slice(1)}
+                    className={`inline-block h-2.5 w-2.5 rounded-full ${
+                      m.membership_status === 'active'  ? 'bg-emerald-500' :
+                      m.membership_status === 'paused'  ? 'bg-amber-400'   :
+                      m.membership_status === 'expired' ? 'bg-slate-400'   :
+                      'bg-red-500'
+                    }`}
+                  />
                 )}
               </div>
               {(m as any)?.batch_time && (
