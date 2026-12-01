@@ -191,7 +191,7 @@ export default function PlanFormPage() {
   const activateMutation = useMutation({
     mutationFn: () => plansApi.activate(Number(id)),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: [QUERY_KEYS.plans] })
+      qc.invalidateQueries({ queryKey: QUERY_KEYS.plans })
       toast.success('Plan activated')
       navigate('/membership-plans')
     },
@@ -201,7 +201,7 @@ export default function PlanFormPage() {
   const deactivateMutation = useMutation({
     mutationFn: () => plansApi.deactivate(Number(id)),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: [QUERY_KEYS.plans] })
+      qc.invalidateQueries({ queryKey: QUERY_KEYS.plans })
       toast.success('Plan deactivated')
       navigate('/membership-plans')
     },
@@ -213,7 +213,7 @@ export default function PlanFormPage() {
     onSuccess: (resp: any) => {
       const planId = resp?.plan?.id ?? resp?.id
       if (planId) savePlanTimeRestriction(planId, timeRestriction)
-      qc.invalidateQueries({ queryKey: [QUERY_KEYS.plans] })
+      qc.invalidateQueries({ queryKey: QUERY_KEYS.plans })
       toast.success('Plan created')
       navigate('/membership-plans')
     },
@@ -227,7 +227,7 @@ export default function PlanFormPage() {
       if (err) {
         toast.error((err as any)?.response?.data?.error ?? 'Failed to update plan')
       } else {
-        qc.invalidateQueries({ queryKey: [QUERY_KEYS.plans] })
+        qc.invalidateQueries({ queryKey: QUERY_KEYS.plans })
         toast.success('Plan updated')
         navigate('/membership-plans')
       }
