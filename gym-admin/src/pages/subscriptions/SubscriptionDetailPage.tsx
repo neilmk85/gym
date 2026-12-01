@@ -139,6 +139,22 @@ export default function SubscriptionDetailPage() {
     enabled: !!sub?.member_id,
   })
 
+  // All subscriptions for this member
+  const { data: memberSubsRaw } = useQuery({
+    queryKey: ['member-subscriptions', sub?.member_id],
+    queryFn: () => subscriptionsApi.getByMember(sub!.member_id),
+    enabled: !!sub?.member_id,
+  })
+  const memberSubs: any[] = (memberSubsRaw as any)?.items ?? (memberSubsRaw as any)?.data ?? (Array.isArray(memberSubsRaw) ? memberSubsRaw : [])
+
+  // All payments for this member
+  const { data: memberPaymentsRaw } = useQuery({
+    queryKey: ['member-payments', sub?.member_id],
+    queryFn: () => paymentsApi.listByMember(sub!.member_id, { per_page: 100 }),
+    enabled: !!sub?.member_id,
+  })
+  const memberPayments: Payment[] = (memberPaymentsRaw as any)?.items ?? (memberPaymentsRaw as any)?.data ?? (Array.isArray(memberPaymentsRaw) ? memberPaymentsRaw : [])
+
   const autoRenewMutation = useMutation({
     mutationFn: (val: boolean) => subscriptionsApi.setAutoRenew(subId, val),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['subscription', subId] }); toast.success('Auto-renew updated') },
@@ -488,6 +504,108 @@ export default function SubscriptionDetailPage() {
             )}
           </CardContent>
         </Card>
+      </div>
+
+      {/* ── Membership & Payment history ─────────────────────────────── */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+        {/* Membership history */}
+        <Card className="border border-gray-100 rounded-2xl overflow-hidden">
+          <div className="flex items-center gap-2.5 px-5 py-4 border-b border-gray-100">
+            <div className="h-7 w-7 rounded-lg bg-blue-50 flex items-center justify-center shrink-0">
+              <Repeat className="h-4 w-4 text-blue-600" />
+            </div>
+            <h3 className="text-sm font-semibold text-gray-900">Membership History</h3>
+            <span className="ml-auto text-xs text-slate-400">{memberSubs.length} record{memberSubs.length !== 1 ? 's' : ''}</span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-slate-100 bg-slate-50/60">
+                  <th className="text-left px-4 py-2.5 text-xs font-semibold text-slate-500 uppercase tracking-wide">Plan</th>
+                  <th className="text-left px-4 py-2.5 text-xs font-semibold text-slate-500 uppercase tracking-wide">Start</th>
+                  <th className="text-left px-4 py-2.5 text-xs font-semibold text-slate-500 uppercase tracking-wide">End</th>
+                  <th className="text-left px-4 py-2.5 text-xs font-semibold text-slate-500 uppercase tracking-wide">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {memberSubs.length === 0 && (
+                  <tr><td colSpan={4} className="px-4 py-6 text-center text-xs text-slate-400">No records</td></tr>
+                )}
+                {memberSubs.map((s: any) => {
+                  const isCurrentSub = s.id === subId
+                  const statusColor =
+                    s.status === 'active'    ? 'bg-emerald-500' :
+                    s.status === 'paused'    ? 'bg-amber-400'   :
+                    s.status === 'cancelled' ? 'bg-red-500'     : 'bg-slate-400'
+                  return (
+                    <tr key={s.id}
+                      className={cn('border-b border-slate-50 last:border-0 hover:bg-slate-50/50 cursor-pointer transition-colors', isCurrentSub && 'bg-blue-50/40')}
+                      onClick={() => !isCurrentSub && navigate(`/memberships/${s.id}`)}>
+                      <td className="px-4 py-3 font-medium text-slate-800">
+                        {s.plan?.name ?? `Plan #${s.plan_id}`}
+                        {isCurrentSub && <span className="ml-1.5 text-[10px] font-semibold bg-blue-100 text-blue-600 px-1.5 py-0.5 rounded">Current</span>}
+                      </td>
+                      <td className="px-4 py-3 text-slate-500">{s.start_date ? formatDate(s.start_date) : '—'}</td>
+                      <td className="px-4 py-3 text-slate-500">{s.end_date ? formatDate(s.end_date) : '—'}</td>
+                      <td className="px-4 py-3">
+                        <span className={`inline-block h-2 w-2 rounded-full ${statusColor}`} title={s.status} />
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+
+        {/* Payment history */}
+        <Card className="border border-gray-100 rounded-2xl overflow-hidden">
+          <div className="flex items-center gap-2.5 px-5 py-4 border-b border-gray-100">
+            <div className="h-7 w-7 rounded-lg bg-emerald-50 flex items-center justify-center shrink-0">
+              <CreditCard className="h-4 w-4 text-emerald-600" />
+            </div>
+            <h3 className="text-sm font-semibold text-gray-900">Payment History</h3>
+            <span className="ml-auto text-xs text-slate-400">{memberPayments.length} record{memberPayments.length !== 1 ? 's' : ''}</span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-slate-100 bg-slate-50/60">
+                  <th className="text-left px-4 py-2.5 text-xs font-semibold text-slate-500 uppercase tracking-wide">Date</th>
+                  <th className="text-left px-4 py-2.5 text-xs font-semibold text-slate-500 uppercase tracking-wide">Amount</th>
+                  <th className="text-left px-4 py-2.5 text-xs font-semibold text-slate-500 uppercase tracking-wide">Method</th>
+                  <th className="text-left px-4 py-2.5 text-xs font-semibold text-slate-500 uppercase tracking-wide">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {memberPayments.length === 0 && (
+                  <tr><td colSpan={4} className="px-4 py-6 text-center text-xs text-slate-400">No records</td></tr>
+                )}
+                {memberPayments.map((p: Payment) => {
+                  const isCurrentPayment = p.subscription_id === subId
+                  const statusColor =
+                    p.status === 'completed' ? 'bg-emerald-500' :
+                    p.status === 'pending'   ? 'bg-amber-400'   :
+                    p.status === 'refunded'  ? 'bg-blue-400'    : 'bg-red-500'
+                  return (
+                    <tr key={p.id}
+                      className={cn('border-b border-slate-50 last:border-0 cursor-pointer hover:bg-slate-50/50 transition-colors', isCurrentPayment && 'bg-emerald-50/40')}
+                      onClick={() => { setInvoicePayment(p) }}>
+                      <td className="px-4 py-3 text-slate-700">{formatDate(p.paid_at)}</td>
+                      <td className="px-4 py-3 font-semibold text-slate-800">{fmt(p.amount, p.currency)}</td>
+                      <td className="px-4 py-3 text-slate-500 capitalize">{p.payment_method.replace(/_/g, ' ')}</td>
+                      <td className="px-4 py-3">
+                        <span className={`inline-block h-2 w-2 rounded-full ${statusColor}`} title={p.status} />
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+
       </div>
 
       {/* Resume confirm */}
