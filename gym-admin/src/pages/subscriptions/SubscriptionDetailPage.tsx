@@ -126,6 +126,19 @@ export default function SubscriptionDetailPage() {
   })
   const plans = (plansData as any)?.items ?? (plansData as any)?.data ?? []
 
+  // Auto-fetch the payment for this subscription
+  const { data: subPayment } = useQuery<Payment | null>({
+    queryKey: ['subscription-payment', subId],
+    queryFn: async () => {
+      const payments = await paymentsApi.listByMember(sub!.member_id, { per_page: 100 })
+      const items = (payments as any)?.items ?? (payments as any)?.data ?? []
+      const match = items.find((p: any) => p.subscription_id === sub!.id)
+      if (!match) return null
+      return paymentsApi.getById(match.id) as Promise<Payment>
+    },
+    enabled: !!sub?.member_id,
+  })
+
   const autoRenewMutation = useMutation({
     mutationFn: (val: boolean) => subscriptionsApi.setAutoRenew(subId, val),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['subscription', subId] }); toast.success('Auto-renew updated') },
@@ -350,50 +363,63 @@ export default function SubscriptionDetailPage() {
           </CardContent>
         </Card>
 
-        {/* Col 2 — Member */}
+        {/* Col 2 — Payment */}
         <Card className="border border-gray-100 shadow-sm rounded-2xl overflow-hidden">
           <div className="flex items-center gap-2.5 px-5 py-4 border-b border-gray-100">
-            <div className="h-7 w-7 rounded-lg bg-sky-50 flex items-center justify-center shrink-0">
-              <span className="text-xs font-bold text-sky-600">{initials}</span>
+            <div className="h-7 w-7 rounded-lg bg-emerald-50 flex items-center justify-center shrink-0">
+              <CreditCard className="h-4 w-4 text-emerald-600" />
             </div>
-            <h3 className="text-sm font-semibold text-gray-900">Member</h3>
+            <h3 className="text-sm font-semibold text-gray-900">Payment</h3>
           </div>
           <CardContent className="p-0">
+            {/* Member one-liner */}
             <div className="flex items-center gap-3 px-4 py-3 border-b border-border/40">
-              <div className="h-9 w-9 rounded-full bg-sky-100 flex items-center justify-center shrink-0">
-                <span className="text-xs font-bold text-sky-600">{initials}</span>
+              <div className="h-8 w-8 rounded-full bg-blue-100 flex items-center justify-center shrink-0">
+                <span className="text-xs font-bold text-blue-600">{initials}</span>
               </div>
-              <div className="min-w-0">
-                <button
-                  onClick={() => navigate(`/members/${sub.member_id}`)}
-                  className="text-sm font-semibold text-blue-600 hover:text-blue-800 transition-colors truncate block">
-                  {memberName}
-                </button>
-                <p className="text-xs text-muted-foreground">ID #{sub.member_id}</p>
-              </div>
+              <button
+                onClick={() => navigate(`/members/${sub.member_id}`)}
+                className="text-sm font-semibold text-blue-600 hover:text-blue-800 transition-colors">
+                {memberName}
+              </button>
             </div>
-            {memberUser?.email && (
-              <InfoRow icon={<Mail className="h-3.5 w-3.5" />} label="Email" value={
-                <span className="truncate max-w-[160px] block">{memberUser.email}</span>
-              } />
+
+            <InfoRow
+              icon={<TrendingUp className="h-3.5 w-3.5" />}
+              label="Amount Paid"
+              value={
+                <span className="flex items-center gap-1.5">
+                  {fmt(subPayment?.amount ?? sub.final_amount ?? sub.plan?.price_amount, sub.currency)}
+                  {(sub.discount_amount ?? 0) > 0 && (
+                    <span className="text-xs text-emerald-600 font-medium line-through text-slate-400">{fmt(sub.original_amount)}</span>
+                  )}
+                </span>
+              }
+            />
+            {(sub.discount_amount ?? 0) > 0 && (
+              <InfoRow icon={<span className="text-xs font-bold text-emerald-600">%</span>} label="Discount"
+                value={fmt(sub.discount_amount)} valueClass="text-emerald-600" />
             )}
-            {memberUser?.phone && (
-              <InfoRow icon={<Phone className="h-3.5 w-3.5" />} label="Phone" value={memberUser.phone} />
+            {subPayment?.payment_method && (
+              <InfoRow icon={<CreditCard className="h-3.5 w-3.5" />} label="Method"
+                value={subPayment.payment_method.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())} />
             )}
-            {/* Invoice */}
+            {subPayment?.paid_at && (
+              <InfoRow icon={<Calendar className="h-3.5 w-3.5" />} label="Paid On"
+                value={formatDate(subPayment.paid_at)} />
+            )}
+
+            {/* View Invoice */}
             <div className="px-4 py-3 border-t border-border/40">
               <button
                 onClick={async () => {
+                  if (subPayment) { setInvoicePayment(subPayment); return }
                   try {
                     const payments = await paymentsApi.listByMember(sub.member_id, { per_page: 100 })
                     const items = (payments as any)?.items ?? (payments as any)?.data ?? []
                     const match = items.find((p: any) => p.subscription_id === sub.id)
-                    if (match) {
-                      const full = await paymentsApi.getById(match.id)
-                      setInvoicePayment(full as Payment)
-                    } else {
-                      toast.error('No payment found for this subscription')
-                    }
+                    if (match) { const full = await paymentsApi.getById(match.id); setInvoicePayment(full as Payment) }
+                    else toast.error('No payment found for this subscription')
                   } catch { toast.error('Failed to load invoice') }
                 }}
                 className="inline-flex items-center gap-1.5 text-xs font-medium text-teal-600 hover:text-teal-800 transition-colors">
@@ -404,7 +430,7 @@ export default function SubscriptionDetailPage() {
             {/* Cancellation */}
             {sub.cancellation_reason && (
               <>
-                <div className="px-4 pt-3 pb-1">
+                <div className="px-4 pt-3 pb-1 border-t border-border/40">
                   <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Cancellation</p>
                 </div>
                 <InfoRow icon={<X className="h-3.5 w-3.5 text-red-400" />} label="Reason"
