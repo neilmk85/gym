@@ -808,15 +808,6 @@ export default function MemberDetailPage() {
   return (
     <div className="space-y-5">
 
-      {/* ── Breadcrumb ── */}
-      <nav className="flex items-center gap-1.5 text-sm text-gray-400 -mb-1">
-        <Home className="h-3.5 w-3.5" />
-        <ChevronRight className="h-3.5 w-3.5" />
-        <button onClick={() => navigate('/members')} className="hover:text-gray-600 transition-colors">Members</button>
-        <ChevronRight className="h-3.5 w-3.5" />
-        <span className="text-gray-700 font-medium">Member profile</span>
-      </nav>
-
       {/* ── Profile Card ── */}
       <div className="rounded-2xl border border-gray-200 shadow-sm overflow-hidden bg-white">
         {/* Hero banner */}
@@ -831,6 +822,14 @@ export default function MemberDetailPage() {
             </defs>
             <rect width="100%" height="100%" fill="url(#dots)" />
           </svg>
+          {/* Breadcrumb — top left of banner */}
+          <nav className="absolute top-3.5 left-6 flex items-center gap-1.5 text-xs text-white/70">
+            <Home className="h-3 w-3" />
+            <ChevronRight className="h-3 w-3 opacity-50" />
+            <button onClick={() => navigate('/members')} className="hover:text-white transition-colors">Members</button>
+            <ChevronRight className="h-3 w-3 opacity-50" />
+            <span className="text-white font-semibold">Member profile</span>
+          </nav>
           {/* Action buttons — top right */}
           <div className="absolute top-3 right-3 flex items-center gap-2">
             <Button
@@ -846,9 +845,9 @@ export default function MemberDetailPage() {
               <Pencil className="h-3.5 w-3.5" />
             </Button>
           </div>
-          {/* Contact details — centered in banner */}
+          {/* Contact details — centered bottom of banner */}
           {!isLoading && (
-            <div className="absolute top-3.5 left-1/2 -translate-x-1/2 flex items-center gap-4 text-white text-sm font-medium whitespace-nowrap">
+            <div className="absolute bottom-3.5 left-1/2 -translate-x-1/2 flex items-center gap-4 text-white text-sm font-medium whitespace-nowrap">
               {m?.user?.phone && (
                 <a href={`tel:${m.user.phone}`} className="flex items-center gap-2 hover:text-white/80 transition-colors">
                   <Phone className="h-3.5 w-3.5 opacity-80" /> {m.user.phone}
