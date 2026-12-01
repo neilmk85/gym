@@ -9,6 +9,7 @@ export interface SubscriptionListParams extends PageParams {
   type?: 'new' | 'renewed' | ''
   date_from?: string
   date_to?: string
+  latest_only?: 'true' | 'false'
 }
 
 export const subscriptionsApi = {

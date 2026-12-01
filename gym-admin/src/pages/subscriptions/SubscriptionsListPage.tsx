@@ -960,7 +960,7 @@ export default function SubscriptionsListPage() {
 
   const { data, isLoading, isError } = useQuery({
     queryKey: QUERY_KEYS.subscriptions({ page, per_page: PER_PAGE, status: statusFilter, type: typeFilter, date_from: dateFrom, date_to: dateTo, search: debouncedSearch, plan_id: planId }),
-    queryFn: () => subscriptionsApi.list({ page, per_page: PER_PAGE, status: statusFilter || undefined, type: typeFilter || undefined, date_from: dateFrom || undefined, date_to: dateTo || undefined, search: debouncedSearch || undefined, plan_id: planId } as Record<string, unknown>),
+    queryFn: () => subscriptionsApi.list({ page, per_page: PER_PAGE, status: statusFilter || undefined, type: typeFilter || undefined, date_from: dateFrom || undefined, date_to: dateTo || undefined, search: debouncedSearch || undefined, plan_id: planId, latest_only: 'true' } as Record<string, unknown>),
   })
 
   const { data: plansData } = useQuery({

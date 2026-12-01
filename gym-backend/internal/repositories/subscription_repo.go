@@ -109,6 +109,10 @@ func (r *subscriptionRepository) List(req utils.PageRequest) ([]*models.Subscrip
 			query = query.Where("EXISTS (SELECT 1 FROM subscriptions s2 WHERE s2.member_id = subscriptions.member_id AND s2.id < subscriptions.id)")
 		}
 	}
+	if lo, ok := req.Filters["latest_only"]; ok && lo == "true" {
+		// Hide expired/cancelled subs that have been superseded by a newer subscription for the same member
+		query = query.Where("NOT EXISTS (SELECT 1 FROM subscriptions s2 WHERE s2.member_id = subscriptions.member_id AND s2.id > subscriptions.id)")
+	}
 	if req.Search != "" {
 		like := "%" + req.Search + "%"
 		query = query.Joins("LEFT JOIN members m ON m.id = subscriptions.member_id").
