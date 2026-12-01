@@ -287,40 +287,43 @@ export default function SubscriptionDetailPage() {
             </div>
           </div>
 
-          {/* Name + badges */}
-          <div className="mb-4">
-            <h1 className="text-xl font-bold text-gray-900 leading-tight">{sub.plan?.name ?? `Plan #${sub.plan_id}`}</h1>
-            <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-              <span className="text-xs text-gray-500 font-medium bg-gray-100 px-2 py-0.5 rounded-md">#{sub.id}</span>
-              <StatusBadge status={sub.status} />
-              {hasFreeTime && (
-                <span className="inline-flex items-center gap-1 text-[11px] font-semibold bg-teal-50 text-teal-700 rounded-full px-2.5 py-0.5 border border-teal-100">
-                  <CalendarPlus className="h-3 w-3" /> +{freeTimeLabel} free
-                </span>
-              )}
-            </div>
-            <button
-              onClick={() => navigate(`/members/${sub.member_id}`)}
-              className="text-sm text-blue-600 hover:text-blue-800 font-medium mt-1.5 transition-colors">
-              {memberName}
-            </button>
-          </div>
-
-          {/* Stats — full-width centred */}
-          <div className="flex items-center justify-center divide-x divide-gray-100">
-            {[
-              { label: 'Start Date', value: formatDate(sub.start_date) },
-              { label: 'End Date',   value: formatDate(sub.end_date) },
-              { label: 'Days Left',
-                value: isCancelled ? '—' : days <= 0 ? 'Expired' : `${days}d`,
-                cls: days <= 0 ? 'text-red-500' : days <= 7 ? 'text-orange-500' : days <= 30 ? 'text-amber-500' : 'text-emerald-600' },
-              { label: 'Amount', value: fmt(sub.final_amount ?? sub.plan?.price_amount, sub.currency) },
-            ].map(({ label, value, cls }) => (
-              <div key={label} className="px-6 text-center">
-                <p className={`text-lg font-bold ${cls ?? 'text-gray-900'}`}>{value}</p>
-                <p className="text-[11px] text-gray-400 font-medium uppercase tracking-wide">{label}</p>
+          {/* Name + stats in same row; stats absolutely centred over full width */}
+          <div className="relative flex items-center">
+            {/* Name + badges */}
+            <div className="min-w-[180px]">
+              <h1 className="text-xl font-bold text-gray-900 leading-tight">{sub.plan?.name ?? `Plan #${sub.plan_id}`}</h1>
+              <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+                <span className="text-xs text-gray-500 font-medium bg-gray-100 px-2 py-0.5 rounded-md">#{sub.id}</span>
+                <StatusBadge status={sub.status} />
+                {hasFreeTime && (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold bg-teal-50 text-teal-700 rounded-full px-2.5 py-0.5 border border-teal-100">
+                    <CalendarPlus className="h-3 w-3" /> +{freeTimeLabel} free
+                  </span>
+                )}
               </div>
-            ))}
+              <button
+                onClick={() => navigate(`/members/${sub.member_id}`)}
+                className="text-sm text-blue-600 hover:text-blue-800 font-medium mt-1.5 transition-colors">
+                {memberName}
+              </button>
+            </div>
+
+            {/* Stats — centred over the full card width */}
+            <div className="absolute left-1/2 -translate-x-1/2 flex items-center divide-x divide-gray-100">
+              {[
+                { label: 'Start Date', value: formatDate(sub.start_date) },
+                { label: 'End Date',   value: formatDate(sub.end_date) },
+                { label: 'Days Left',
+                  value: isCancelled ? '—' : days <= 0 ? 'Expired' : `${days}d`,
+                  cls: days <= 0 ? 'text-red-500' : days <= 7 ? 'text-orange-500' : days <= 30 ? 'text-amber-500' : 'text-emerald-600' },
+                { label: 'Amount', value: fmt(sub.final_amount ?? sub.plan?.price_amount, sub.currency) },
+              ].map(({ label, value, cls }) => (
+                <div key={label} className="px-6 text-center">
+                  <p className={`text-lg font-bold ${cls ?? 'text-gray-900'}`}>{value}</p>
+                  <p className="text-[11px] text-gray-400 font-medium uppercase tracking-wide">{label}</p>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </div>
