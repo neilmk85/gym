@@ -2474,9 +2474,7 @@ export default function MemberDetailPage() {
               </div>
               <h3 className="text-sm font-semibold text-gray-900">Payment History</h3>
               {!paymentsLoading && payments.length > 0 && (
-                <span className="text-[10px] font-semibold bg-teal-50 text-teal-700 px-2 py-0.5 rounded-full border border-teal-100">
-                  {payments.length} {payments.length === 1 ? 'record' : 'records'}
-                </span>
+                <span className="text-xs text-slate-400 ml-1">{payments.length} record{payments.length !== 1 ? 's' : ''}</span>
               )}
             </div>
             <Button size="sm" variant="outline"
@@ -2485,115 +2483,69 @@ export default function MemberDetailPage() {
               + Record Payment
             </Button>
           </div>
-          <CardContent className="p-0">
+          <div className="overflow-x-auto">
             {paymentsLoading ? (
-              <div className="p-5 space-y-3">{[1,2,3].map(i => <Skeleton key={i} className="h-14 w-full" />)}</div>
+              <div className="p-5 space-y-3">{[1,2,3].map(i => <Skeleton key={i} className="h-10 w-full" />)}</div>
             ) : paymentsError ? (
               <p className="text-sm text-destructive py-8 text-center">Failed to load payment history.</p>
-            ) : payments.length === 0 ? (
-              <div className="flex flex-col items-center gap-3 py-10">
-                <div className="h-12 w-12 rounded-full bg-slate-100 flex items-center justify-center">
-                  <CreditCard className="h-5 w-5 text-slate-400" />
-                </div>
-                <div className="text-center">
-                  <p className="text-sm font-medium text-foreground">No payments recorded yet</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">Use "Record Payment" to add the first entry</p>
-                </div>
-              </div>
             ) : (
-              <div className="divide-y divide-border/50">
-                {payments.map((p, idx) => {
-                  const isRefunded = p.status === 'refunded'
-                  const isFailed   = p.status === 'failed'
-                  const isPending  = p.status === 'pending'
-                  const isPtPayment = p.notes?.startsWith('PT Plan')
-                  return (
-                    <div key={p.id ?? idx} className={`flex items-center gap-4 px-5 py-3.5 hover:bg-muted/20 transition-colors ${isPtPayment ? 'bg-blue-50/40' : ''}`}>
-                      <div className={`h-9 w-9 rounded-full flex items-center justify-center shrink-0 ${
-                        isPtPayment ? 'bg-blue-100' :
-                        isRefunded  ? 'bg-amber-100'  :
-                        isFailed    ? 'bg-red-100'    :
-                        isPending   ? 'bg-slate-100'  : 'bg-emerald-100'
-                      }`}>
-                        <IndianRupee className={`h-4 w-4 ${
-                          isPtPayment ? 'text-blue-600' :
-                          isRefunded  ? 'text-amber-600'  :
-                          isFailed    ? 'text-red-500'    :
-                          isPending   ? 'text-slate-400'  : 'text-emerald-600'
-                        }`} />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <p className="text-sm font-bold text-foreground">
-                            ₹{p.amount?.toLocaleString('en-IN') ?? '—'}
-                          </p>
-                          {isPtPayment && (
-                            <span className="text-[10px] font-bold text-blue-700 bg-blue-100 border border-blue-200 px-1.5 py-0.5 rounded-full flex items-center gap-1">
-                              <UserCheck className="h-2.5 w-2.5" /> PT Fee
-                            </span>
-                          )}
-                          {isRefunded && p.refund_amount != null && (
-                            <span className="text-[10px] text-amber-600 font-medium bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded-full">
-                              Refunded ₹{p.refund_amount.toLocaleString('en-IN')}
-                            </span>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-                          {isPtPayment ? (
-                            <span className="text-[11px] text-blue-500 font-medium">{p.notes}</span>
-                          ) : (
-                            <>
-                              {p.subscription?.plan?.name && (
-                                <span className="text-[11px] text-muted-foreground font-medium truncate">
-                                  {p.subscription.plan.name}
-                                </span>
-                              )}
-                            </>
-                          )}
-                          {p.payment_method && (
-                            <span className="text-[11px] text-muted-foreground capitalize flex items-center gap-1">
-                              {(isPtPayment || p.subscription?.plan?.name) && <span className="text-border">·</span>}
-                              {p.payment_method.replace(/_/g, ' ')}
-                            </span>
-                          )}
-                          {(p.transaction_id || p.reference_number) && (
-                            <span className="text-[11px] font-mono text-muted-foreground/70 flex items-center gap-1">
-                              <span className="text-border">·</span>
-                              {p.transaction_id ?? p.reference_number}
-                            </span>
-                          )}
-                        </div>
-                        {!isPtPayment && p.notes && (
-                          <p className="text-[11px] text-muted-foreground/70 mt-0.5 italic truncate">{p.notes}</p>
-                        )}
-                        {isRefunded && p.refund_reason && (
-                          <p className="text-[11px] text-amber-600/80 mt-0.5 italic">Reason: {p.refund_reason}</p>
-                        )}
-                      </div>
-                      <div className="text-right shrink-0 space-y-1 flex flex-col items-end gap-1">
-                        {p.status && <StatusBadge status={p.status} />}
-                        <p className="text-[11px] text-muted-foreground">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-slate-100 bg-slate-50/60">
+                    <th className="text-left px-4 py-2.5 text-xs font-semibold text-slate-500 uppercase tracking-wide">Date</th>
+                    <th className="text-left px-4 py-2.5 text-xs font-semibold text-slate-500 uppercase tracking-wide">Amount</th>
+                    <th className="text-left px-4 py-2.5 text-xs font-semibold text-slate-500 uppercase tracking-wide">Method</th>
+                    <th className="text-left px-4 py-2.5 text-xs font-semibold text-slate-500 uppercase tracking-wide">Plan</th>
+                    <th className="text-left px-4 py-2.5 text-xs font-semibold text-slate-500 uppercase tracking-wide">Status</th>
+                    <th className="px-4 py-2.5" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {payments.length === 0 && (
+                    <tr><td colSpan={6} className="px-4 py-8 text-center text-xs text-slate-400">No payments recorded yet</td></tr>
+                  )}
+                  {payments.map((p, idx) => {
+                    const statusColor =
+                      p.status === 'completed' ? 'bg-emerald-500' :
+                      p.status === 'pending'   ? 'bg-amber-400'   :
+                      p.status === 'refunded'  ? 'bg-blue-400'    : 'bg-red-500'
+                    return (
+                      <tr key={p.id ?? idx} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/50 transition-colors">
+                        <td className="px-4 py-3 text-slate-700 whitespace-nowrap">
                           {p.paid_at ? formatDate(p.paid_at) : p.created_at ? formatDate(p.created_at) : '—'}
-                        </p>
-                        {p.id && (
-                          <button
-                            onClick={async () => {
-                              const full = await paymentsApi.getById(p.id!)
-                              setInvoicePayment(full as Payment)
-                            }}
-                            className="flex items-center gap-1 text-[10px] text-teal-600 hover:text-teal-800 font-medium transition-colors"
-                            title="View Invoice"
-                          >
-                            <FileText className="h-3 w-3" /> Invoice
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
+                        </td>
+                        <td className="px-4 py-3 font-semibold text-slate-800 whitespace-nowrap">
+                          ₹{p.amount?.toLocaleString('en-IN') ?? '—'}
+                          {p.status === 'refunded' && p.refund_amount != null && (
+                            <span className="ml-1.5 text-[10px] text-amber-600 font-medium">-₹{p.refund_amount.toLocaleString('en-IN')}</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-slate-500 capitalize whitespace-nowrap">
+                          {p.payment_method ? p.payment_method.replace(/_/g, ' ') : '—'}
+                        </td>
+                        <td className="px-4 py-3 text-slate-500 text-xs">
+                          {p.subscription?.plan?.name ?? (p.notes?.startsWith('PT Plan') ? p.notes : '—')}
+                        </td>
+                        <td className="px-4 py-3">
+                          <span className={`inline-block h-2 w-2 rounded-full ${statusColor}`} title={p.status} />
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          {p.id && (
+                            <button
+                              onClick={async () => { const full = await paymentsApi.getById(p.id!); setInvoicePayment(full as Payment) }}
+                              className="text-[10px] text-teal-600 hover:text-teal-800 font-medium transition-colors flex items-center gap-1 ml-auto"
+                            >
+                              <FileText className="h-3 w-3" /> Invoice
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
             )}
-          </CardContent>
+          </div>
         </Card>
 
       {/* ── Membership History ── */}
