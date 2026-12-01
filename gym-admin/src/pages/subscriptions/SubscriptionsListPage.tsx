@@ -1226,7 +1226,7 @@ export default function SubscriptionsListPage() {
                         <tr
                           key={sub.id}
                           className="hover:bg-orange-50/40 transition-colors cursor-pointer"
-                          onClick={() => openDrawer('view', sub)}
+                          onClick={() => navigate(`/memberships/${sub.id}`)}
                         >
                           <td className="px-4 py-3">
                             <div className="font-medium">

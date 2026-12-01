@@ -17,6 +17,7 @@ const MemberDetailPage         = lazy(() => import('@/pages/members/MemberDetail
 const AddMemberPage            = lazy(() => import('@/pages/members/AddMemberPage'))
 const PlansPage                = lazy(() => import('@/pages/plans/PlansPage'))
 const SubscriptionsListPage    = lazy(() => import('@/pages/subscriptions/SubscriptionsListPage'))
+const SubscriptionDetailPage   = lazy(() => import('@/pages/subscriptions/SubscriptionDetailPage'))
 const PaymentsListPage         = lazy(() => import('@/pages/payments/PaymentsListPage'))
 const ClassesListPage          = lazy(() => import('@/pages/classes/ClassesListPage'))
 const ClassDetailPage          = lazy(() => import('@/pages/classes/ClassDetailPage'))
@@ -156,6 +157,7 @@ export const router = createBrowserRouter([
       { path: '/plans',                  element: <Navigate to="/membership-plans" replace /> },
       { path: '/membership-plans',       element: wrap(<RoleGuard allowedRoles={['owner', 'reception', 'manager']}><PlansPage /></RoleGuard>) },
       { path: '/memberships',             element: wrap(<RoleGuard allowedRoles={['owner', 'reception', 'manager']}><SubscriptionsListPage /></RoleGuard>) },
+      { path: '/memberships/:id',         element: wrap(<RoleGuard allowedRoles={['owner', 'reception', 'manager']}><SubscriptionDetailPage /></RoleGuard>) },
       { path: '/payments',               element: wrap(<RoleGuard allowedRoles={['owner', 'reception', 'manager']}><PaymentsListPage /></RoleGuard>) },
       { path: '/classes',                element: wrap(<ClassesListPage />) },
       { path: '/classes/new',            element: wrap(<RoleGuard allowedRoles={['owner', 'reception', 'manager']}><CreateClassPage /></RoleGuard>) },
