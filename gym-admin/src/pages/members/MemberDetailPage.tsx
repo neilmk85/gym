@@ -10,6 +10,7 @@ import { PhoneInput } from '@/components/shared/PhoneInput'
 import { StatusBadge } from '@/components/shared/StatusBadge'
 import { AvatarWithFallback } from '@/components/shared/AvatarWithFallback'
 import { FormDrawer } from '@/components/shared/FormDrawer'
+import { ConfirmModal } from '@/components/shared/ConfirmModal'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -18,6 +19,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
+import { useAuthStore } from '@/store/auth.store'
 import { membersApi } from '@/api/members.api'
 import { trainersApi } from '@/api/trainers.api'
 import { plansApi } from '@/api/plans.api'
@@ -38,6 +40,7 @@ import {
   Camera, RotateCcw, FlipHorizontal,
   Target, TrendingUp, TrendingDown, Zap, BarChart2, Droplets, Star,
   LogIn, LogOut, Timer, ShoppingCart, ChevronRight, Home, FileText,
+  Snowflake, Sun, Trash2, Fingerprint, Link, Unlink, RefreshCw, ArrowUpCircle,
 } from 'lucide-react'
 import { InvoiceModal } from '@/components/shared/InvoiceModal'
 import type { Payment } from '@/types/payment.types'
@@ -198,6 +201,24 @@ export default function MemberDetailPage() {
   const [ptPayOpen, setPtPayOpen] = useState(false)
   const [ptPayMethod, setPtPayMethod] = useState('cash')
   const [invoicePayment, setInvoicePayment] = useState<Payment | null>(null)
+
+  // ── Action modals ──
+  const { hasRole } = useAuthStore()
+  const isOwner = hasRole(['owner'])
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false)
+  const [deleteReason, setDeleteReason] = useState('')
+  const [freezeModalOpen, setFreezeModalOpen] = useState(false)
+  const [freezeReason, setFreezeReason] = useState('')
+  const [freezeMonths, setFreezeMonths] = useState(1)
+  const [unfreezeModalOpen, setUnfreezeModalOpen] = useState(false)
+  const [linkDeviceOpen, setLinkDeviceOpen] = useState(false)
+  const [linkDeviceInput, setLinkDeviceInput] = useState('')
+  const [scannedName, setScannedName] = useState<string | null>(null)
+  const [baselineScanAt, setBaselineScanAt] = useState<string | null>(null)
+  const [enrollPending, setEnrollPending] = useState(false)
+  const [enrollDeviceId, setEnrollDeviceId] = useState<string | null>(null)
+  const [unlinkConfirmOpen, setUnlinkConfirmOpen] = useState(false)
+
   const [recPayOpen, setRecPayOpen] = useState(false)
   const [recPayAmount, setRecPayAmount] = useState('')
   const [recPayMethod, setRecPayMethod] = useState('cash')
@@ -361,6 +382,103 @@ export default function MemberDetailPage() {
     queryFn: () => plansApi.list(true),
   })
   const allPlans: Plan[] = (plansData as { plans?: Plan[] })?.plans ?? []
+
+  // ── Action mutations ──
+  const deleteMutation = useMutation({
+    mutationFn: ({ id, reason }: { id: number; reason: string }) => membersApi.delete(id, reason),
+    onSuccess: () => {
+      toast.success('Member deleted')
+      setDeleteModalOpen(false)
+      navigate('/members')
+    },
+    onError: () => toast.error('Failed to delete member'),
+  })
+
+  const freezeMutation = useMutation({
+    mutationFn: ({ id, reason, months }: { id: number; reason: string; months: number }) =>
+      membersApi.freeze(id, reason, months),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.member(memberId) })
+      toast.success('Member frozen')
+      setFreezeModalOpen(false)
+      setFreezeReason('')
+      setFreezeMonths(1)
+    },
+    onError: () => toast.error('Failed to freeze member'),
+  })
+
+  const unfreezeMutation = useMutation({
+    mutationFn: (id: number) => membersApi.unfreeze(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.member(memberId) })
+      toast.success('Member unfrozen')
+      setUnfreezeModalOpen(false)
+    },
+    onError: () => toast.error('Failed to unfreeze member'),
+  })
+
+  const linkDeviceMutation = useMutation({
+    mutationFn: ({ id, deviceUserId }: { id: number; deviceUserId: string }) =>
+      membersApi.linkDevice(id, deviceUserId),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.member(memberId) })
+      toast.success(variables.deviceUserId ? 'Device linked' : 'Device unlinked')
+      setLinkDeviceOpen(false)
+      setLinkDeviceInput('')
+      setScannedName(null)
+      setUnlinkConfirmOpen(false)
+    },
+    onError: () => toast.error('Failed to link device'),
+  })
+
+  const { data: lastScan } = useQuery({
+    queryKey: ['biometric-last-scan'],
+    queryFn: () => membersApi.getLastScan(),
+    refetchInterval: linkDeviceOpen ? 2000 : false,
+    enabled: linkDeviceOpen,
+  })
+
+  useEffect(() => {
+    if (!linkDeviceOpen || !lastScan || !baselineScanAt) return
+    if (enrollPending) return
+    if (lastScan.scanned_at > baselineScanAt && lastScan.device_user_id !== linkDeviceInput) {
+      setLinkDeviceInput(lastScan.device_user_id)
+      setScannedName(lastScan.name || null)
+    }
+  }, [lastScan, linkDeviceOpen, baselineScanAt, enrollPending, linkDeviceInput])
+
+  const { data: enrollStatus } = useQuery({
+    queryKey: ['biometric-enroll-status'],
+    queryFn: () => membersApi.getEnrollStatus(),
+    refetchInterval: enrollPending ? 2000 : false,
+    enabled: enrollPending,
+  })
+
+  useEffect(() => {
+    if (!enrollPending || !enrollStatus || enrollStatus.status !== 'done') return
+    if (enrollStatus.success && enrollStatus.device_user_id) {
+      setEnrollPending(false)
+      setLinkDeviceInput(enrollStatus.device_user_id)
+      setScannedName('Enrolled successfully')
+      toast.success('Fingerprint registered! Click Link to save.')
+    } else if (enrollStatus.status === 'done' && !enrollStatus.success) {
+      setEnrollPending(false)
+      toast.error('Enrollment failed — please try again')
+    }
+  }, [enrollStatus, enrollPending])
+
+  const openLinkDeviceModal = () => {
+    setLinkDeviceInput(m?.device_user_id ?? '')
+    setScannedName(null)
+    setUnlinkConfirmOpen(false)
+    setEnrollPending(false)
+    setEnrollDeviceId(null)
+    membersApi.getLastScan().then(scan => {
+      setBaselineScanAt(scan?.scanned_at ?? new Date(0).toISOString())
+    }).catch(() => { setBaselineScanAt(new Date(0).toISOString()) })
+    setLinkDeviceOpen(true)
+    membersApi.requestScan().catch(() => {})
+  }
 
   const m = memberData as Member | undefined
 
@@ -834,7 +952,7 @@ export default function MemberDetailPage() {
             <span className="text-white font-semibold">Member profile</span>
           </nav>
           {/* Action buttons — top right */}
-          <div className="absolute top-3 right-3 flex items-center gap-2">
+          <div className="absolute top-3 right-3 flex items-center gap-1.5">
             <Button
               size="sm"
               className="bg-white/20 hover:bg-white/30 text-white border border-white/30 gap-1.5 backdrop-blur-sm shadow-none text-xs"
@@ -842,11 +960,65 @@ export default function MemberDetailPage() {
             >
               <ShoppingCart className="h-3.5 w-3.5" /> PT Package
             </Button>
+            {/* Renew — if expired */}
+            {m?.membership_status === 'expired' && activeSub && (
+              <Button size="sm" variant="outline"
+                className="bg-white/10 hover:bg-white/20 text-white border-white/30 backdrop-blur-sm shadow-none text-xs gap-1"
+                title="Renew"
+                onClick={() => navigate(`/memberships/renew?subId=${activeSub.id}`)}>
+                <RefreshCw className="h-3.5 w-3.5" /> Renew
+              </Button>
+            )}
+            {/* Upgrade — if active or expired */}
+            {(m?.membership_status === 'active' || m?.membership_status === 'expired') && activeSub && (
+              <Button size="sm" variant="outline"
+                className="bg-white/10 hover:bg-white/20 text-white border-white/30 backdrop-blur-sm shadow-none text-xs gap-1"
+                title="Upgrade plan"
+                onClick={() => navigate(`/memberships/upgrade?subId=${activeSub.id}`)}>
+                <ArrowUpCircle className="h-3.5 w-3.5" /> Upgrade
+              </Button>
+            )}
+            {/* Freeze — if active */}
+            {m?.membership_status === 'active' && (
+              <Button size="sm" variant="outline"
+                className="bg-white/10 hover:bg-white/20 text-white border-white/30 backdrop-blur-sm shadow-none"
+                title="Freeze membership"
+                onClick={() => { setFreezeReason(''); setFreezeMonths(1); setFreezeModalOpen(true) }}>
+                <Snowflake className="h-3.5 w-3.5" />
+              </Button>
+            )}
+            {/* Unfreeze — if frozen/paused */}
+            {(m?.membership_status === 'paused' || m?.membership_status === 'frozen') && (
+              <Button size="sm" variant="outline"
+                className="bg-white/10 hover:bg-white/20 text-white border-white/30 backdrop-blur-sm shadow-none"
+                title="Unfreeze membership"
+                onClick={() => setUnfreezeModalOpen(true)}>
+                <Sun className="h-3.5 w-3.5" />
+              </Button>
+            )}
+            {/* Biometric link/unlink */}
             <Button size="sm" variant="outline"
-              className="bg-white/10 hover:bg-white/20 text-white border-white/30 gap-1.5 backdrop-blur-sm shadow-none text-xs"
+              className="bg-white/10 hover:bg-white/20 text-white border-white/30 backdrop-blur-sm shadow-none"
+              title={m?.device_user_id ? 'Biometric linked — click to manage' : 'Link biometric device'}
+              onClick={openLinkDeviceModal}>
+              {m?.device_user_id ? <Fingerprint className="h-3.5 w-3.5" /> : <Fingerprint className="h-3.5 w-3.5 opacity-60" />}
+            </Button>
+            {/* Edit */}
+            <Button size="sm" variant="outline"
+              className="bg-white/10 hover:bg-white/20 text-white border-white/30 backdrop-blur-sm shadow-none"
+              title="Edit member"
               onClick={() => setEditOpen(true)}>
               <Pencil className="h-3.5 w-3.5" />
             </Button>
+            {/* Delete — owner only */}
+            {isOwner && (
+              <Button size="sm" variant="outline"
+                className="bg-red-500/20 hover:bg-red-500/40 text-white border-red-400/40 backdrop-blur-sm shadow-none"
+                title="Delete member"
+                onClick={() => { setDeleteReason(''); setDeleteModalOpen(true) }}>
+                <Trash2 className="h-3.5 w-3.5" />
+              </Button>
+            )}
           </div>
           {/* Contact details — centered bottom of banner */}
           {!isLoading && (
@@ -3399,6 +3571,195 @@ export default function MemberDetailPage() {
           open={!!invoicePayment}
           onClose={() => setInvoicePayment(null)}
         />
+      )}
+
+      {/* Delete Modal */}
+      <ConfirmModal
+        isOpen={deleteModalOpen}
+        onClose={() => { setDeleteModalOpen(false); setDeleteReason('') }}
+        onConfirm={() => deleteMutation.mutate({ id: memberId, reason: deleteReason })}
+        title="Delete Member"
+        description={`This will permanently delete ${m?.user?.first_name ?? 'this member'}. This action cannot be undone.`}
+        confirmLabel="Delete"
+        variant="destructive"
+        isLoading={deleteMutation.isPending}
+      />
+      {deleteModalOpen && (
+        <div className="fixed inset-0 z-[60] flex items-end justify-center pb-[200px] pointer-events-none">
+          <div className="bg-background border rounded-lg shadow-lg p-4 w-full max-w-sm pointer-events-auto mx-4">
+            <Label htmlFor="dp_delete_reason" className="text-sm font-medium">
+              Reason <span className="text-muted-foreground">(optional)</span>
+            </Label>
+            <Input id="dp_delete_reason" className="mt-1" placeholder="Enter reason..."
+              value={deleteReason} onChange={(e) => setDeleteReason(e.target.value)} />
+          </div>
+        </div>
+      )}
+
+      {/* Freeze Modal */}
+      <ConfirmModal
+        isOpen={freezeModalOpen}
+        onClose={() => { setFreezeModalOpen(false); setFreezeReason(''); setFreezeMonths(1) }}
+        onConfirm={() => freezeMutation.mutate({ id: memberId, reason: freezeReason, months: freezeMonths })}
+        title="Freeze Membership"
+        description={`Freeze ${m?.user?.first_name ?? 'this member'}'s membership.`}
+        confirmLabel="Freeze"
+        variant="default"
+        isLoading={freezeMutation.isPending}
+      />
+      {freezeModalOpen && (
+        <div className="fixed inset-0 z-[60] flex items-end justify-center pb-[200px] pointer-events-none">
+          <div className="bg-background border rounded-lg shadow-lg p-4 w-full max-w-sm pointer-events-auto mx-4 space-y-3">
+            <div className="space-y-1">
+              <Label htmlFor="dp_freeze_reason" className="text-sm font-medium">
+                Reason <span className="text-muted-foreground">(optional)</span>
+              </Label>
+              <Input id="dp_freeze_reason" placeholder="e.g. Travelling abroad"
+                value={freezeReason} onChange={(e) => setFreezeReason(e.target.value)} />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="dp_freeze_months" className="text-sm font-medium">Freeze for (months)</Label>
+              <select id="dp_freeze_months" className="w-full border rounded-md px-3 py-2 text-sm bg-background"
+                value={String(freezeMonths)} onChange={(e) => setFreezeMonths(Number(e.target.value))}>
+                {Array.from({ length: 12 }, (_, i) => i + 1).map((mo) => (
+                  <option key={mo} value={String(mo)}>{mo} {mo === 1 ? 'month' : 'months'}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Unfreeze Modal */}
+      <ConfirmModal
+        isOpen={unfreezeModalOpen}
+        onClose={() => setUnfreezeModalOpen(false)}
+        onConfirm={() => unfreezeMutation.mutate(memberId)}
+        title="Unfreeze Membership"
+        description={`Are you sure you want to unfreeze ${m?.user?.first_name ?? 'this member'}'s membership? It will become active again.`}
+        confirmLabel="Unfreeze"
+        variant="default"
+        isLoading={unfreezeMutation.isPending}
+      />
+
+      {/* Link Device Modal */}
+      {linkDeviceOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
+          onClick={() => { setLinkDeviceOpen(false); setEnrollPending(false); setEnrollDeviceId(null); setUnlinkConfirmOpen(false) }}>
+          <div className="bg-background rounded-xl shadow-2xl p-6 w-full max-w-sm mx-4" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center gap-3 mb-4">
+              <div className="p-2 rounded-full bg-teal-100 dark:bg-teal-900/30">
+                <Fingerprint className="h-5 w-5 text-teal-600 dark:text-teal-400" />
+              </div>
+              <div>
+                <h2 className="font-semibold text-base">Link Biometric Device</h2>
+                <p className="text-sm text-muted-foreground">{m?.user?.first_name} {m?.user?.last_name}</p>
+              </div>
+            </div>
+
+            {enrollPending && (
+              <div className="mb-4 rounded-lg bg-violet-50 dark:bg-violet-900/20 border border-violet-200 dark:border-violet-800 px-3 py-3 space-y-2">
+                <div className="flex items-center gap-2">
+                  <span className="relative flex h-2 w-2 shrink-0">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-violet-400 opacity-75" />
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-violet-500" />
+                  </span>
+                  <p className="text-sm font-medium text-violet-700 dark:text-violet-300">Fingerprint enrollment in progress</p>
+                </div>
+                <p className="text-xs text-violet-600 dark:text-violet-400 pl-4">
+                  The biometric machine will now ask the member to place their finger multiple times. Please wait…
+                </p>
+                {enrollDeviceId && (
+                  <p className="text-xs text-muted-foreground pl-4 font-mono">Device ID: {enrollDeviceId}</p>
+                )}
+              </div>
+            )}
+
+            {!enrollPending && scannedName ? (
+              <div className="mb-4 flex items-center gap-2 rounded-lg bg-teal-50 dark:bg-teal-900/20 border border-teal-200 dark:border-teal-800 px-3 py-2.5">
+                <CheckCircle2 className="h-4 w-4 text-teal-600 dark:text-teal-400 shrink-0" />
+                <p className="text-sm text-teal-700 dark:text-teal-300">
+                  Scan detected: <span className="font-medium">{scannedName}</span>
+                </p>
+              </div>
+            ) : !enrollPending ? (
+              <div className="mb-4 flex items-center gap-2 rounded-lg bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-700 px-3 py-2.5">
+                <span className="relative flex h-2 w-2 shrink-0">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-teal-400 opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-teal-500" />
+                </span>
+                <p className="text-sm text-muted-foreground">
+                  {m?.device_user_id
+                    ? 'Waiting for scan… ask the member to scan their finger'
+                    : 'After enrolling on the device, ask member to scan their finger here…'}
+                </p>
+              </div>
+            ) : null}
+
+            {!m?.device_user_id && (
+              <div className="mb-4 p-3 rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 space-y-1.5">
+                <p className="text-xs font-semibold text-amber-800 dark:text-amber-300">No fingerprint registered — enroll on the device first:</p>
+                <ol className="text-xs text-amber-700 dark:text-amber-400 list-decimal list-inside space-y-0.5 pl-1">
+                  <li>On the device: <span className="font-medium">Menu → User Mgmt → New User → enter any ID → scan finger 3 times</span></li>
+                  <li>Ask the member to place their finger on the device — the ID auto-fills below</li>
+                  <li>Click <span className="font-medium">Link</span> to save</li>
+                </ol>
+              </div>
+            )}
+
+            <div className="mb-4">
+              <Label htmlFor="dp_device_user_id" className="text-sm font-medium mb-1.5 block">Device User ID</Label>
+              <Input id="dp_device_user_id" value={linkDeviceInput}
+                onChange={e => { setLinkDeviceInput(e.target.value); setScannedName(null) }}
+                placeholder="e.g. 1638" className="font-mono" autoFocus
+                onKeyDown={e => { if (e.key === 'Enter') linkDeviceMutation.mutate({ id: memberId, deviceUserId: linkDeviceInput.trim() }) }} />
+              {m?.device_user_id && (
+                <p className="text-xs text-muted-foreground mt-1.5">
+                  Currently linked to: <span className="font-mono text-teal-600 dark:text-teal-400">{m.device_user_id}</span>
+                </p>
+              )}
+            </div>
+
+            {unlinkConfirmOpen && (
+              <div className="mb-4 rounded-lg border border-destructive/40 bg-destructive/5 p-3 space-y-2">
+                <p className="text-sm font-medium text-destructive">How do you want to unlink?</p>
+                <p className="text-xs text-muted-foreground">Removes from StayFit only, or also removes the user slot from the device.</p>
+                <div className="flex gap-2 pt-1">
+                  <Button size="sm" variant="outline" className="flex-1 text-xs"
+                    disabled={linkDeviceMutation.isPending}
+                    onClick={() => { setUnlinkConfirmOpen(false); linkDeviceMutation.mutate({ id: memberId, deviceUserId: '' }) }}>
+                    StayFit only
+                  </Button>
+                  <Button size="sm" variant="destructive" className="flex-1 text-xs"
+                    disabled={linkDeviceMutation.isPending}
+                    onClick={() => { setUnlinkConfirmOpen(false); membersApi.deleteDeviceUser(m!.device_user_id!).catch(() => {}); linkDeviceMutation.mutate({ id: memberId, deviceUserId: '' }) }}>
+                    StayFit + Device slot
+                  </Button>
+                  <Button size="sm" variant="ghost" className="text-xs px-2" onClick={() => setUnlinkConfirmOpen(false)}>Cancel</Button>
+                </div>
+              </div>
+            )}
+
+            <div className="flex gap-2">
+              <Button variant="outline" className="flex-1"
+                onClick={() => { setLinkDeviceOpen(false); setEnrollPending(false); setEnrollDeviceId(null); setUnlinkConfirmOpen(false) }}>
+                Cancel
+              </Button>
+              {m?.device_user_id && !unlinkConfirmOpen && (
+                <Button variant="ghost" className="text-destructive hover:text-destructive"
+                  disabled={linkDeviceMutation.isPending}
+                  onClick={() => setUnlinkConfirmOpen(true)}>
+                  <Unlink className="h-4 w-4 mr-1" /> Unlink
+                </Button>
+              )}
+              <Button className="flex-1 bg-teal-600 hover:bg-teal-700 text-white"
+                disabled={linkDeviceMutation.isPending || !linkDeviceInput.trim()}
+                onClick={() => linkDeviceMutation.mutate({ id: memberId, deviceUserId: linkDeviceInput.trim() })}>
+                {linkDeviceMutation.isPending ? 'Saving…' : <><Link className="h-4 w-4 mr-1" /> Link</>}
+              </Button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   )
