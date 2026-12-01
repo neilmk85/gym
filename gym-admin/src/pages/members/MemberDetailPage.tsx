@@ -874,10 +874,10 @@ export default function MemberDetailPage() {
           )}
         </div>
 
-        {/* Body — avatar overlaps banner */}
+        {/* Body — avatar overlaps banner, then name + membership stats in one row */}
         <div className="px-6 pb-5">
-          <div className="flex items-end justify-between -mt-10 mb-3">
-            {/* Avatar with white ring */}
+          {/* Avatar */}
+          <div className="-mt-10 mb-4">
             <button onClick={() => setPhotoViewOpen(true)} className="relative group shrink-0 focus:outline-none" title="Update photo">
               {photoUrl ? (
                 <AvatarWithFallback
@@ -899,114 +899,102 @@ export default function MemberDetailPage() {
             </button>
           </div>
 
-          {/* Name */}
-          {isLoading
-            ? <div className="h-7 w-40 bg-gray-100 rounded animate-pulse mb-2" />
-            : <h1 className="text-2xl font-bold text-gray-900 leading-tight">{fullName}</h1>}
-
-          {/* Badges row */}
-          <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-            {m?.member_code && (
-              <span className="text-xs text-gray-500 font-medium bg-gray-100 px-2 py-0.5 rounded-md">ID {m.member_code}</span>
-            )}
-            {m?.membership_status && (
-              <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
-                m.membership_status === 'active'  ? 'border-sky-400 text-sky-600 bg-sky-50' :
-                m.membership_status === 'paused'  ? 'border-sky-400 text-sky-600 bg-sky-50' :
-                m.membership_status === 'expired' ? 'border-amber-400 text-amber-600 bg-amber-50' :
-                'border-gray-300 text-gray-500 bg-gray-50'
-              }`}>
-                {m.membership_status.charAt(0).toUpperCase() + m.membership_status.slice(1)}
-              </span>
-            )}
-          </div>
-
-          {/* Batch time */}
-          {(m as any)?.batch_time && (
-            <div className="flex items-center gap-1.5 mt-2.5 text-sm text-gray-500">
-              <Clock className="h-3.5 w-3.5 text-gray-400" />
-              {BATCH_LABELS[(m as any).batch_time] ?? (m as any).batch_time}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* ── Membership Summary ── */}
-      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5">
-        <h2 className="text-sm font-semibold text-gray-900 mb-4 pl-3" style={{ borderLeft: '3px solid #0d9488' }}>
-          Membership Summary
-        </h2>
-        {subsLoading ? (
-          <div className="h-14 bg-gray-50 rounded-lg animate-pulse" />
-        ) : (
+          {/* Name + membership stats row */}
           <div className="flex items-center divide-x divide-gray-100 flex-wrap gap-y-3">
-            {/* Plan name */}
-            <div className="flex items-center gap-2.5 pr-6">
-              <div className="h-9 w-9 rounded-full bg-teal-50 flex items-center justify-center shrink-0">
-                <User className="h-4 w-4 text-teal-600" />
-              </div>
-              <span className="font-semibold text-gray-900 text-sm">{plan?.name ?? '—'}</span>
-            </div>
-
-            {/* Plan type */}
-            <div className="px-6">
-              <p className="text-[11px] text-gray-400 font-medium uppercase tracking-wide mb-0.5">Plan</p>
-              <p className="text-sm font-semibold text-gray-800 capitalize">{plan?.type ?? '—'}</p>
-            </div>
-
-            {/* Status */}
-            <div className="px-6">
-              <p className="text-[11px] text-gray-400 font-medium uppercase tracking-wide mb-0.5">Status</p>
-              <div className="flex flex-col gap-0.5">
-                <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold w-fit ${
-                  m?.membership_status === 'active'  ? 'bg-emerald-100 text-emerald-700' :
-                  m?.membership_status === 'paused'  ? 'bg-sky-100 text-sky-700' :
-                  m?.membership_status === 'expired' ? 'bg-amber-100 text-amber-700' :
-                  'bg-gray-100 text-gray-600'
-                }`}>
-                  {m?.membership_status ? m.membership_status.charAt(0).toUpperCase() + m.membership_status.slice(1) : '—'}
-                </span>
-                {activeSub?.start_date && (
-                  <p className="text-[11px] text-gray-400">since {formatDate(activeSub.start_date)}</p>
+            {/* Name + badges */}
+            <div className="pr-6 min-w-[160px]">
+              {isLoading
+                ? <div className="h-7 w-36 bg-gray-100 rounded animate-pulse mb-2" />
+                : <h1 className="text-xl font-bold text-gray-900 leading-tight">{fullName}</h1>}
+              <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+                {m?.member_code && (
+                  <span className="text-xs text-gray-500 font-medium bg-gray-100 px-2 py-0.5 rounded-md">ID {m.member_code}</span>
+                )}
+                {m?.membership_status && (
+                  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
+                    m.membership_status === 'active'  ? 'border-sky-400 text-sky-600 bg-sky-50' :
+                    m.membership_status === 'paused'  ? 'border-sky-400 text-sky-600 bg-sky-50' :
+                    m.membership_status === 'expired' ? 'border-amber-400 text-amber-600 bg-amber-50' :
+                    'border-gray-300 text-gray-500 bg-gray-50'
+                  }`}>
+                    {m.membership_status.charAt(0).toUpperCase() + m.membership_status.slice(1)}
+                  </span>
                 )}
               </div>
+              {(m as any)?.batch_time && (
+                <div className="flex items-center gap-1.5 mt-1.5 text-xs text-gray-400">
+                  <Clock className="h-3 w-3" />
+                  {BATCH_LABELS[(m as any).batch_time] ?? (m as any).batch_time}
+                </div>
+              )}
             </div>
 
-            {/* Expires */}
-            <div className="px-6">
-              <p className="text-[11px] text-gray-400 font-medium uppercase tracking-wide mb-0.5">Expires</p>
-              {activeSub?.end_date ? (
-                <p className={`text-sm font-bold ${
-                  subDaysLeft !== null && subDaysLeft < 0   ? 'text-red-500' :
-                  subDaysLeft !== null && subDaysLeft <= 7  ? 'text-red-500' :
-                  subDaysLeft !== null && subDaysLeft <= 30 ? 'text-amber-600' :
-                  'text-gray-900'
-                }`}>{formatDate(activeSub.end_date)}</p>
-              ) : <p className="text-sm text-gray-400">—</p>}
-            </div>
+            {/* Membership stats — only shown when loaded */}
+            {!subsLoading && (
+              <>
+                {/* Plan */}
+                <div className="px-6">
+                  <p className="text-[11px] text-gray-400 font-medium uppercase tracking-wide mb-1">Plan</p>
+                  <p className="text-sm font-semibold text-gray-800">{plan?.name ?? '—'}</p>
+                  {plan?.type && <p className="text-xs text-gray-400 capitalize mt-0.5">{plan.type}</p>}
+                </div>
 
-            {/* Time remaining */}
-            <div className="px-6">
-              <p className="text-[11px] text-gray-400 font-medium uppercase tracking-wide mb-0.5">Time Remaining</p>
-              {subDaysLabel ? (
-                <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${
-                  subDaysLeft !== null && subDaysLeft < 0   ? 'bg-red-50 text-red-600' :
-                  subDaysLeft !== null && subDaysLeft <= 7  ? 'bg-red-50 text-red-600' :
-                  subDaysLeft !== null && subDaysLeft <= 30 ? 'bg-amber-50 text-amber-600' :
-                  'bg-teal-50 text-teal-700'
-                }`}>{subDaysLabel}</span>
-              ) : <p className="text-sm text-gray-400">—</p>}
-            </div>
+                {/* Status */}
+                <div className="px-6">
+                  <p className="text-[11px] text-gray-400 font-medium uppercase tracking-wide mb-1">Status</p>
+                  <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${
+                    m?.membership_status === 'active'  ? 'bg-emerald-100 text-emerald-700' :
+                    m?.membership_status === 'paused'  ? 'bg-sky-100 text-sky-700' :
+                    m?.membership_status === 'expired' ? 'bg-amber-100 text-amber-700' :
+                    'bg-gray-100 text-gray-600'
+                  }`}>
+                    {m?.membership_status ? m.membership_status.charAt(0).toUpperCase() + m.membership_status.slice(1) : '—'}
+                  </span>
+                  {activeSub?.start_date && (
+                    <p className="text-[11px] text-gray-400 mt-1">since {formatDate(activeSub.start_date)}</p>
+                  )}
+                </div>
 
-            {/* Amount paid */}
-            <div className="pl-6">
-              <p className="text-[11px] text-gray-400 font-medium uppercase tracking-wide mb-0.5">Amount Paid</p>
-              <p className="text-base font-bold text-gray-900">
-                {subAmountPaid != null ? `₹${subAmountPaid.toLocaleString('en-IN')}` : '—'}
-              </p>
-            </div>
+                {/* Expires */}
+                <div className="px-6">
+                  <p className="text-[11px] text-gray-400 font-medium uppercase tracking-wide mb-1">Expires</p>
+                  {activeSub?.end_date ? (
+                    <p className={`text-sm font-bold ${
+                      subDaysLeft !== null && subDaysLeft <= 7  ? 'text-red-500' :
+                      subDaysLeft !== null && subDaysLeft <= 30 ? 'text-amber-600' :
+                      'text-gray-900'
+                    }`}>{formatDate(activeSub.end_date)}</p>
+                  ) : <p className="text-sm text-gray-400">—</p>}
+                </div>
+
+                {/* Time remaining */}
+                <div className="px-6">
+                  <p className="text-[11px] text-gray-400 font-medium uppercase tracking-wide mb-1">Remaining</p>
+                  {subDaysLabel ? (
+                    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${
+                      subDaysLeft !== null && subDaysLeft <= 7  ? 'bg-red-50 text-red-600' :
+                      subDaysLeft !== null && subDaysLeft <= 30 ? 'bg-amber-50 text-amber-600' :
+                      'bg-emerald-50 text-emerald-700'
+                    }`}>{subDaysLabel}</span>
+                  ) : <p className="text-sm text-gray-400">—</p>}
+                </div>
+
+                {/* Amount paid */}
+                <div className="pl-6">
+                  <p className="text-[11px] text-gray-400 font-medium uppercase tracking-wide mb-1">Amount Paid</p>
+                  <p className="text-sm font-bold text-gray-900">
+                    {subAmountPaid != null ? `₹${subAmountPaid.toLocaleString('en-IN')}` : '—'}
+                  </p>
+                </div>
+              </>
+            )}
+            {subsLoading && (
+              <div className="px-6 flex gap-6">
+                {[1,2,3,4].map(i => <div key={i} className="h-10 w-20 bg-gray-100 rounded animate-pulse" />)}
+              </div>
+            )}
           </div>
-        )}
+        </div>
       </div>
 
 
