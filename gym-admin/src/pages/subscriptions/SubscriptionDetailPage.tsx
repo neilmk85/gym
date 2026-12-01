@@ -396,18 +396,12 @@ export default function SubscriptionDetailPage() {
                 </span>
               }
             />
-            {(sub.discount_amount ?? 0) > 0 && (
-              <InfoRow icon={<span className="text-xs font-bold text-emerald-600">%</span>} label="Discount"
-                value={fmt(sub.discount_amount)} valueClass="text-emerald-600" />
-            )}
-            {subPayment?.payment_method && (
-              <InfoRow icon={<CreditCard className="h-3.5 w-3.5" />} label="Method"
-                value={subPayment.payment_method.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())} />
-            )}
-            {subPayment?.paid_at && (
-              <InfoRow icon={<Calendar className="h-3.5 w-3.5" />} label="Paid On"
-                value={formatDate(subPayment.paid_at)} />
-            )}
+            <InfoRow icon={<span className="text-xs font-bold text-emerald-600">%</span>} label="Discount"
+              value={(sub.discount_amount ?? 0) > 0 ? fmt(sub.discount_amount) : '—'} valueClass={(sub.discount_amount ?? 0) > 0 ? 'text-emerald-600' : 'text-slate-400'} />
+            <InfoRow icon={<CreditCard className="h-3.5 w-3.5" />} label="Method"
+              value={subPayment?.payment_method ? subPayment.payment_method.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()) : '—'} />
+            <InfoRow icon={<Calendar className="h-3.5 w-3.5" />} label="Paid On"
+              value={subPayment?.paid_at ? formatDate(subPayment.paid_at) : '—'} />
 
             {/* View Invoice */}
             <div className="px-4 py-3 border-t border-border/40">
