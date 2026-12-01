@@ -821,7 +821,7 @@ export default function MemberDetailPage() {
       <div className="rounded-2xl border border-gray-200 shadow-sm overflow-hidden bg-white">
         {/* Hero banner */}
         <div className="h-28 relative overflow-hidden"
-          style={{ background: 'linear-gradient(135deg, #0d4a45 0%, #0d6b62 50%, #0f9488 100%)' }}>
+          style={{ background: 'linear-gradient(135deg, #0a5fa8 0%, #1484d6 50%, #1d9bf0 100%)' }}>
           {/* Subtle dot-grid texture */}
           <svg className="pointer-events-none absolute inset-0 w-full h-full opacity-[0.07]" xmlns="http://www.w3.org/2000/svg">
             <defs>
@@ -861,7 +861,7 @@ export default function MemberDetailPage() {
                   className="h-20 w-20 text-2xl ring-4 ring-white shadow-md"
                 />
               ) : (
-                <div className="h-20 w-20 rounded-full bg-teal-700 flex items-center justify-center ring-4 ring-white shadow-md shrink-0">
+                <div className="h-20 w-20 rounded-full flex items-center justify-center ring-4 ring-white shadow-md shrink-0" style={{ background: '#1484d6' }}>
                   <span className="text-white text-2xl font-bold leading-none select-none">
                     {m?.user?.first_name?.[0]?.toUpperCase() ?? ''}{m?.user?.last_name?.[0]?.toUpperCase() ?? ''}
                   </span>
@@ -885,7 +885,7 @@ export default function MemberDetailPage() {
             )}
             {m?.membership_status && (
               <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
-                m.membership_status === 'active'  ? 'border-teal-500 text-teal-600 bg-teal-50' :
+                m.membership_status === 'active'  ? 'border-sky-400 text-sky-600 bg-sky-50' :
                 m.membership_status === 'paused'  ? 'border-sky-400 text-sky-600 bg-sky-50' :
                 m.membership_status === 'expired' ? 'border-amber-400 text-amber-600 bg-amber-50' :
                 'border-gray-300 text-gray-500 bg-gray-50'
