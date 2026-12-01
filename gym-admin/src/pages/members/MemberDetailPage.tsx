@@ -818,29 +818,50 @@ export default function MemberDetailPage() {
       </nav>
 
       {/* ── Profile Card ── */}
-      <div className="rounded-2xl border border-teal-100 relative overflow-hidden"
-        style={{ background: 'linear-gradient(135deg, #e6f4f3 0%, #f0faf9 40%, #f7fdfc 100%)' }}>
-        {/* Decorative wave circles — top right */}
-        <svg className="pointer-events-none absolute right-0 top-1/2 -translate-y-1/2 h-52 w-52 opacity-20"
-          viewBox="0 0 200 200" fill="none">
-          <circle cx="170" cy="100" r="85" stroke="#0d9488" strokeWidth="22" />
-          <circle cx="170" cy="100" r="58" stroke="#0d9488" strokeWidth="14" />
-          <circle cx="170" cy="100" r="31" stroke="#0d9488" strokeWidth="8" />
-        </svg>
+      <div className="rounded-2xl border border-gray-200 shadow-sm overflow-hidden bg-white">
+        {/* Hero banner */}
+        <div className="h-28 relative overflow-hidden"
+          style={{ background: 'linear-gradient(135deg, #0d4a45 0%, #0d6b62 50%, #0f9488 100%)' }}>
+          {/* Subtle dot-grid texture */}
+          <svg className="pointer-events-none absolute inset-0 w-full h-full opacity-[0.07]" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <pattern id="dots" x="0" y="0" width="20" height="20" patternUnits="userSpaceOnUse">
+                <circle cx="2" cy="2" r="1.5" fill="white" />
+              </pattern>
+            </defs>
+            <rect width="100%" height="100%" fill="url(#dots)" />
+          </svg>
+          {/* Action buttons — top right of banner */}
+          <div className="absolute top-3 right-3 flex items-center gap-2">
+            <Button
+              size="sm"
+              className="bg-white/20 hover:bg-white/30 text-white border border-white/30 gap-1.5 backdrop-blur-sm shadow-none text-xs"
+              onClick={() => navigate(`/pt/enroll?member_id=${memberId}`)}
+            >
+              <ShoppingCart className="h-3.5 w-3.5" /> Sell PT Package
+            </Button>
+            <Button size="sm" variant="outline"
+              className="bg-white/10 hover:bg-white/20 text-white border-white/30 gap-1.5 backdrop-blur-sm shadow-none text-xs"
+              onClick={() => setEditOpen(true)}>
+              <Pencil className="h-3.5 w-3.5" /> Edit
+            </Button>
+          </div>
+        </div>
 
-        <div className="flex items-center justify-between gap-4 relative px-6 py-5">
-          <div className="flex items-center gap-0">
-            {/* Avatar */}
-            <button onClick={() => setPhotoViewOpen(true)} className="relative group shrink-0 focus:outline-none mr-6" title="Update photo">
+        {/* Body — avatar overlaps banner */}
+        <div className="px-6 pb-5">
+          <div className="flex items-end justify-between -mt-10 mb-3">
+            {/* Avatar with white ring */}
+            <button onClick={() => setPhotoViewOpen(true)} className="relative group shrink-0 focus:outline-none" title="Update photo">
               {photoUrl ? (
                 <AvatarWithFallback
                   src={photoUrl}
                   firstName={m?.user?.first_name}
                   lastName={m?.user?.last_name}
-                  className="h-20 w-20 text-2xl border-2 border-white shadow-md"
+                  className="h-20 w-20 text-2xl ring-4 ring-white shadow-md"
                 />
               ) : (
-                <div className="h-20 w-20 rounded-full bg-teal-600 flex items-center justify-center border-2 border-white shadow-md shrink-0">
+                <div className="h-20 w-20 rounded-full bg-teal-700 flex items-center justify-center ring-4 ring-white shadow-md shrink-0">
                   <span className="text-white text-2xl font-bold leading-none select-none">
                     {m?.user?.first_name?.[0]?.toUpperCase() ?? ''}{m?.user?.last_name?.[0]?.toUpperCase() ?? ''}
                   </span>
@@ -850,78 +871,62 @@ export default function MemberDetailPage() {
                 <Camera className="h-5 w-5 text-white" />
               </span>
             </button>
-
-            {/* Vertical divider */}
-            <div className="self-stretch w-px bg-teal-200 mr-6 my-1" />
-
-            {/* Info */}
-            <div>
-              {isLoading
-                ? <div className="h-7 w-40 bg-teal-100 rounded animate-pulse mb-2" />
-                : <h1 className="text-2xl font-bold text-gray-900 leading-tight">{fullName}</h1>}
-
-              <div className="flex items-center gap-2.5 mt-1.5 flex-wrap">
-                {m?.member_code && (
-                  <span className="text-sm text-gray-500 font-medium">ID: {m.member_code}</span>
-                )}
-                {m?.membership_status && (
-                  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
-                    m.membership_status === 'active'  ? 'border-teal-500 text-teal-600 bg-white/70' :
-                    m.membership_status === 'paused'  ? 'border-sky-400 text-sky-600 bg-white/70' :
-                    m.membership_status === 'expired' ? 'border-amber-400 text-amber-600 bg-white/70' :
-                    'border-gray-300 text-gray-500 bg-white/70'
-                  }`}>
-                    {m.membership_status.charAt(0).toUpperCase() + m.membership_status.slice(1)}
-                  </span>
-                )}
-              </div>
-
-              <div className="flex items-center gap-4 mt-2 text-sm text-gray-500 flex-wrap">
-                {m?.user?.phone && (
-                  <span className="flex items-center gap-1.5">
-                    <Phone className="h-3.5 w-3.5 text-gray-400" /> {m.user.phone}
-                  </span>
-                )}
-                {m?.user?.email && (
-                  <>
-                    <span className="text-teal-200 select-none">|</span>
-                    <span className="flex items-center gap-1.5">
-                      <Mail className="h-3.5 w-3.5 text-gray-400" /> {m.user.email}
-                    </span>
-                  </>
-                )}
-                {m?.joined_date && (
-                  <>
-                    <span className="text-teal-200 select-none">|</span>
-                    <span className="flex items-center gap-1.5">
-                      <Calendar className="h-3.5 w-3.5 text-gray-400" /> Joined: {formatDate(m.joined_date)}
-                    </span>
-                  </>
-                )}
-                {(m as any)?.batch_time && (
-                  <>
-                    <span className="text-teal-200 select-none">|</span>
-                    <span className="flex items-center gap-1.5">
-                      <Clock className="h-3.5 w-3.5 text-gray-400" />
-                      {BATCH_LABELS[(m as any).batch_time] ?? (m as any).batch_time}
-                    </span>
-                  </>
-                )}
-              </div>
-            </div>
           </div>
 
-          {/* Action buttons */}
-          <div className="flex items-center gap-2 shrink-0">
-            <Button
-              className="bg-teal-600 hover:bg-teal-700 text-white gap-1.5 shadow-sm"
-              onClick={() => navigate(`/pt/enroll?member_id=${memberId}`)}
-            >
-              <ShoppingCart className="h-4 w-4" /> Sell PT Package
-            </Button>
-            <Button variant="outline" className="gap-1.5" onClick={() => setEditOpen(true)}>
-              <Pencil className="h-4 w-4" /> Edit
-            </Button>
+          {/* Name */}
+          {isLoading
+            ? <div className="h-7 w-40 bg-gray-100 rounded animate-pulse mb-2" />
+            : <h1 className="text-2xl font-bold text-gray-900 leading-tight">{fullName}</h1>}
+
+          {/* Badges row */}
+          <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+            {m?.member_code && (
+              <span className="text-xs text-gray-500 font-medium bg-gray-100 px-2 py-0.5 rounded-md">ID {m.member_code}</span>
+            )}
+            {m?.membership_status && (
+              <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
+                m.membership_status === 'active'  ? 'border-teal-500 text-teal-600 bg-teal-50' :
+                m.membership_status === 'paused'  ? 'border-sky-400 text-sky-600 bg-sky-50' :
+                m.membership_status === 'expired' ? 'border-amber-400 text-amber-600 bg-amber-50' :
+                'border-gray-300 text-gray-500 bg-gray-50'
+              }`}>
+                {m.membership_status.charAt(0).toUpperCase() + m.membership_status.slice(1)}
+              </span>
+            )}
+          </div>
+
+          {/* Contact info */}
+          <div className="flex items-center gap-4 mt-2.5 text-sm text-gray-500 flex-wrap">
+            {m?.user?.phone && (
+              <span className="flex items-center gap-1.5">
+                <Phone className="h-3.5 w-3.5 text-gray-400" /> {m.user.phone}
+              </span>
+            )}
+            {m?.user?.email && (
+              <>
+                <span className="text-gray-200 select-none">·</span>
+                <span className="flex items-center gap-1.5">
+                  <Mail className="h-3.5 w-3.5 text-gray-400" /> {m.user.email}
+                </span>
+              </>
+            )}
+            {m?.joined_date && (
+              <>
+                <span className="text-gray-200 select-none">·</span>
+                <span className="flex items-center gap-1.5">
+                  <Calendar className="h-3.5 w-3.5 text-gray-400" /> Joined {formatDate(m.joined_date)}
+                </span>
+              </>
+            )}
+            {(m as any)?.batch_time && (
+              <>
+                <span className="text-gray-200 select-none">·</span>
+                <span className="flex items-center gap-1.5">
+                  <Clock className="h-3.5 w-3.5 text-gray-400" />
+                  {BATCH_LABELS[(m as any).batch_time] ?? (m as any).batch_time}
+                </span>
+              </>
+            )}
           </div>
         </div>
       </div>
