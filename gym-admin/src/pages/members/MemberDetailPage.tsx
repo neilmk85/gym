@@ -846,20 +846,20 @@ export default function MemberDetailPage() {
               <Pencil className="h-3.5 w-3.5" />
             </Button>
           </div>
-          {/* Contact details — top left of banner, clear of avatar */}
+          {/* Contact details — centered in banner */}
           {!isLoading && (
-            <div className="absolute top-3.5 left-6 flex items-center gap-4 text-white text-sm font-medium flex-wrap">
+            <div className="absolute top-3.5 left-1/2 -translate-x-1/2 flex items-center gap-4 text-white text-sm font-medium whitespace-nowrap">
               {m?.user?.phone && (
-                <span className="flex items-center gap-2">
+                <a href={`tel:${m.user.phone}`} className="flex items-center gap-2 hover:text-white/80 transition-colors">
                   <Phone className="h-3.5 w-3.5 opacity-80" /> {m.user.phone}
-                </span>
+                </a>
               )}
               {m?.user?.email && (
                 <>
                   <span className="opacity-30 select-none">·</span>
-                  <span className="flex items-center gap-2">
+                  <a href={`mailto:${m.user.email}`} className="flex items-center gap-2 hover:text-white/80 transition-colors">
                     <Mail className="h-3.5 w-3.5 opacity-80" /> {m.user.email}
-                  </span>
+                  </a>
                 </>
               )}
               {m?.joined_date && (
@@ -900,9 +900,9 @@ export default function MemberDetailPage() {
           </div>
 
           {/* Name + membership stats row */}
-          <div className="flex items-center divide-x divide-gray-100 flex-wrap gap-y-3">
-            {/* Name + badges */}
-            <div className="pr-6 min-w-[160px]">
+          <div className="flex items-center gap-y-3 flex-wrap">
+            {/* Name + badges — left */}
+            <div className="pr-6 border-r border-gray-100 min-w-[160px]">
               {isLoading
                 ? <div className="h-7 w-36 bg-gray-100 rounded animate-pulse mb-2" />
                 : <h1 className="text-xl font-bold text-gray-900 leading-tight">{fullName}</h1>}
@@ -929,9 +929,9 @@ export default function MemberDetailPage() {
               )}
             </div>
 
-            {/* Membership stats — only shown when loaded */}
+            {/* Membership stats — centered in remaining space */}
             {!subsLoading && (
-              <>
+              <div className="flex-1 flex items-center justify-center divide-x divide-gray-100">
                 {/* Plan */}
                 <div className="px-6">
                   <p className="text-[11px] text-gray-400 font-medium uppercase tracking-wide mb-1">Plan</p>
@@ -970,7 +970,7 @@ export default function MemberDetailPage() {
                     {subAmountPaid != null ? `₹${subAmountPaid.toLocaleString('en-IN')}` : '—'}
                   </p>
                 </div>
-              </>
+              </div>
             )}
             {subsLoading && (
               <div className="px-6 flex gap-6">
