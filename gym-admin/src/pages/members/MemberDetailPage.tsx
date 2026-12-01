@@ -900,7 +900,7 @@ export default function MemberDetailPage() {
           </div>
 
           {/* Name + membership stats row */}
-          <div className="flex items-center divide-x divide-gray-100 flex-wrap gap-y-3 justify-center">
+          <div className="flex items-center divide-x divide-gray-100 flex-wrap gap-y-3">
             {/* Name + badges */}
             <div className="pr-6 min-w-[160px]">
               {isLoading
@@ -943,7 +943,7 @@ export default function MemberDetailPage() {
                 <div className="px-6">
                   <p className="text-[11px] text-emerald-600 font-medium uppercase tracking-wide mb-1">Joined On</p>
                   <p className="text-sm font-bold text-gray-900">
-                    {activeSub?.start_date ? formatDate(activeSub.start_date) : '—'}
+                    {m?.joined_date ? formatDate(m.joined_date) : '—'}
                   </p>
                 </div>
 
