@@ -1,18 +1,26 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { z } from 'zod'
 import { toast } from 'sonner'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
 import { StatusBadge } from '@/components/shared/StatusBadge'
 import { ConfirmModal } from '@/components/shared/ConfirmModal'
+import { FormDrawer } from '@/components/shared/FormDrawer'
 import { subscriptionsApi } from '@/api/subscriptions.api'
 import { plansApi } from '@/api/plans.api'
 import { paymentsApi } from '@/api/payments.api'
-import { formatDate } from '@/lib/utils'
+import { formatDate, formatCurrency, cn } from '@/lib/utils'
 import { useAuthStore } from '@/store/auth.store'
 import type { Subscription } from '@/types/subscription.types'
+import type { Plan } from '@/types/plan.types'
 import type { Payment } from '@/types/payment.types'
 import { InvoiceModal } from '@/components/shared/InvoiceModal'
 import {
@@ -20,6 +28,20 @@ import {
   CalendarPlus, Pause, Play, X, ArrowUpCircle, RefreshCw,
   Ban, Mail, Phone, TrendingUp, FileText,
 } from 'lucide-react'
+
+// ─── Schemas ─────────────────────────────────────────────────────────────────
+
+const pauseSchema = z.object({
+  days:       z.coerce.number().min(1, 'Enter at least 1 day').max(365, 'Max 365 days'),
+  start_date: z.string().min(1, 'Start date is required'),
+  reason:     z.string().optional(),
+})
+const cancelSchema = z.object({
+  reason:   z.string().min(1, 'Reason is required'),
+  feedback: z.string().optional(),
+})
+type PauseValues  = z.infer<typeof pauseSchema>
+type CancelValues = z.infer<typeof cancelSchema>
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -75,7 +97,10 @@ export default function SubscriptionDetailPage() {
   const role = useAuthStore(s => s.user?.role)
   const canManage = role === 'owner' || role === 'manager' || role === 'reception'
 
-  const [resumeOpen, setResumeOpen]   = useState(false)
+  const [resumeOpen, setResumeOpen]     = useState(false)
+  const [pauseOpen, setPauseOpen]       = useState(false)
+  const [cancelOpen, setCancelOpen]     = useState(false)
+  const [upgradeOpen, setUpgradeOpen]   = useState(false)
   const [invoicePayment, setInvoicePayment] = useState<Payment | null>(null)
 
   const { data: sub, isLoading } = useQuery<SubExtra>({
@@ -166,40 +191,51 @@ export default function SubscriptionDetailPage() {
           </nav>
 
           {/* Action buttons — top right */}
-          <div className="absolute top-3 right-3 flex items-center gap-2">
+          <div className="absolute top-3 right-3 flex items-center gap-1.5 flex-wrap justify-end max-w-[70%]">
             {canManage && isExpired && (
-              <>
-                <Button size="sm"
-                  className="bg-white/20 hover:bg-white/30 text-white border border-white/30 gap-1.5 backdrop-blur-sm shadow-none text-xs"
-                  onClick={() => navigate(`/memberships/renew?subId=${sub.id}`)}>
-                  <RefreshCw className="h-3.5 w-3.5" /> Renew
-                </Button>
-                <Button size="sm"
-                  className="bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-100 border border-emerald-400/40 gap-1.5 backdrop-blur-sm shadow-none text-xs"
-                  onClick={() => navigate(`/memberships/new?member_id=${sub.member_id}&upgrade_from=${sub.id}`)}>
-                  <ArrowUpCircle className="h-3.5 w-3.5" /> Upgrade
-                </Button>
-              </>
+              <Button size="sm"
+                className="bg-white/20 hover:bg-white/30 text-white border border-white/30 gap-1.5 backdrop-blur-sm shadow-none text-xs"
+                onClick={() => navigate(`/memberships/renew?subId=${sub.id}`)}>
+                <RefreshCw className="h-3.5 w-3.5" /> Renew
+              </Button>
             )}
             {canManage && isActive && (
-              <>
-                <Button size="sm"
-                  className="bg-white/20 hover:bg-white/30 text-white border border-white/30 gap-1.5 backdrop-blur-sm shadow-none text-xs"
-                  onClick={() => navigate(`/memberships/new?member_id=${sub.member_id}&extend_from=${sub.id}`)}>
-                  <CalendarPlus className="h-3.5 w-3.5" /> Add Free Time
-                </Button>
-                <Button size="sm"
-                  className="bg-white/20 hover:bg-white/30 text-white border border-white/30 gap-1.5 backdrop-blur-sm shadow-none text-xs"
-                  onClick={() => navigate(`/memberships/transfer`)}>
-                  <Repeat className="h-3.5 w-3.5" /> Transfer
-                </Button>
-              </>
+              <Button size="sm"
+                className="bg-white/20 hover:bg-white/30 text-white border border-white/30 gap-1.5 backdrop-blur-sm shadow-none text-xs"
+                onClick={() => navigate(`/memberships/new?member_id=${sub.member_id}&extend_from=${sub.id}`)}>
+                <CalendarPlus className="h-3.5 w-3.5" /> Add Free Time
+              </Button>
             )}
+            {/* Upgrade — expired or active */}
+            {canManage && (isExpired || isActive) && (
+              <Button size="sm"
+                className="bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-100 border border-emerald-400/40 gap-1.5 backdrop-blur-sm shadow-none text-xs"
+                onClick={() => setUpgradeOpen(true)}>
+                <ArrowUpCircle className="h-3.5 w-3.5" /> Upgrade
+              </Button>
+            )}
+            {/* Pause — active only */}
+            {canManage && isActive && (sub.pause_count ?? 0) < 2 && (
+              <Button size="sm" variant="outline"
+                className="bg-white/10 hover:bg-white/20 text-white border-white/30 backdrop-blur-sm shadow-none text-xs gap-1"
+                onClick={() => setPauseOpen(true)}>
+                <Pause className="h-3.5 w-3.5" /> Pause
+              </Button>
+            )}
+            {/* Resume — paused only */}
             {canManage && isPaused && (
               <Button size="sm"
                 className="bg-white/20 hover:bg-white/30 text-white border border-white/30 gap-1.5 backdrop-blur-sm shadow-none text-xs"
                 onClick={() => setResumeOpen(true)}>
                 <Play className="h-3.5 w-3.5" /> Resume
+              </Button>
+            )}
+            {/* Cancel — active or paused */}
+            {canManage && (isActive || isPaused) && (
+              <Button size="sm" variant="outline"
+                className="bg-red-500/20 hover:bg-red-500/30 text-red-100 border-red-400/40 backdrop-blur-sm shadow-none text-xs gap-1"
+                onClick={() => setCancelOpen(true)}>
+                <X className="h-3.5 w-3.5" /> Cancel
               </Button>
             )}
           </div>
@@ -479,6 +515,35 @@ export default function SubscriptionDetailPage() {
         isLoading={resumeMutation.isPending}
       />
 
+      {/* Pause drawer */}
+      <FormDrawer
+        isOpen={pauseOpen}
+        onClose={() => setPauseOpen(false)}
+        title="Pause Membership"
+        description={`Pause membership for ${sub?.plan?.name ?? ''}`}
+      >
+        <PauseForm subId={subId} onClose={() => { setPauseOpen(false); queryClient.invalidateQueries({ queryKey: ['subscription', subId] }) }} />
+      </FormDrawer>
+
+      {/* Cancel drawer */}
+      <FormDrawer
+        isOpen={cancelOpen}
+        onClose={() => setCancelOpen(false)}
+        title="Cancel Membership"
+        description="This will deactivate the member's membership."
+      >
+        <CancelForm subId={subId} onClose={() => { setCancelOpen(false); queryClient.invalidateQueries({ queryKey: ['subscription', subId] }) }} />
+      </FormDrawer>
+
+      {/* Upgrade modal */}
+      <UpgradeModal
+        isOpen={upgradeOpen}
+        onClose={() => setUpgradeOpen(false)}
+        sub={sub as Subscription}
+        plans={plans}
+        onSuccess={() => queryClient.invalidateQueries({ queryKey: ['subscription', subId] })}
+      />
+
       {invoicePayment && (
         <InvoiceModal
           payment={invoicePayment}
@@ -487,5 +552,195 @@ export default function SubscriptionDetailPage() {
         />
       )}
     </div>
+  )
+}
+
+// ─── Pause Form ───────────────────────────────────────────────────────────────
+
+function PauseForm({ subId, onClose }: { subId: number; onClose: () => void }) {
+  const { register, handleSubmit, setValue, watch, formState: { errors } } = useForm<PauseValues>({
+    resolver: zodResolver(pauseSchema),
+    defaultValues: { days: 30, start_date: new Date().toISOString().slice(0, 10) },
+  })
+  const days = Number(watch('days') ?? 30)
+
+  const mutation = useMutation({
+    mutationFn: (d: PauseValues) => subscriptionsApi.pause(subId, d.reason ?? '', d.days, d.start_date),
+    onSuccess: () => { toast.success('Subscription paused'); onClose() },
+    onError: (err: Error) => toast.error(err.message || 'Failed to pause'),
+  })
+
+  return (
+    <form onSubmit={handleSubmit(d => mutation.mutate(d))} className="space-y-5">
+      <div className="rounded-lg bg-amber-50 border border-amber-200 p-3 text-sm text-amber-800">
+        Pausing will extend the subscription end date by the selected duration. Max 2 pauses per subscription.
+      </div>
+      <div className="space-y-1.5">
+        <Label>Pause Duration <span className="text-destructive">*</span></Label>
+        <div className="grid grid-cols-3 gap-2">
+          {[7, 14, 30].map(d => (
+            <button key={d} type="button"
+              onClick={() => setValue('days', d)}
+              className={cn('rounded-lg border py-2 text-sm font-medium transition-colors',
+                days === d ? 'border-primary bg-primary/10 text-primary' : 'border-border hover:border-primary/50'
+              )}>
+              {d} days
+            </button>
+          ))}
+        </div>
+        <Input type="number" min={1} max={365} {...register('days')} className="mt-2" placeholder="Custom days" />
+        {errors.days && <p className="text-xs text-destructive">{errors.days.message}</p>}
+      </div>
+      <div className="space-y-1.5">
+        <Label>Pause Start Date <span className="text-destructive">*</span></Label>
+        <Input type="date" {...register('start_date')} />
+        {errors.start_date && <p className="text-xs text-destructive">{errors.start_date.message}</p>}
+      </div>
+      <div className="space-y-1.5">
+        <Label>Reason <span className="text-muted-foreground text-xs">(optional)</span></Label>
+        <Input placeholder="e.g. Travelling, injury" {...register('reason')} />
+      </div>
+      <div className="flex justify-end gap-3 pt-2">
+        <Button type="button" variant="outline" onClick={onClose} disabled={mutation.isPending}>Cancel</Button>
+        <Button type="submit" loading={mutation.isPending}>Pause Subscription</Button>
+      </div>
+    </form>
+  )
+}
+
+// ─── Cancel Form ──────────────────────────────────────────────────────────────
+
+const CANCEL_REASONS = [
+  { value: 'member_request',    label: 'Member Request' },
+  { value: 'non_payment',       label: 'Non-Payment' },
+  { value: 'relocation',        label: 'Relocation' },
+  { value: 'health_issue',      label: 'Health Issue' },
+  { value: 'dissatisfied',      label: 'Dissatisfied' },
+  { value: 'other',             label: 'Other' },
+]
+
+function CancelForm({ subId, onClose }: { subId: number; onClose: () => void }) {
+  const { register, handleSubmit, formState: { errors } } = useForm<CancelValues>({
+    resolver: zodResolver(cancelSchema),
+  })
+  const mutation = useMutation({
+    mutationFn: (d: CancelValues) => subscriptionsApi.cancel(subId, d.reason, d.feedback),
+    onSuccess: () => { toast.success('Subscription cancelled'); onClose() },
+    onError: (err: Error) => toast.error(err.message || 'Failed to cancel'),
+  })
+  return (
+    <form onSubmit={handleSubmit(d => mutation.mutate(d))} className="space-y-5">
+      <div className="rounded-lg bg-red-50 border border-red-200 p-3 text-sm text-red-800">
+        Cancelling will immediately deactivate this subscription. This action cannot be undone.
+      </div>
+      <div className="space-y-1.5">
+        <Label>Cancellation Reason <span className="text-destructive">*</span></Label>
+        <select {...register('reason')} className="w-full border rounded-md px-3 py-2 text-sm bg-background">
+          <option value="">— Select reason —</option>
+          {CANCEL_REASONS.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
+        </select>
+        {errors.reason && <p className="text-xs text-destructive">{errors.reason.message}</p>}
+      </div>
+      <div className="space-y-1.5">
+        <Label>Feedback <span className="text-muted-foreground text-xs">(optional)</span></Label>
+        <Input placeholder="Additional details..." {...register('feedback')} />
+      </div>
+      <div className="flex justify-end gap-3 pt-2">
+        <Button type="button" variant="outline" onClick={onClose} disabled={mutation.isPending}>Cancel</Button>
+        <Button type="submit" variant="destructive" loading={mutation.isPending}>Cancel Subscription</Button>
+      </div>
+    </form>
+  )
+}
+
+// ─── Upgrade Modal ────────────────────────────────────────────────────────────
+
+function UpgradeModal({ sub, plans, isOpen, onClose, onSuccess }: {
+  sub: Subscription | null; plans: Plan[]; isOpen: boolean; onClose: () => void; onSuccess: () => void
+}) {
+  const [selectedPlanId, setSelectedPlanId] = useState<number | null>(null)
+
+  const mutation = useMutation({
+    mutationFn: (planId: number) => subscriptionsApi.upgrade(sub!.id, planId),
+    onSuccess: () => { toast.success('Subscription upgraded'); onSuccess(); onClose() },
+    onError: (err: Error) => toast.error(err.message || 'Failed to upgrade'),
+  })
+
+  if (!sub) return null
+  const currentPrice = (sub as any).plan?.price_amount ?? 0
+  const otherPlans = plans.filter((p: Plan) => p.is_active && p.id !== (sub as any).plan_id && p.price_amount > currentPrice)
+  const selectedPlan = otherPlans.find((p: Plan) => p.id === selectedPlanId)
+
+  return (
+    <Dialog open={isOpen} onOpenChange={open => { if (!open) onClose() }}>
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="text-xl font-bold">Upgrade Plan</DialogTitle>
+          <DialogDescription>Switch to a higher-tier plan. Remaining days are credited proportionally.</DialogDescription>
+        </DialogHeader>
+        <div className="rounded-xl border bg-muted/40 px-4 py-3 flex items-center justify-between">
+          <div>
+            <p className="text-xs text-muted-foreground uppercase tracking-wide font-medium mb-0.5">Current Plan</p>
+            <p className="font-semibold text-sm">{(sub as any).plan?.name ?? `Plan #${(sub as any).plan_id}`}</p>
+          </div>
+          <span className="text-lg font-bold text-slate-700">{currentPrice ? formatCurrency(currentPrice) : ''}</span>
+        </div>
+        <div className="space-y-2">
+          <p className="text-sm font-medium text-slate-600">Select new plan <span className="text-destructive">*</span></p>
+          {otherPlans.length === 0 ? (
+            <p className="text-sm text-muted-foreground py-4 text-center">No higher-tier plans available.</p>
+          ) : (
+            <div className="grid grid-cols-1 gap-2.5">
+              {otherPlans.map((p: Plan) => {
+                const isSelected = selectedPlanId === p.id
+                const priceDiff = p.price_amount - currentPrice
+                return (
+                  <button key={p.id} type="button" onClick={() => setSelectedPlanId(p.id)}
+                    className={cn('w-full text-left rounded-xl border-2 px-4 py-3 transition-all duration-150',
+                      isSelected ? 'border-cyan-500 bg-cyan-50 shadow-md shadow-cyan-100' : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
+                    )}>
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className={cn('w-4 h-4 rounded-full border-2 flex items-center justify-center transition-colors',
+                          isSelected ? 'border-cyan-500' : 'border-slate-300')}>
+                          {isSelected && <div className="w-2 h-2 rounded-full bg-cyan-500" />}
+                        </div>
+                        <div>
+                          <p className="font-semibold text-sm">{p.name}</p>
+                          <p className="text-xs text-muted-foreground">{p.billing_period_days} days</p>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <p className="font-bold text-base">{formatCurrency(p.price_amount)}</p>
+                        <p className="text-xs text-emerald-600 font-medium">+{formatCurrency(priceDiff)} upgrade</p>
+                      </div>
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+          )}
+        </div>
+        {selectedPlan && (
+          <div className="rounded-xl border border-cyan-200 bg-gradient-to-r from-cyan-50 to-teal-50 px-4 py-3 flex items-center justify-between">
+            <div>
+              <p className="text-xs font-medium text-cyan-700 uppercase tracking-wide">Upgrading to</p>
+              <p className="font-bold text-cyan-900">{selectedPlan.name}</p>
+            </div>
+            <div className="text-right">
+              <p className="text-xl font-bold text-cyan-800">{formatCurrency(selectedPlan.price_amount)}</p>
+              <p className="text-xs text-cyan-600">{selectedPlan.billing_period_days} days</p>
+            </div>
+          </div>
+        )}
+        <div className="flex justify-end gap-3 pt-1">
+          <Button type="button" variant="outline" onClick={onClose} disabled={mutation.isPending}>Cancel</Button>
+          <Button type="button" disabled={!selectedPlanId || mutation.isPending} loading={mutation.isPending}
+            onClick={() => { if (selectedPlanId) mutation.mutate(selectedPlanId) }}>
+            Upgrade Plan
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   )
 }
