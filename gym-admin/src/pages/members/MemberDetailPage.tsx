@@ -941,17 +941,17 @@ export default function MemberDetailPage() {
 
                 {/* Joined On */}
                 <div className="px-6">
-                  <p className="text-[11px] text-gray-400 font-medium uppercase tracking-wide mb-1">Joined On</p>
-                  <p className="text-sm font-bold text-emerald-600">
+                  <p className="text-[11px] text-emerald-600 font-medium uppercase tracking-wide mb-1">Joined On</p>
+                  <p className="text-sm font-bold text-gray-900">
                     {activeSub?.start_date ? formatDate(activeSub.start_date) : '—'}
                   </p>
                 </div>
 
                 {/* Expires */}
                 <div className="px-6">
-                  <p className="text-[11px] text-gray-400 font-medium uppercase tracking-wide mb-1">Expires</p>
+                  <p className="text-[11px] text-red-500 font-medium uppercase tracking-wide mb-1">Expires</p>
                   {activeSub?.end_date ? (
-                    <p className="text-sm font-bold text-red-500">{formatDate(activeSub.end_date)}</p>
+                    <p className="text-sm font-bold text-gray-900">{formatDate(activeSub.end_date)}</p>
                   ) : <p className="text-sm text-gray-400">—</p>}
                 </div>
 
