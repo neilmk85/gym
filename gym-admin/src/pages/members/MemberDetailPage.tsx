@@ -942,7 +942,7 @@ export default function MemberDetailPage() {
                 {/* Joined On */}
                 <div className="px-6">
                   <p className="text-[11px] text-gray-400 font-medium uppercase tracking-wide mb-1">Joined On</p>
-                  <p className="text-sm font-bold text-gray-900">
+                  <p className="text-sm font-bold text-emerald-600">
                     {activeSub?.start_date ? formatDate(activeSub.start_date) : '—'}
                   </p>
                 </div>
@@ -951,7 +951,7 @@ export default function MemberDetailPage() {
                 <div className="px-6">
                   <p className="text-[11px] text-gray-400 font-medium uppercase tracking-wide mb-1">Expires</p>
                   {activeSub?.end_date ? (
-                    <p className="text-sm font-bold text-gray-900">{formatDate(activeSub.end_date)}</p>
+                    <p className="text-sm font-bold text-red-500">{formatDate(activeSub.end_date)}</p>
                   ) : <p className="text-sm text-gray-400">—</p>}
                 </div>
 
