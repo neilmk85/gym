@@ -161,17 +161,11 @@ function bookingStatusIcon(status: string) {
 
 function SectionHeader({ icon, title, badge }: { icon: React.ReactNode; title: string; badge?: React.ReactNode }) {
   return (
-    <div
-      className="flex items-center gap-2.5 px-5 py-3 rounded-t-xl"
-      style={{
-        background: 'linear-gradient(to right, #eff6ff 0%, #ecfeff 100%)',
-        borderBottom: '1px solid #dbeafe',
-      }}
-    >
-      <div className="h-6 w-6 rounded-md bg-blue-100 border border-blue-200 flex items-center justify-center shrink-0">
+    <div className="flex items-center gap-2.5 px-5 py-4 border-b border-gray-100">
+      <div className="h-7 w-7 rounded-lg bg-slate-50 flex items-center justify-center shrink-0">
         {icon}
       </div>
-      <h3 className="text-sm font-semibold tracking-wide flex-1" style={{ color: '#1f2937' }}>{title}</h3>
+      <h3 className="text-sm font-semibold text-gray-900 flex-1">{title}</h3>
       {badge}
     </div>
   )
@@ -1600,7 +1594,7 @@ export default function MemberDetailPage() {
 
             {/* Fitness Score */}
             {fitnessScore && (
-              <Card className="border-0 shadow-md overflow-hidden">
+              <Card className="border border-gray-100 shadow-md overflow-hidden">
                 <SectionHeader icon={<Star className="h-3.5 w-3.5 text-yellow-500" />} title="Fitness Score" />
                 <CardContent className="p-5">
                   <div className="flex items-center gap-4 mb-4">
@@ -1641,7 +1635,7 @@ export default function MemberDetailPage() {
             )}
 
             {/* Goal Progress */}
-            <Card className="border-0 shadow-md overflow-hidden">
+            <Card className="border border-gray-100 shadow-md overflow-hidden">
               <SectionHeader
                 icon={<Target className="h-3.5 w-3.5 text-blue-600" />}
                 title="Goal Progress"
@@ -1728,7 +1722,7 @@ export default function MemberDetailPage() {
 
             {/* Workout Split */}
             {workoutSplit && (
-              <Card className="border-0 shadow-md overflow-hidden">
+              <Card className="border border-gray-100 shadow-md overflow-hidden">
                 <SectionHeader icon={<Dumbbell className="h-3.5 w-3.5 text-blue-600" />} title="Suggested Workout" />
                 <CardContent className="p-5">
                   <div className="space-y-3">
@@ -1761,7 +1755,7 @@ export default function MemberDetailPage() {
           </div>
 
           {/* ── Row B: Body Composition Details ── */}
-          <Card className="border-0 shadow-md overflow-hidden">
+          <Card className="border border-gray-100 shadow-md overflow-hidden">
             <SectionHeader
               icon={<Activity className="h-3.5 w-3.5 text-blue-600" />}
               title="Body Composition & Targets"
@@ -1947,7 +1941,7 @@ export default function MemberDetailPage() {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
 
             {/* Progress Charts */}
-            <Card className="border-0 shadow-md overflow-hidden">
+            <Card className="border border-gray-100 shadow-md overflow-hidden">
               <SectionHeader
                 icon={<TrendingUp className="h-3.5 w-3.5 text-blue-600" />}
                 title="Monthly Progress"
@@ -2022,7 +2016,7 @@ export default function MemberDetailPage() {
             </Card>
 
             {/* Strength Progress */}
-            <Card className="border-0 shadow-md overflow-hidden">
+            <Card className="border border-gray-100 shadow-md overflow-hidden">
               <SectionHeader
                 icon={<Zap className="h-3.5 w-3.5 text-yellow-500" />}
                 title="Strength Progress"
@@ -2079,7 +2073,7 @@ export default function MemberDetailPage() {
 
       {/* ── Health Metrics: BMI + BMR ── */}
       {(bmi || bmr) && (
-        <Card className="border-0 shadow-md overflow-hidden">
+        <Card className="border border-gray-100 shadow-md overflow-hidden">
           <SectionHeader icon={<Activity className="h-3.5 w-3.5 text-blue-600" />} title="Health Metrics" />
           <CardContent className="p-5">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
