@@ -24,7 +24,7 @@ import type { Plan } from '@/types/plan.types'
 import type { Payment } from '@/types/payment.types'
 import { InvoiceModal } from '@/components/shared/InvoiceModal'
 import {
-  Home, ChevronRight, CreditCard, Repeat, Calendar,
+  CreditCard, Repeat, Calendar,
   CalendarPlus, Pause, Play, X, ArrowUpCircle, RefreshCw,
   Ban, Mail, Phone, TrendingUp, FileText,
 } from 'lucide-react'
@@ -168,163 +168,117 @@ export default function SubscriptionDetailPage() {
     (sub.free_days_added   ?? 0) > 0 ? `${sub.free_days_added}d`   : '',
   ].filter(Boolean).join(' + ')
 
-  const daysColor = days <= 0 ? 'text-red-300' : days <= 7 ? 'text-red-200' : days <= 30 ? 'text-amber-200' : 'text-emerald-200'
+  const daysTotal = sub.end_date && sub.start_date
+    ? Math.ceil((new Date(sub.end_date).getTime() - new Date(sub.start_date).getTime()) / 86400000)
+    : 90
+  const progressPct = isCancelled ? 0 : Math.max(0, Math.min(100, (days / daysTotal) * 100))
+  const circumference = 2 * Math.PI * 54
+  const strokeOffset = circumference - (progressPct / 100) * circumference
+  const ringColor = days <= 0 ? '#EF4444' : days <= 7 ? '#F97316' : days <= 30 ? '#F59E0B' : '#059669'
 
   return (
     <div className="space-y-5">
 
-      {/* ── Profile Card ── */}
-      <div className="rounded-2xl border border-gray-200 shadow-sm bg-white">
+      {/* ── Header Card ── */}
+      <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="px-7 pt-6 pb-5">
 
-        {/* Hero banner */}
-        <div className="h-28 relative overflow-hidden rounded-t-2xl"
-          style={{ background: 'linear-gradient(135deg, #042B59 0%, #0553B1 52%, #027DFD 100%)' }}>
-          {/* dot texture */}
-          <svg className="pointer-events-none absolute inset-0 w-full h-full opacity-[0.07]" xmlns="http://www.w3.org/2000/svg">
-            <defs>
-              <pattern id="dots" x="0" y="0" width="20" height="20" patternUnits="userSpaceOnUse">
-                <circle cx="2" cy="2" r="1.5" fill="white" />
-              </pattern>
-            </defs>
-            <rect width="100%" height="100%" fill="url(#dots)" />
-          </svg>
-          {/* glow */}
-          <div className="absolute inset-0"
-            style={{ background: 'radial-gradient(ellipse at 90% 50%, rgba(96,165,250,0.35) 0%, transparent 60%)' }} />
+          {/* Top row: identity + actions */}
+          <div className="flex items-start justify-between gap-6">
 
-          {/* Breadcrumb */}
-          <nav className="absolute top-3.5 left-6 flex items-center gap-1.5 text-xs text-white/70">
-            <Home className="h-3 w-3" />
-            <ChevronRight className="h-3 w-3 opacity-50" />
-            <button onClick={() => navigate('/memberships')} className="hover:text-white transition-colors">Memberships</button>
-            <ChevronRight className="h-3 w-3 opacity-50" />
-            <span className="text-white font-semibold">Subscription #{sub.id}</span>
-          </nav>
-
-          {/* Action buttons — top right */}
-          <div className="absolute top-3 right-3 flex items-center gap-1.5 flex-wrap justify-end max-w-[70%]">
-            {canManage && isExpired && (
-              <Button size="sm"
-                className="bg-white/20 hover:bg-white/30 text-white border border-white/30 gap-1.5 backdrop-blur-sm shadow-none text-xs"
-                onClick={() => navigate(`/memberships/renew?subId=${sub.id}`)}>
-                <RefreshCw className="h-3.5 w-3.5" /> Renew
-              </Button>
-            )}
-            {canManage && isActive && (
-              <Button size="sm"
-                className="bg-white/20 hover:bg-white/30 text-white border border-white/30 gap-1.5 backdrop-blur-sm shadow-none text-xs"
-                onClick={() => navigate(`/memberships/new?member_id=${sub.member_id}&extend_from=${sub.id}`)}>
-                <CalendarPlus className="h-3.5 w-3.5" /> Add Free Time
-              </Button>
-            )}
-            {/* Upgrade — expired or active */}
-            {canManage && (isExpired || isActive) && (
-              <Button size="sm"
-                className="bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-100 border border-emerald-400/40 gap-1.5 backdrop-blur-sm shadow-none text-xs"
-                onClick={() => setUpgradeOpen(true)}>
-                <ArrowUpCircle className="h-3.5 w-3.5" /> Upgrade
-              </Button>
-            )}
-            {/* Pause — active only */}
-            {canManage && isActive && (sub.pause_count ?? 0) < 2 && (
-              <Button size="sm"
-                className="bg-white/20 hover:bg-white/30 text-white border border-white/30 gap-1.5 backdrop-blur-sm shadow-none text-xs"
-                onClick={() => setPauseOpen(true)}>
-                <Pause className="h-3.5 w-3.5" /> Pause
-              </Button>
-            )}
-            {/* Resume — paused only */}
-            {canManage && isPaused && (
-              <Button size="sm"
-                className="bg-white/20 hover:bg-white/30 text-white border border-white/30 gap-1.5 backdrop-blur-sm shadow-none text-xs"
-                onClick={() => setResumeOpen(true)}>
-                <Play className="h-3.5 w-3.5" /> Resume
-              </Button>
-            )}
-            {/* Cancel — active or paused */}
-            {canManage && (isActive || isPaused) && (
-              <Button size="sm"
-                className="bg-red-500/20 hover:bg-red-500/30 text-red-100 border border-red-400/40 gap-1.5 backdrop-blur-sm shadow-none text-xs"
-                onClick={() => setCancelOpen(true)}>
-                <X className="h-3.5 w-3.5" /> Cancel
-              </Button>
-            )}
-          </div>
-
-          {/* Member contact — bottom center */}
-          <div className="absolute bottom-3.5 left-1/2 -translate-x-1/2 flex items-center gap-4 text-white text-sm font-medium whitespace-nowrap">
-            {memberUser?.first_name && (
-              <span className="flex items-center gap-2 text-white font-semibold">
-                {memberUser.first_name} {memberUser.last_name}
-              </span>
-            )}
-            {memberUser?.phone && (
-              <>
-                {memberUser?.first_name && <span className="opacity-30 select-none">·</span>}
-                <span className="flex items-center gap-2 text-white/80">
-                  <Phone className="h-3.5 w-3.5 opacity-80" /> {memberUser.phone}
-                </span>
-              </>
-            )}
-            {memberUser?.email && (
-              <>
-                <span className="opacity-30 select-none">·</span>
-                <span className="flex items-center gap-2 text-white/80">
-                  <Mail className="h-3.5 w-3.5 opacity-80" /> {memberUser.email}
-                </span>
-              </>
-            )}
-          </div>
-        </div>
-
-        {/* Body — initials avatar + name + stats */}
-        <div className="px-6 pb-5">
-          {/* Avatar */}
-          <div className="-mt-10 mb-4 relative z-10">
-            <div className="h-20 w-20 rounded-full flex items-center justify-center ring-4 ring-white shadow-md shrink-0"
-              style={{ background: 'linear-gradient(135deg, #0553B1 0%, #027DFD 100%)' }}>
-              <span className="text-white text-2xl font-bold leading-none select-none">{initials}</span>
+            {/* Avatar + member info */}
+            <div className="flex items-center gap-4">
+              <div className="h-16 w-16 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center text-xl font-bold shrink-0 select-none">
+                {initials}
+              </div>
+              <div>
+                <h1 className="text-[22px] font-bold text-slate-900 leading-tight tracking-tight">{memberName}</h1>
+                <div className="flex items-center gap-4 mt-1 text-sm text-slate-500 flex-wrap">
+                  {memberUser?.phone && (
+                    <span className="flex items-center gap-1.5">
+                      <Phone className="h-3.5 w-3.5" /> {memberUser.phone}
+                    </span>
+                  )}
+                  {memberUser?.email && (
+                    <span className="flex items-center gap-1.5">
+                      <Mail className="h-3.5 w-3.5" /> {memberUser.email}
+                    </span>
+                  )}
+                  <StatusBadge status={sub.status} />
+                </div>
+                <div className="flex items-center gap-2 mt-2">
+                  <span className="text-[15px] font-semibold text-slate-700">{sub.plan?.name ?? `Plan #${sub.plan_id}`}</span>
+                  <span className="text-xs font-medium bg-slate-100 text-slate-500 px-2 py-0.5 rounded-md">#{sub.id}</span>
+                  {hasFreeTime && (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold bg-teal-50 text-teal-700 rounded-full px-2.5 py-0.5 border border-teal-100">
+                      <CalendarPlus className="h-3 w-3" /> +{freeTimeLabel} free
+                    </span>
+                  )}
+                </div>
+              </div>
             </div>
-          </div>
 
-          {/* Name + stats in same row; stats absolutely centred over full width */}
-          <div className="relative flex items-center">
-            {/* Name + badges */}
-            <div className="min-w-[180px]">
-              <h1 className="text-xl font-bold text-gray-900 leading-tight">{sub.plan?.name ?? `Plan #${sub.plan_id}`}</h1>
-              <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-                <span className="text-xs text-gray-500 font-medium bg-gray-100 px-2 py-0.5 rounded-md">#{sub.id}</span>
-                <StatusBadge status={sub.status} />
-                {hasFreeTime && (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold bg-teal-50 text-teal-700 rounded-full px-2.5 py-0.5 border border-teal-100">
-                    <CalendarPlus className="h-3 w-3" /> +{freeTimeLabel} free
-                  </span>
+            {/* Action buttons */}
+            {canManage && (
+              <div className="flex items-center gap-2 flex-wrap justify-end shrink-0">
+                {isExpired && (
+                  <Button size="sm" variant="outline" className="gap-1.5 text-xs"
+                    onClick={() => navigate(`/memberships/renew?subId=${sub.id}`)}>
+                    <RefreshCw className="h-3.5 w-3.5" /> Renew
+                  </Button>
+                )}
+                {isActive && (
+                  <Button size="sm" variant="outline" className="gap-1.5 text-xs"
+                    onClick={() => navigate(`/memberships/new?member_id=${sub.member_id}&extend_from=${sub.id}`)}>
+                    <CalendarPlus className="h-3.5 w-3.5" /> Add Free Time
+                  </Button>
+                )}
+                {(isExpired || isActive) && (
+                  <Button size="sm" className="gap-1.5 text-xs bg-blue-600 hover:bg-blue-700 text-white"
+                    onClick={() => setUpgradeOpen(true)}>
+                    <ArrowUpCircle className="h-3.5 w-3.5" /> Upgrade
+                  </Button>
+                )}
+                {isActive && (sub.pause_count ?? 0) < 2 && (
+                  <Button size="sm" variant="outline" className="gap-1.5 text-xs"
+                    onClick={() => setPauseOpen(true)}>
+                    <Pause className="h-3.5 w-3.5" /> Pause
+                  </Button>
+                )}
+                {isPaused && (
+                  <Button size="sm" variant="outline" className="gap-1.5 text-xs"
+                    onClick={() => setResumeOpen(true)}>
+                    <Play className="h-3.5 w-3.5" /> Resume
+                  </Button>
+                )}
+                {(isActive || isPaused) && (
+                  <Button size="sm" variant="outline"
+                    className="gap-1.5 text-xs border-red-200 text-red-600 hover:bg-red-50"
+                    onClick={() => setCancelOpen(true)}>
+                    <X className="h-3.5 w-3.5" /> Cancel
+                  </Button>
                 )}
               </div>
-              <button
-                onClick={() => navigate(`/members/${sub.member_id}`)}
-                className="text-sm text-blue-600 hover:text-blue-800 font-medium mt-1.5 transition-colors">
-                {memberName}
-              </button>
-            </div>
-
-            {/* Stats — centred over the full card width */}
-            <div className="absolute left-1/2 -translate-x-1/2 flex items-center divide-x divide-gray-100">
-              {[
-                { label: 'Start Date', value: formatDate(sub.start_date) },
-                { label: 'End Date',   value: formatDate(sub.end_date) },
-                { label: 'Days Left',
-                  value: isCancelled ? '—' : days <= 0 ? 'Expired' : `${days}d`,
-                  cls: days <= 0 ? 'text-red-500' : days <= 7 ? 'text-orange-500' : days <= 30 ? 'text-amber-500' : 'text-emerald-600' },
-                { label: 'Amount', value: fmt(sub.final_amount ?? sub.plan?.price_amount, sub.currency) },
-              ].map(({ label, value, cls }) => (
-                <div key={label} className="px-6 text-center">
-                  <p className={`text-lg font-bold ${cls ?? 'text-gray-900'}`}>{value}</p>
-                  <p className="text-[11px] text-gray-400 font-medium uppercase tracking-wide">{label}</p>
-                </div>
-              ))}
-            </div>
+            )}
           </div>
+
+          {/* Stats row */}
+          <div className="grid grid-cols-4 gap-4 mt-6 pt-5 border-t border-slate-100">
+            {[
+              { label: 'Start Date', value: formatDate(sub.start_date) },
+              { label: 'End Date',   value: formatDate(sub.end_date) },
+              { label: 'Days Left',
+                value: isCancelled ? '—' : days <= 0 ? 'Expired' : `${days}d`,
+                cls: days <= 0 ? 'text-red-500' : days <= 7 ? 'text-orange-500' : days <= 30 ? 'text-amber-500' : 'text-blue-600' },
+              { label: 'Amount', value: fmt(sub.final_amount ?? sub.plan?.price_amount, sub.currency) },
+            ].map(({ label, value, cls }) => (
+              <div key={label} className="flex flex-col gap-1">
+                <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wide">{label}</span>
+                <span className={`text-lg font-bold tracking-tight ${cls ?? 'text-slate-900'}`}>{value}</span>
+              </div>
+            ))}
+          </div>
+
         </div>
       </div>
 
@@ -453,71 +407,57 @@ export default function SubscriptionDetailPage() {
           </CardContent>
         </Card>
 
-        {/* Col 3 — Status + Pauses */}
-        <div className="space-y-4">
-          <Card className="border border-gray-100 shadow-sm rounded-2xl overflow-hidden">
-            <div className="flex items-center gap-2.5 px-5 py-4 border-b border-gray-100">
-              <div className="h-7 w-7 rounded-lg bg-gray-50 flex items-center justify-center shrink-0">
-                <StatusBadge status={sub.status} />
-              </div>
-              <h3 className="text-sm font-semibold text-gray-900">Status</h3>
+        {/* Col 3 — Active Status */}
+        <Card className="border border-gray-100 shadow-sm rounded-2xl overflow-hidden">
+          <div className="flex items-center gap-2.5 px-5 py-4 border-b border-gray-100">
+            <div className="h-7 w-7 rounded-lg bg-gray-50 flex items-center justify-center shrink-0">
+              <StatusBadge status={sub.status} />
             </div>
-            <CardContent className="p-4">
-              <div className={`rounded-xl p-4 border ${
-                isActive    ? 'bg-emerald-50/80 border-emerald-200' :
-                isPaused    ? 'bg-amber-50/80   border-amber-200'  :
-                isCancelled ? 'bg-red-50/80     border-red-200'    :
-                              'bg-gray-50        border-gray-200'
-              }`}>
-                <div className="flex items-center justify-between mb-3">
-                  <StatusBadge status={sub.status} />
-                  {!isCancelled && (
-                    <span className={`text-2xl font-black ${
-                      days <= 0 ? 'text-red-500' : days <= 7 ? 'text-red-500' :
-                      days <= 30 ? 'text-amber-500' : 'text-emerald-600'
-                    }`}>
-                      {days <= 0 ? 'Exp' : `${days}d`}
-                    </span>
-                  )}
-                </div>
-                {!isCancelled && days > 0 && (
-                  <div className="h-1.5 rounded-full bg-black/10 overflow-hidden">
-                    <div className={`h-full rounded-full ${
-                      days <= 7 ? 'bg-red-400' : days <= 30 ? 'bg-amber-400' : 'bg-emerald-500'
-                    }`} style={{ width: `${Math.min(100, (days / 365) * 100)}%` }} />
-                  </div>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-
-          {sub.pause_count !== undefined && (
-            <Card className="border border-gray-100 shadow-sm rounded-2xl overflow-hidden">
-              <div className="flex items-center gap-2.5 px-5 py-4 border-b border-gray-100">
-                <div className="h-7 w-7 rounded-lg bg-sky-50 flex items-center justify-center shrink-0">
-                  <Pause className="h-4 w-4 text-sky-600" />
-                </div>
-                <h3 className="text-sm font-semibold text-gray-900">Pause History</h3>
-              </div>
-              <CardContent className="p-0">
-                <InfoRow icon={<Pause className="h-3.5 w-3.5" />} label="Used"
-                  value={
-                    <span className="flex items-center gap-1.5">
-                      <span>{sub.pause_count ?? 0} / 2</span>
-                      <span className="flex gap-0.5">
-                        {[0, 1].map(i => (
-                          <span key={i} className={`h-2 w-3.5 rounded-full inline-block ${i < (sub.pause_count ?? 0) ? 'bg-sky-500' : 'bg-gray-200'}`} />
-                        ))}
-                      </span>
-                    </span>
-                  }
+            <h3 className="text-sm font-semibold text-gray-900">Active Status</h3>
+          </div>
+          <CardContent className="p-6 text-center">
+            {/* Circular progress ring */}
+            <div className="relative w-[120px] h-[120px] mx-auto mb-4">
+              <svg width="120" height="120" viewBox="0 0 120 120" style={{ transform: 'rotate(-90deg)' }}>
+                <circle cx="60" cy="60" r="54" fill="none" stroke="#F1F5F9" strokeWidth="8" />
+                <circle cx="60" cy="60" r="54" fill="none"
+                  stroke={ringColor} strokeWidth="8" strokeLinecap="round"
+                  strokeDasharray={circumference}
+                  strokeDashoffset={strokeOffset}
+                  style={{ transition: 'stroke-dashoffset 0.5s ease' }}
                 />
-                {sub.paused_until && <InfoRow icon={<Calendar className="h-3.5 w-3.5" />} label="Until" value={formatDate(sub.paused_until)} />}
-                {sub.pause_reason  && <InfoRow icon={<Ban className="h-3.5 w-3.5" />}      label="Reason" value={sub.pause_reason} />}
-              </CardContent>
-            </Card>
-          )}
-        </div>
+              </svg>
+              <div className="absolute inset-0 flex flex-col items-center justify-center">
+                <span className="text-[28px] font-bold text-slate-900 leading-none">
+                  {isCancelled ? '—' : days <= 0 ? '0' : days}
+                </span>
+                <span className="text-xs text-slate-400 font-medium mt-0.5">days left</span>
+              </div>
+            </div>
+            <p className={`text-sm font-semibold mb-5 ${
+              isActive ? 'text-emerald-600' : isPaused ? 'text-amber-600' : isCancelled ? 'text-red-600' : 'text-slate-500'
+            }`}>
+              {sub.status.charAt(0).toUpperCase() + sub.status.slice(1)}
+            </p>
+            {/* Pause history */}
+            <div className="border-t border-slate-100 pt-4 flex items-center justify-between text-sm">
+              <span className="text-slate-500 font-medium">Pause History</span>
+              <span className="font-semibold text-slate-700">Used {sub.pause_count ?? 0} / 2</span>
+            </div>
+            {sub.paused_until && (
+              <div className="flex items-center justify-between text-sm mt-3 pt-3 border-t border-slate-100">
+                <span className="text-slate-500 font-medium">Paused Until</span>
+                <span className="font-semibold text-slate-700">{formatDate(sub.paused_until)}</span>
+              </div>
+            )}
+            {sub.pause_reason && (
+              <div className="flex items-center justify-between text-sm mt-3 pt-3 border-t border-slate-100">
+                <span className="text-slate-500 font-medium">Reason</span>
+                <span className="font-semibold text-slate-700">{sub.pause_reason}</span>
+              </div>
+            )}
+          </CardContent>
+        </Card>
       </div>
 
       {/* Resume confirm */}
