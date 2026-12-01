@@ -94,8 +94,8 @@ export default function SubscriptionDetailPage() {
   const subId = Number(id)
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const role = useAuthStore(s => s.user?.role)
-  const canManage = role === 'owner' || role === 'manager' || role === 'reception'
+  const { hasRole } = useAuthStore()
+  const canManage = hasRole(['owner', 'manager', 'reception'])
 
   const [resumeOpen, setResumeOpen]     = useState(false)
   const [pauseOpen, setPauseOpen]       = useState(false)
@@ -108,6 +108,16 @@ export default function SubscriptionDetailPage() {
     queryFn: () => subscriptionsApi.getById(subId) as Promise<SubExtra>,
     enabled: !!subId,
   })
+
+  // Fetch member separately — the subscription endpoint may not nest member.user
+  const { data: memberData } = useQuery({
+    queryKey: ['member', sub?.member_id],
+    queryFn: () => import('@/api/members.api').then(m => m.membersApi.getById(sub!.member_id)),
+    enabled: !!sub?.member_id && !sub?.member?.user?.first_name,
+  })
+  const memberUser = (sub?.member?.user?.first_name
+    ? sub.member.user
+    : (memberData as any)?.user) as { first_name?: string; last_name?: string; email?: string; phone?: string } | undefined
 
   const { data: plansData } = useQuery({
     queryKey: ['plans'],
@@ -144,11 +154,11 @@ export default function SubscriptionDetailPage() {
   const isExpired   = !isActive && !isPaused && !isCancelled
 
   const days = daysLeft(sub.end_date)
-  const memberName = sub.member?.user
-    ? `${sub.member.user.first_name} ${sub.member.user.last_name}`
+  const memberName = memberUser?.first_name
+    ? `${memberUser.first_name} ${memberUser.last_name}`
     : `Member #${sub.member_id}`
-  const initials = sub.member?.user
-    ? `${sub.member.user.first_name?.[0] ?? ''}${sub.member.user.last_name?.[0] ?? ''}`
+  const initials = memberUser?.first_name
+    ? `${memberUser.first_name[0] ?? ''}${memberUser.last_name?.[0] ?? ''}`
     : '?'
 
   const hasFreeTime = (sub.free_months_added ?? 0) > 0 || (sub.free_days_added ?? 0) > 0
@@ -163,10 +173,10 @@ export default function SubscriptionDetailPage() {
     <div className="space-y-5">
 
       {/* ── Profile Card ── */}
-      <div className="rounded-2xl border border-gray-200 shadow-sm overflow-hidden bg-white">
+      <div className="rounded-2xl border border-gray-200 shadow-sm bg-white">
 
         {/* Hero banner */}
-        <div className="h-28 relative overflow-hidden"
+        <div className="h-28 relative overflow-hidden rounded-t-2xl"
           style={{ background: 'linear-gradient(135deg, #042B59 0%, #0553B1 52%, #027DFD 100%)' }}>
           {/* dot texture */}
           <svg className="pointer-events-none absolute inset-0 w-full h-full opacity-[0.07]" xmlns="http://www.w3.org/2000/svg">
@@ -242,16 +252,24 @@ export default function SubscriptionDetailPage() {
 
           {/* Member contact — bottom center */}
           <div className="absolute bottom-3.5 left-1/2 -translate-x-1/2 flex items-center gap-4 text-white text-sm font-medium whitespace-nowrap">
-            {sub.member?.user?.phone && (
-              <span className="flex items-center gap-2 text-white/80">
-                <Phone className="h-3.5 w-3.5 opacity-80" /> {sub.member.user.phone}
+            {memberUser?.first_name && (
+              <span className="flex items-center gap-2 text-white font-semibold">
+                {memberUser.first_name} {memberUser.last_name}
               </span>
             )}
-            {sub.member?.user?.email && (
+            {memberUser?.phone && (
+              <>
+                {memberUser?.first_name && <span className="opacity-30 select-none">·</span>}
+                <span className="flex items-center gap-2 text-white/80">
+                  <Phone className="h-3.5 w-3.5 opacity-80" /> {memberUser.phone}
+                </span>
+              </>
+            )}
+            {memberUser?.email && (
               <>
                 <span className="opacity-30 select-none">·</span>
                 <span className="flex items-center gap-2 text-white/80">
-                  <Mail className="h-3.5 w-3.5 opacity-80" /> {sub.member.user.email}
+                  <Mail className="h-3.5 w-3.5 opacity-80" /> {memberUser.email}
                 </span>
               </>
             )}
@@ -389,13 +407,13 @@ export default function SubscriptionDetailPage() {
                 <p className="text-xs text-muted-foreground">ID #{sub.member_id}</p>
               </div>
             </div>
-            {sub.member?.user?.email && (
+            {memberUser?.email && (
               <InfoRow icon={<Mail className="h-3.5 w-3.5" />} label="Email" value={
-                <span className="truncate max-w-[160px] block">{sub.member.user.email}</span>
+                <span className="truncate max-w-[160px] block">{memberUser.email}</span>
               } />
             )}
-            {sub.member?.user?.phone && (
-              <InfoRow icon={<Phone className="h-3.5 w-3.5" />} label="Phone" value={sub.member.user.phone} />
+            {memberUser?.phone && (
+              <InfoRow icon={<Phone className="h-3.5 w-3.5" />} label="Phone" value={memberUser.phone} />
             )}
             {/* Invoice */}
             <div className="px-4 py-3 border-t border-border/40">
