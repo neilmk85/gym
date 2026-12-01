@@ -226,8 +226,8 @@ export default function SubscriptionDetailPage() {
             )}
             {/* Pause — active only */}
             {canManage && isActive && (sub.pause_count ?? 0) < 2 && (
-              <Button size="sm" variant="outline"
-                className="bg-white/10 hover:bg-white/20 text-white border-white/30 backdrop-blur-sm shadow-none text-xs gap-1"
+              <Button size="sm"
+                className="bg-white/20 hover:bg-white/30 text-white border border-white/30 gap-1.5 backdrop-blur-sm shadow-none text-xs"
                 onClick={() => setPauseOpen(true)}>
                 <Pause className="h-3.5 w-3.5" /> Pause
               </Button>
@@ -242,8 +242,8 @@ export default function SubscriptionDetailPage() {
             )}
             {/* Cancel — active or paused */}
             {canManage && (isActive || isPaused) && (
-              <Button size="sm" variant="outline"
-                className="bg-red-500/20 hover:bg-red-500/30 text-red-100 border-red-400/40 backdrop-blur-sm shadow-none text-xs gap-1"
+              <Button size="sm"
+                className="bg-red-500/20 hover:bg-red-500/30 text-red-100 border border-red-400/40 gap-1.5 backdrop-blur-sm shadow-none text-xs"
                 onClick={() => setCancelOpen(true)}>
                 <X className="h-3.5 w-3.5" /> Cancel
               </Button>
@@ -279,7 +279,7 @@ export default function SubscriptionDetailPage() {
         {/* Body — initials avatar + name + stats */}
         <div className="px-6 pb-5">
           {/* Avatar */}
-          <div className="-mt-10 mb-4">
+          <div className="-mt-10 mb-4 relative z-10">
             <div className="h-20 w-20 rounded-full flex items-center justify-center ring-4 ring-white shadow-md shrink-0"
               style={{ background: 'linear-gradient(135deg, #0553B1 0%, #027DFD 100%)' }}>
               <span className="text-white text-2xl font-bold leading-none select-none">{initials}</span>
