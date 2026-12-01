@@ -180,7 +180,7 @@ export default function SubscriptionDetailPage() {
     <div className="space-y-5">
 
       {/* ── Header Card ── */}
-      <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <div className="rounded-2xl border border-slate-200 bg-white shadow-md">
         <div className="px-7 pt-6 pb-5">
 
           {/* Top row: identity + actions */}
