@@ -959,11 +959,7 @@ export default function MemberDetailPage() {
                 <div className="px-6">
                   <p className="text-[11px] text-gray-400 font-medium uppercase tracking-wide mb-1">Expires</p>
                   {activeSub?.end_date ? (
-                    <p className={`text-sm font-bold ${
-                      subDaysLeft !== null && subDaysLeft <= 7  ? 'text-red-500' :
-                      subDaysLeft !== null && subDaysLeft <= 30 ? 'text-amber-600' :
-                      'text-gray-900'
-                    }`}>{formatDate(activeSub.end_date)}</p>
+                    <p className="text-sm font-bold text-gray-900">{formatDate(activeSub.end_date)}</p>
                   ) : <p className="text-sm text-gray-400">—</p>}
                 </div>
 
@@ -971,11 +967,11 @@ export default function MemberDetailPage() {
                 <div className="px-6">
                   <p className="text-[11px] text-gray-400 font-medium uppercase tracking-wide mb-1">Remaining</p>
                   {subDaysLabel ? (
-                    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${
-                      subDaysLeft !== null && subDaysLeft <= 7  ? 'bg-red-50 text-red-600' :
-                      subDaysLeft !== null && subDaysLeft <= 30 ? 'bg-amber-50 text-amber-600' :
-                      'bg-emerald-50 text-emerald-700'
-                    }`}>{subDaysLabel}</span>
+                    <p className={`text-sm font-semibold ${
+                      subDaysLeft !== null && subDaysLeft <= 7  ? 'text-red-600' :
+                      subDaysLeft !== null && subDaysLeft <= 30 ? 'text-amber-600' :
+                      'text-gray-900'
+                    }`}>{subDaysLabel}</p>
                   ) : <p className="text-sm text-gray-400">—</p>}
                 </div>
 
