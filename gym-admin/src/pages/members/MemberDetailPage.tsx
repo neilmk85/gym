@@ -939,20 +939,12 @@ export default function MemberDetailPage() {
                   {plan?.type && <p className="text-xs text-gray-400 capitalize mt-0.5">{plan.type}</p>}
                 </div>
 
-                {/* Status */}
+                {/* Joined On */}
                 <div className="px-6">
-                  <p className="text-[11px] text-gray-400 font-medium uppercase tracking-wide mb-1">Status</p>
-                  <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${
-                    m?.membership_status === 'active'  ? 'bg-emerald-100 text-emerald-700' :
-                    m?.membership_status === 'paused'  ? 'bg-sky-100 text-sky-700' :
-                    m?.membership_status === 'expired' ? 'bg-amber-100 text-amber-700' :
-                    'bg-gray-100 text-gray-600'
-                  }`}>
-                    {m?.membership_status ? m.membership_status.charAt(0).toUpperCase() + m.membership_status.slice(1) : '—'}
-                  </span>
-                  {activeSub?.start_date && (
-                    <p className="text-[11px] text-gray-400 mt-1">since {formatDate(activeSub.start_date)}</p>
-                  )}
+                  <p className="text-[11px] text-gray-400 font-medium uppercase tracking-wide mb-1">Joined On</p>
+                  <p className="text-sm font-bold text-gray-900">
+                    {activeSub?.start_date ? formatDate(activeSub.start_date) : '—'}
+                  </p>
                 </div>
 
                 {/* Expires */}
