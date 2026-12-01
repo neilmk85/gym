@@ -941,9 +941,9 @@ export default function MemberDetailPage() {
 
                 {/* Joined On */}
                 <div className="px-6">
-                  <p className="text-[11px] text-emerald-600 font-medium uppercase tracking-wide mb-1">Joined On</p>
+                  <p className="text-[11px] text-emerald-600 font-medium uppercase tracking-wide mb-1">Start Date</p>
                   <p className="text-sm font-bold text-gray-900">
-                    {m?.joined_date ? formatDate(m.joined_date) : '—'}
+                    {activeSub?.start_date ? formatDate(activeSub.start_date) : '—'}
                   </p>
                 </div>
 
