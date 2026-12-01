@@ -838,12 +838,12 @@ export default function MemberDetailPage() {
               className="bg-white/20 hover:bg-white/30 text-white border border-white/30 gap-1.5 backdrop-blur-sm shadow-none text-xs"
               onClick={() => navigate(`/pt/enroll?member_id=${memberId}`)}
             >
-              <ShoppingCart className="h-3.5 w-3.5" /> Sell PT Package
+              <ShoppingCart className="h-3.5 w-3.5" /> PT Package
             </Button>
             <Button size="sm" variant="outline"
               className="bg-white/10 hover:bg-white/20 text-white border-white/30 gap-1.5 backdrop-blur-sm shadow-none text-xs"
               onClick={() => setEditOpen(true)}>
-              <Pencil className="h-3.5 w-3.5" /> Edit
+              <Pencil className="h-3.5 w-3.5" />
             </Button>
           </div>
           {/* Contact details — top left of banner, clear of avatar */}
