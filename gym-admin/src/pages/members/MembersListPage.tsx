@@ -30,7 +30,7 @@ import type { Member } from '@/types/member.types'
 import type { Facility } from '@/types/facility.types'
 import { subscriptionsApi } from '@/api/subscriptions.api'
 import type { Subscription } from '@/types/subscription.types'
-import { Plus, Pencil, Trash2, Snowflake, Sun, Eye, Users, UserCheck, UserX, Clock, Bell, CheckCircle2, Download, Fingerprint, Link, Unlink, BarChart3, TrendingUp, TrendingDown, Minus, RefreshCw, ArrowUpCircle } from 'lucide-react'
+import { Plus, Pencil, Trash2, Snowflake, Sun, Eye, Users, UserCheck, UserX, Clock, Bell, CheckCircle2, Download, Fingerprint, Link, Unlink, BarChart3, TrendingUp, TrendingDown, Minus, RefreshCw, ArrowUpCircle, FileText } from 'lucide-react'
 import type { AttendanceStats } from '@/api/members.api'
 import * as XLSX from 'xlsx'
 
@@ -1116,6 +1116,11 @@ export default function MembersListPage() {
                                   </Button>
                                 </>
                               )}
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-teal-600"
+                                title="Payment & membership history"
+                                onClick={(e) => { e.stopPropagation(); navigate(`/members/${member.id}`) }}>
+                                <FileText className="h-4 w-4" />
+                              </Button>
                               {isAdmin && (
                                 <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive"
                                   title="Delete member" onClick={(e) => { e.stopPropagation(); openDeleteModal(member) }}>

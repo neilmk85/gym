@@ -21,15 +21,18 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { subscriptionsApi } from '@/api/subscriptions.api'
 import { plansApi } from '@/api/plans.api'
+import { paymentsApi } from '@/api/payments.api'
 import { QUERY_KEYS } from '@/lib/constants'
 import { formatDate, cn } from '@/lib/utils'
 import { useAuthStore } from '@/store/auth.store'
 import type { Subscription } from '@/types/subscription.types'
 import type { Plan } from '@/types/plan.types'
+import type { Payment } from '@/types/payment.types'
+import { InvoiceModal } from '@/components/shared/InvoiceModal'
 import {
   Plus, Pause, Play, X, ArrowUpCircle, CalendarPlus,
   CreditCard, ChevronDown, ChevronUp, Repeat, RefreshCw,
-  TrendingUp, Calendar, Ban, LayoutList, Mail, Phone,
+  TrendingUp, Calendar, Ban, LayoutList, Mail, Phone, FileText,
 } from 'lucide-react'
 
 const PER_PAGE = 20
@@ -948,6 +951,7 @@ export default function SubscriptionsListPage() {
   const [selectedSub, setSelectedSub] = useState<Subscription | null>(null)
   const [expandedId, setExpandedId] = useState<number | null>(null)
   const [resumeTarget, setResumeTarget] = useState<Subscription | null>(null)
+  const [invoicePayment, setInvoicePayment] = useState<Payment | null>(null)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
@@ -1287,6 +1291,26 @@ export default function SubscriptionsListPage() {
                           {canManage && (
                             <td className="px-4 py-3" onClick={e => e.stopPropagation()}>
                               <div className="flex items-center gap-1">
+                                <Button
+                                  variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-teal-600"
+                                  title="View invoice"
+                                  onClick={async (e) => {
+                                    e.stopPropagation()
+                                    try {
+                                      const payments = await paymentsApi.listByMember(sub.member_id, { per_page: 100 })
+                                      const items = (payments as any)?.items ?? (payments as any)?.data ?? []
+                                      const match = items.find((p: any) => p.subscription_id === sub.id)
+                                      if (match) {
+                                        const full = await paymentsApi.getById(match.id)
+                                        setInvoicePayment(full as Payment)
+                                      } else {
+                                        toast.error('No payment found for this subscription')
+                                      }
+                                    } catch { toast.error('Failed to load invoice') }
+                                  }}
+                                >
+                                  <FileText className="h-3.5 w-3.5" />
+                                </Button>
                                 {isActive && (
                                   <>
                                     <Button
@@ -1435,6 +1459,14 @@ export default function SubscriptionsListPage() {
         variant="default"
         isLoading={resumeMutation.isPending}
       />
+
+      {invoicePayment && (
+        <InvoiceModal
+          payment={invoicePayment}
+          open={!!invoicePayment}
+          onClose={() => setInvoicePayment(null)}
+        />
+      )}
     </div>
   )
 }

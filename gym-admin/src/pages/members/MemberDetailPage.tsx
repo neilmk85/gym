@@ -37,8 +37,10 @@ import {
   Activity, HeartPulse, ShieldCheck, IndianRupee, Repeat,
   Camera, RotateCcw, FlipHorizontal,
   Target, TrendingUp, TrendingDown, Zap, BarChart2, Droplets, Star,
-  LogIn, LogOut, Timer, ShoppingCart, ChevronRight, Home,
+  LogIn, LogOut, Timer, ShoppingCart, ChevronRight, Home, FileText,
 } from 'lucide-react'
+import { InvoiceModal } from '@/components/shared/InvoiceModal'
+import type { Payment } from '@/types/payment.types'
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceLine } from 'recharts'
 
 const RELATIONSHIPS = [
@@ -195,6 +197,7 @@ export default function MemberDetailPage() {
   const [ptPaymentSaving, setPtPaymentSaving] = useState(false)
   const [ptPayOpen, setPtPayOpen] = useState(false)
   const [ptPayMethod, setPtPayMethod] = useState('cash')
+  const [invoicePayment, setInvoicePayment] = useState<Payment | null>(null)
   const [recPayOpen, setRecPayOpen] = useState(false)
   const [recPayAmount, setRecPayAmount] = useState('')
   const [recPayMethod, setRecPayMethod] = useState('cash')
@@ -2394,11 +2397,23 @@ export default function MemberDetailPage() {
                           <p className="text-[11px] text-amber-600/80 mt-0.5 italic">Reason: {p.refund_reason}</p>
                         )}
                       </div>
-                      <div className="text-right shrink-0 space-y-1">
+                      <div className="text-right shrink-0 space-y-1 flex flex-col items-end gap-1">
                         {p.status && <StatusBadge status={p.status} />}
                         <p className="text-[11px] text-muted-foreground">
                           {p.paid_at ? formatDate(p.paid_at) : p.created_at ? formatDate(p.created_at) : '—'}
                         </p>
+                        {p.id && (
+                          <button
+                            onClick={async () => {
+                              const full = await paymentsApi.getById(p.id!)
+                              setInvoicePayment(full as Payment)
+                            }}
+                            className="flex items-center gap-1 text-[10px] text-teal-600 hover:text-teal-800 font-medium transition-colors"
+                            title="View Invoice"
+                          >
+                            <FileText className="h-3 w-3" /> Invoice
+                          </button>
+                        )}
                       </div>
                     </div>
                   )
@@ -2407,6 +2422,74 @@ export default function MemberDetailPage() {
             )}
           </CardContent>
         </Card>
+
+      {/* ── Membership History ── */}
+      <Card className="border border-gray-100 shadow-sm rounded-2xl overflow-hidden col-span-full">
+        <div className="flex items-center gap-2.5 px-5 py-4 border-b border-gray-100">
+          <div className="h-7 w-7 rounded-lg bg-teal-50 flex items-center justify-center shrink-0">
+            <Repeat className="h-4 w-4 text-teal-600" />
+          </div>
+          <h3 className="text-sm font-semibold text-gray-900">Membership History</h3>
+          {!subsLoading && subscriptions.length > 0 && (
+            <span className="text-[10px] font-semibold bg-teal-50 text-teal-700 px-2 py-0.5 rounded-full border border-teal-100">
+              {subscriptions.length} {subscriptions.length === 1 ? 'plan' : 'plans'}
+            </span>
+          )}
+        </div>
+        <CardContent className="p-0">
+          {subsLoading ? (
+            <div className="p-5 space-y-3">{[1,2,3].map(i => <Skeleton key={i} className="h-12 w-full" />)}</div>
+          ) : subscriptions.length === 0 ? (
+            <p className="text-sm text-muted-foreground py-8 text-center">No memberships found.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-muted/40">
+                  <tr>
+                    <th className="text-left px-5 py-2.5 text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">Plan</th>
+                    <th className="text-left px-4 py-2.5 text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">Status</th>
+                    <th className="text-left px-4 py-2.5 text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">Start Date</th>
+                    <th className="text-left px-4 py-2.5 text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">End Date</th>
+                    <th className="text-left px-4 py-2.5 text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">Amount</th>
+                    <th className="text-left px-4 py-2.5 text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">Auto-Renew</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/40">
+                  {(subscriptions as Subscription[]).map((s, idx) => (
+                    <tr key={(s as any).id ?? idx} className="hover:bg-muted/20 transition-colors">
+                      <td className="px-5 py-3">
+                        <p className="font-medium text-foreground">{(s as any).plan?.name ?? `Plan #${(s as any).plan_id}`}</p>
+                        <p className="text-[11px] text-muted-foreground">#{(s as any).id}</p>
+                      </td>
+                      <td className="px-4 py-3">
+                        {(s as any).status ? <StatusBadge status={(s as any).status} /> : '—'}
+                      </td>
+                      <td className="px-4 py-3 text-sm text-foreground">
+                        {(s as any).start_date ? formatDate((s as any).start_date) : '—'}
+                      </td>
+                      <td className="px-4 py-3 text-sm text-foreground">
+                        {(s as any).end_date ? formatDate((s as any).end_date) : '—'}
+                      </td>
+                      <td className="px-4 py-3 text-sm font-medium text-foreground">
+                        {(s as any).final_amount != null
+                          ? formatCurrency((s as any).final_amount)
+                          : (s as any).plan?.price_amount != null
+                          ? formatCurrency((s as any).plan.price_amount)
+                          : '—'}
+                      </td>
+                      <td className="px-4 py-3">
+                        {(s as any).auto_renew
+                          ? <span className="text-[11px] font-medium text-emerald-600">ON</span>
+                          : <span className="text-[11px] text-muted-foreground">OFF</span>}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
         {/* Record Payment modal */}
         <Dialog open={recPayOpen} onOpenChange={setRecPayOpen}>
@@ -3309,6 +3392,14 @@ export default function MemberDetailPage() {
           </Dialog>
         )
       })()}
+
+      {invoicePayment && (
+        <InvoiceModal
+          payment={invoicePayment}
+          open={!!invoicePayment}
+          onClose={() => setInvoicePayment(null)}
+        />
+      )}
     </div>
   )
 }
