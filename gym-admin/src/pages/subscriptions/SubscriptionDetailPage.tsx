@@ -26,7 +26,7 @@ import { InvoiceModal } from '@/components/shared/InvoiceModal'
 import {
   CreditCard, Repeat, Calendar,
   CalendarPlus, Pause, Play, X, ArrowUpCircle, RefreshCw,
-  Ban, Mail, Phone, TrendingUp, FileText,
+  Ban, Mail, Phone, TrendingUp, FileText, ChevronRight,
 } from 'lucide-react'
 
 // ─── Schemas ─────────────────────────────────────────────────────────────────
@@ -176,8 +176,20 @@ export default function SubscriptionDetailPage() {
   const strokeOffset = circumference - (progressPct / 100) * circumference
   const ringColor = days <= 0 ? '#EF4444' : days <= 7 ? '#F97316' : days <= 30 ? '#F59E0B' : '#059669'
 
+  const statusDotColor =
+    isActive    ? 'bg-emerald-500' :
+    isPaused    ? 'bg-amber-400'   :
+    isCancelled ? 'bg-red-500'     : 'bg-slate-400'
+
   return (
     <div className="space-y-5">
+
+      {/* Breadcrumb */}
+      <nav className="flex items-center gap-1.5 text-sm text-slate-400">
+        <button onClick={() => navigate('/memberships')} className="hover:text-slate-600 transition-colors">Memberships</button>
+        <ChevronRight className="h-3.5 w-3.5" />
+        <span className="text-slate-600 font-medium">Subscription #{sub.id}</span>
+      </nav>
 
       {/* ── Header Card ── */}
       <div className="rounded-2xl border border-slate-200 bg-white shadow-md">
@@ -204,7 +216,7 @@ export default function SubscriptionDetailPage() {
                       <Mail className="h-3.5 w-3.5" /> {memberUser.email}
                     </span>
                   )}
-                  <StatusBadge status={sub.status} />
+                  <span className={`inline-block h-2.5 w-2.5 rounded-full ${statusDotColor}`} title={sub.status} />
                 </div>
                 <div className="flex items-center gap-2 mt-2">
                   <span className="text-[15px] font-semibold text-slate-700">{sub.plan?.name ?? `Plan #${sub.plan_id}`}</span>
