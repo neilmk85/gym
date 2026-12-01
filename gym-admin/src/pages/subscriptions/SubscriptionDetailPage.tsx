@@ -322,7 +322,7 @@ export default function SubscriptionDetailPage() {
                 <div key={label} className="px-6 text-center">
                   <p className={`text-lg font-bold ${cls ?? 'text-gray-900'}`}>{value}</p>
                   <p className="text-[11px] text-gray-400 font-medium uppercase tracking-wide">{label}</p>
-                  {subLabel && <p className="text-[10px] text-gray-300">{subLabel}</p>}
+                  {subLabel && <p className="text-xs text-gray-500">{subLabel}</p>}
                 </div>
               ))}
             </div>
