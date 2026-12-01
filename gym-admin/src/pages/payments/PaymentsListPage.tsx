@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useRef, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { StatusBadge } from '@/components/shared/StatusBadge'
@@ -11,37 +11,139 @@ import { paymentsApi } from '@/api/payments.api'
 import { QUERY_KEYS } from '@/lib/constants'
 import { formatCurrency, formatDate } from '@/lib/utils'
 import type { Payment } from '@/types/payment.types'
-import { FileText, CreditCard, CalendarDays, X } from 'lucide-react'
+import { FileText, CreditCard, ChevronDown, Check, CalendarDays } from 'lucide-react'
 
 const PER_PAGE = 20
 
-function todayStr() {
-  return new Date().toISOString().slice(0, 10)
-}
-function firstOfMonthStr() {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`
+// ── Date preset helpers ────────────────────────────────────────────────────
+function fmt(d: Date) { return d.toISOString().slice(0, 10) }
+
+type PresetKey =
+  | 'today' | 'yesterday' | 'this_week' | 'last_week'
+  | 'this_month' | 'last_month' | 'last_3_months' | 'last_6_months'
+  | 'this_year' | 'all_time' | 'custom'
+
+const PRESET_LABELS: Record<PresetKey, string> = {
+  today:         'Today',
+  yesterday:     'Yesterday',
+  this_week:     'This Week',
+  last_week:     'Last Week',
+  this_month:    'This Month',
+  last_month:    'Last Month',
+  last_3_months: 'Last 3 Months',
+  last_6_months: 'Last 6 Months',
+  this_year:     'This Year',
+  all_time:      'All Time',
+  custom:        'Custom Range',
 }
 
+const PRESET_ORDER: PresetKey[] = [
+  'today', 'yesterday', 'this_week', 'last_week',
+  'this_month', 'last_month', 'last_3_months', 'last_6_months',
+  'this_year', 'all_time', 'custom',
+]
+
+function rangeForPreset(key: PresetKey): { from?: string; to?: string } {
+  const now  = new Date()
+  const y    = now.getFullYear()
+  const m    = now.getMonth()
+  const d    = now.getDate()
+  const dow  = now.getDay() // 0=Sun
+  switch (key) {
+    case 'today':
+      return { from: fmt(now), to: fmt(now) }
+    case 'yesterday': {
+      const yd = new Date(y, m, d - 1)
+      return { from: fmt(yd), to: fmt(yd) }
+    }
+    case 'this_week': {
+      const start = new Date(y, m, d - dow)
+      return { from: fmt(start), to: fmt(now) }
+    }
+    case 'last_week': {
+      const start = new Date(y, m, d - dow - 7)
+      const end   = new Date(y, m, d - dow - 1)
+      return { from: fmt(start), to: fmt(end) }
+    }
+    case 'this_month':
+      return { from: fmt(new Date(y, m, 1)), to: fmt(now) }
+    case 'last_month':
+      return { from: fmt(new Date(y, m - 1, 1)), to: fmt(new Date(y, m, 0)) }
+    case 'last_3_months':
+      return { from: fmt(new Date(y, m - 3, 1)), to: fmt(now) }
+    case 'last_6_months':
+      return { from: fmt(new Date(y, m - 6, 1)), to: fmt(now) }
+    case 'this_year':
+      return { from: fmt(new Date(y, 0, 1)), to: fmt(now) }
+    case 'all_time':
+      return {}
+    case 'custom':
+      return {}
+  }
+}
+
+// ── Dropdown component ────────────────────────────────────────────────────
+function DatePresetDropdown({ value, onChange }: { value: PresetKey; onChange: (k: PresetKey) => void }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    function onClickOutside(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
+    }
+    document.addEventListener('mousedown', onClickOutside)
+    return () => document.removeEventListener('mousedown', onClickOutside)
+  }, [])
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        onClick={() => setOpen(o => !o)}
+        className="flex items-center gap-2 border border-gray-200 rounded-lg px-3 py-1.5 text-sm text-gray-700 bg-white hover:bg-gray-50 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-200 shadow-sm"
+      >
+        <CalendarDays className="h-3.5 w-3.5 text-gray-400" />
+        <span className="font-medium">{PRESET_LABELS[value]}</span>
+        <ChevronDown className={`h-3.5 w-3.5 text-gray-400 transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+
+      {open && (
+        <div className="absolute top-full mt-1.5 left-0 z-50 bg-white border border-gray-200 rounded-xl shadow-lg py-1 min-w-[180px]">
+          {PRESET_ORDER.map(key => (
+            <button
+              key={key}
+              onClick={() => { onChange(key); setOpen(false) }}
+              className="w-full flex items-center justify-between px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+            >
+              <span>{PRESET_LABELS[key]}</span>
+              {value === key && <Check className="h-3.5 w-3.5 text-blue-500" />}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ── Page ──────────────────────────────────────────────────────────────────
 export default function PaymentsListPage() {
   const [page, setPage] = useState(1)
   const [invoicePayment, setInvoicePayment] = useState<Payment | null>(null)
-  const [dateFrom, setDateFrom] = useState(firstOfMonthStr())
-  const [dateTo, setDateTo]     = useState(todayStr())
+  const [preset, setPreset] = useState<PresetKey>('this_month')
+  const [customFrom, setCustomFrom] = useState('')
+  const [customTo,   setCustomTo]   = useState('')
 
-  const dateFilter = useMemo(() => ({
-    from: dateFrom || undefined,
-    to:   dateTo   || undefined,
-  }), [dateFrom, dateTo])
+  const dateFilter = useMemo(() => {
+    if (preset === 'custom') return { from: customFrom || undefined, to: customTo || undefined }
+    return rangeForPreset(preset)
+  }, [preset, customFrom, customTo])
 
   const { data, isLoading, isError } = useQuery({
-    queryKey: [...QUERY_KEYS.payments({ page, per_page: PER_PAGE }), dateFrom, dateTo],
+    queryKey: [...QUERY_KEYS.payments({ page, per_page: PER_PAGE }), dateFilter],
     queryFn: () => paymentsApi.list({ page, per_page: PER_PAGE, ...dateFilter }),
   })
 
-  // Fetch up to 1000 completed payments for the date range to compute total collected
   const collectedQuery = useQuery({
-    queryKey: ['payments', 'collected', dateFrom, dateTo],
+    queryKey: ['payments', 'collected', dateFilter],
     queryFn: () => paymentsApi.list({ per_page: 1000, status: 'completed', ...dateFilter }),
     staleTime: 30000,
   })
@@ -59,21 +161,20 @@ export default function PaymentsListPage() {
   const total = meta?.total ?? 0
   const perPage = meta?.per_page ?? PER_PAGE
 
-  // Sum collected amounts for the filtered period
   const collectedPayments: Payment[] = (
     (collectedQuery.data as { payments?: Payment[] })?.payments ??
     (collectedQuery.data as { items?: Payment[] })?.items ??
     []
   )
   const totalCollected = collectedPayments.reduce((sum, p) => sum + (p.amount ?? 0), 0)
+  const collectedLabel = preset === 'all_time' ? 'Total Collected' : `Collected (${PRESET_LABELS[preset]})`
 
   const handleViewInvoice = async (id: number) => {
     const payment = await paymentsApi.getById(id)
     setInvoicePayment(payment as Payment)
   }
 
-  const clearDates = () => { setDateFrom(''); setDateTo('') }
-  const hasDateFilter = dateFrom || dateTo
+  const handlePresetChange = (k: PresetKey) => { setPreset(k); setPage(1) }
 
   return (
     <div>
@@ -83,52 +184,39 @@ export default function PaymentsListPage() {
         icon={<CreditCard className="h-5 w-5" />}
         statLayout="inline"
         stats={[
-          { label: 'Total',     value: tmeta(data),               sub: 'all payments'  },
-          { label: 'Completed', value: tmeta(statCompleted.data), sub: 'successful'    },
-          { label: 'Pending',   value: tmeta(statPending.data),   sub: 'awaiting'      },
-          { label: 'Failed',    value: tmeta(statFailed.data),    sub: 'unsuccessful'  },
+          { label: 'Total',     value: tmeta(data),               sub: 'all payments' },
+          { label: 'Completed', value: tmeta(statCompleted.data), sub: 'successful'   },
+          { label: 'Pending',   value: tmeta(statPending.data),   sub: 'awaiting'     },
+          { label: 'Failed',    value: tmeta(statFailed.data),    sub: 'unsuccessful' },
+          {
+            label: collectedLabel,
+            value: collectedQuery.isLoading ? '…' : formatCurrency(totalCollected),
+            sub: 'completed payments',
+          },
         ]}
       />
 
-      {/* ── Date filter + collected stat ── */}
-      <div className="flex items-center justify-between gap-4 mb-4 flex-wrap">
-        {/* Date range picker */}
-        <div className="flex items-center gap-2 flex-wrap">
-          <div className="flex items-center gap-1.5 text-sm text-gray-500">
-            <CalendarDays className="h-4 w-4 text-gray-400" />
-            <span className="font-medium text-gray-600">Period</span>
-          </div>
-          <input
-            type="date"
-            value={dateFrom}
-            onChange={e => { setDateFrom(e.target.value); setPage(1) }}
-            className="border border-gray-200 rounded-lg px-3 py-1.5 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-200"
-          />
-          <span className="text-gray-400 text-sm">to</span>
-          <input
-            type="date"
-            value={dateTo}
-            onChange={e => { setDateTo(e.target.value); setPage(1) }}
-            className="border border-gray-200 rounded-lg px-3 py-1.5 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-200"
-          />
-          {hasDateFilter && (
-            <button onClick={clearDates} className="flex items-center gap-1 text-xs text-gray-400 hover:text-gray-600 transition-colors">
-              <X className="h-3.5 w-3.5" /> Clear
-            </button>
-          )}
-        </div>
+      {/* ── Date filter bar ── */}
+      <div className="flex items-center gap-3 mb-4 flex-wrap">
+        <DatePresetDropdown value={preset} onChange={handlePresetChange} />
 
-        {/* Total collected */}
-        <div className="flex items-center gap-3 bg-emerald-50 border border-emerald-100 rounded-xl px-5 py-2.5">
-          <div>
-            <p className="text-[11px] text-emerald-600 font-semibold uppercase tracking-wide">
-              {hasDateFilter ? 'Collected in period' : 'Total Collected'}
-            </p>
-            <p className="text-xl font-bold text-emerald-700 leading-tight">
-              {collectedQuery.isLoading ? '…' : formatCurrency(totalCollected)}
-            </p>
+        {preset === 'custom' && (
+          <div className="flex items-center gap-2">
+            <input
+              type="date"
+              value={customFrom}
+              onChange={e => { setCustomFrom(e.target.value); setPage(1) }}
+              className="border border-gray-200 rounded-lg px-3 py-1.5 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-200"
+            />
+            <span className="text-gray-400 text-sm">to</span>
+            <input
+              type="date"
+              value={customTo}
+              onChange={e => { setCustomTo(e.target.value); setPage(1) }}
+              className="border border-gray-200 rounded-lg px-3 py-1.5 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-200"
+            />
           </div>
-        </div>
+        )}
       </div>
 
       <Card>
@@ -161,7 +249,6 @@ export default function PaymentsListPage() {
                   {payments.map((payment, idx) => {
                     const p = payment as {
                       id?: number
-                      member_id?: number
                       amount?: number
                       payment_method?: string
                       status?: string
@@ -218,10 +305,10 @@ export default function PaymentsListPage() {
             Showing {Math.min((page - 1) * perPage + 1, total)}–{Math.min(page * perPage, total)} of {total}
           </span>
           <div className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={() => setPage((p) => p - 1)} disabled={page === 1}>
+            <Button variant="outline" size="sm" onClick={() => setPage(p => p - 1)} disabled={page === 1}>
               Previous
             </Button>
-            <Button variant="outline" size="sm" onClick={() => setPage((p) => p + 1)} disabled={page * perPage >= total}>
+            <Button variant="outline" size="sm" onClick={() => setPage(p => p + 1)} disabled={page * perPage >= total}>
               Next
             </Button>
           </div>
