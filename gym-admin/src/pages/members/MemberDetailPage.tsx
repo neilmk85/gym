@@ -900,7 +900,7 @@ export default function MemberDetailPage() {
           </div>
 
           {/* Name + membership stats row */}
-          <div className="flex items-center divide-x divide-gray-100 flex-wrap gap-y-3">
+          <div className="flex items-center divide-x divide-gray-100 flex-wrap gap-y-3 justify-center">
             {/* Name + badges */}
             <div className="pr-6 min-w-[160px]">
               {isLoading
@@ -957,13 +957,9 @@ export default function MemberDetailPage() {
 
                 {/* Time remaining */}
                 <div className="px-6">
-                  <p className="text-[11px] text-gray-400 font-medium uppercase tracking-wide mb-1">Remaining</p>
+                  <p className="text-[11px] text-orange-500 font-medium uppercase tracking-wide mb-1">Remaining</p>
                   {subDaysLabel ? (
-                    <p className={`text-sm font-semibold ${
-                      subDaysLeft !== null && subDaysLeft <= 7  ? 'text-red-600' :
-                      subDaysLeft !== null && subDaysLeft <= 30 ? 'text-amber-600' :
-                      'text-gray-900'
-                    }`}>{subDaysLabel}</p>
+                    <p className="text-sm font-semibold text-gray-900">{subDaysLabel}</p>
                   ) : <p className="text-sm text-gray-400">—</p>}
                 </div>
 
