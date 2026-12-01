@@ -808,41 +808,14 @@ export default function MemberDetailPage() {
   return (
     <div className="space-y-5">
 
-      {/* ── Breadcrumb + contact summary ── */}
-      <div className="-mb-1">
-        <nav className="flex items-center gap-1.5 text-sm text-gray-400">
-          <Home className="h-3.5 w-3.5" />
-          <ChevronRight className="h-3.5 w-3.5" />
-          <button onClick={() => navigate('/members')} className="hover:text-gray-600 transition-colors">Members</button>
-          <ChevronRight className="h-3.5 w-3.5" />
-          <span className="text-gray-700 font-medium">Member profile</span>
-        </nav>
-        {!isLoading && (
-          <div className="flex items-center gap-3 mt-1.5 text-sm text-gray-500 flex-wrap">
-            {m?.user?.phone && (
-              <span className="flex items-center gap-1.5">
-                <Phone className="h-3.5 w-3.5 text-gray-400" /> {m.user.phone}
-              </span>
-            )}
-            {m?.user?.email && (
-              <>
-                <span className="text-gray-300 select-none">·</span>
-                <span className="flex items-center gap-1.5">
-                  <Mail className="h-3.5 w-3.5 text-gray-400" /> {m.user.email}
-                </span>
-              </>
-            )}
-            {m?.joined_date && (
-              <>
-                <span className="text-gray-300 select-none">·</span>
-                <span className="flex items-center gap-1.5">
-                  <Calendar className="h-3.5 w-3.5 text-gray-400" /> Joined {formatDate(m.joined_date)}
-                </span>
-              </>
-            )}
-          </div>
-        )}
-      </div>
+      {/* ── Breadcrumb ── */}
+      <nav className="flex items-center gap-1.5 text-sm text-gray-400 -mb-1">
+        <Home className="h-3.5 w-3.5" />
+        <ChevronRight className="h-3.5 w-3.5" />
+        <button onClick={() => navigate('/members')} className="hover:text-gray-600 transition-colors">Members</button>
+        <ChevronRight className="h-3.5 w-3.5" />
+        <span className="text-gray-700 font-medium">Member profile</span>
+      </nav>
 
       {/* ── Profile Card ── */}
       <div className="rounded-2xl border border-gray-200 shadow-sm overflow-hidden bg-white">
@@ -858,7 +831,7 @@ export default function MemberDetailPage() {
             </defs>
             <rect width="100%" height="100%" fill="url(#dots)" />
           </svg>
-          {/* Action buttons — top right of banner */}
+          {/* Action buttons — top right */}
           <div className="absolute top-3 right-3 flex items-center gap-2">
             <Button
               size="sm"
@@ -873,6 +846,32 @@ export default function MemberDetailPage() {
               <Pencil className="h-3.5 w-3.5" /> Edit
             </Button>
           </div>
+          {/* Contact details — bottom left of banner */}
+          {!isLoading && (
+            <div className="absolute bottom-3 left-6 flex items-center gap-3 text-white/80 text-xs flex-wrap">
+              {m?.user?.phone && (
+                <span className="flex items-center gap-1.5">
+                  <Phone className="h-3 w-3 opacity-70" /> {m.user.phone}
+                </span>
+              )}
+              {m?.user?.email && (
+                <>
+                  <span className="opacity-40 select-none">·</span>
+                  <span className="flex items-center gap-1.5">
+                    <Mail className="h-3 w-3 opacity-70" /> {m.user.email}
+                  </span>
+                </>
+              )}
+              {m?.joined_date && (
+                <>
+                  <span className="opacity-40 select-none">·</span>
+                  <span className="flex items-center gap-1.5">
+                    <Calendar className="h-3 w-3 opacity-70" /> Joined {formatDate(m.joined_date)}
+                  </span>
+                </>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Body — avatar overlaps banner */}
