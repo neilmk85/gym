@@ -846,27 +846,27 @@ export default function MemberDetailPage() {
               <Pencil className="h-3.5 w-3.5" /> Edit
             </Button>
           </div>
-          {/* Contact details — bottom left of banner */}
+          {/* Contact details — top left of banner, clear of avatar */}
           {!isLoading && (
-            <div className="absolute bottom-3 left-6 flex items-center gap-3 text-white/80 text-xs flex-wrap">
+            <div className="absolute top-3.5 left-6 flex items-center gap-4 text-white text-sm font-medium flex-wrap">
               {m?.user?.phone && (
-                <span className="flex items-center gap-1.5">
-                  <Phone className="h-3 w-3 opacity-70" /> {m.user.phone}
+                <span className="flex items-center gap-2">
+                  <Phone className="h-3.5 w-3.5 opacity-80" /> {m.user.phone}
                 </span>
               )}
               {m?.user?.email && (
                 <>
-                  <span className="opacity-40 select-none">·</span>
-                  <span className="flex items-center gap-1.5">
-                    <Mail className="h-3 w-3 opacity-70" /> {m.user.email}
+                  <span className="opacity-30 select-none">·</span>
+                  <span className="flex items-center gap-2">
+                    <Mail className="h-3.5 w-3.5 opacity-80" /> {m.user.email}
                   </span>
                 </>
               )}
               {m?.joined_date && (
                 <>
-                  <span className="opacity-40 select-none">·</span>
-                  <span className="flex items-center gap-1.5">
-                    <Calendar className="h-3 w-3 opacity-70" /> Joined {formatDate(m.joined_date)}
+                  <span className="opacity-30 select-none">·</span>
+                  <span className="flex items-center gap-2">
+                    <Calendar className="h-3.5 w-3.5 opacity-80" /> Joined {formatDate(m.joined_date)}
                   </span>
                 </>
               )}
