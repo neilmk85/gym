@@ -422,10 +422,8 @@ export default function SubscriptionDetailPage() {
         {/* Col 3 — Active Status */}
         <Card className="border border-gray-100 shadow-sm rounded-2xl overflow-hidden">
           <div className="flex items-center gap-2.5 px-5 py-4 border-b border-gray-100">
-            <div className="h-7 w-7 rounded-lg bg-gray-50 flex items-center justify-center shrink-0">
-              <StatusBadge status={sub.status} />
-            </div>
-            <h3 className="text-sm font-semibold text-gray-900">Active Status</h3>
+            <span className={`h-3 w-3 rounded-full ${statusDotColor}`} />
+            <h3 className="text-sm font-semibold text-gray-900">Status</h3>
           </div>
           <CardContent className="p-6 text-center">
             {/* Circular progress ring */}
