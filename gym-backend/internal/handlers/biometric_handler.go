@@ -278,15 +278,10 @@ func (h *BiometricHandler) EnrollRequested(w http.ResponseWriter, r *http.Reques
 			// Phase 1: create the user slot on the device.
 			req.UserInfoSentAt = time.Now()
 			phase = "create_user"
-		} else if !req.EnrollSentAt.IsZero() && time.Since(req.EnrollSentAt) < 60*time.Second {
-			// Enrollment command already sent recently — don't re-trigger.
+		} else {
+			// User slot already sent — do not send enroll_fp (not supported on this device via ADMS).
+			// Frontend will show device-menu enrollment instructions instead.
 			phase = ""
-		} else if time.Since(req.UserInfoSentAt) >= 12*time.Second {
-			// Phase 2: user slot created, now enroll the fingerprint.
-			// Wait at least 12s (> one full device poll cycle of 10s) so the
-			// device has time to process the USERINFO command before ENROLL_FP arrives.
-			req.EnrollSentAt = time.Now()
-			phase = "enroll_fp"
 		}
 	}
 	var snap *enrollReq
@@ -357,8 +352,14 @@ func (h *BiometricHandler) EnrollStatus(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if pending != nil {
+		status := "pending"
+		// Once the user slot has been sent to the device (phase1 done), upgrade status so
+		// the frontend can show device-menu enrollment instructions with the assigned ID.
+		if !pending.UserInfoSentAt.IsZero() && time.Since(pending.UserInfoSentAt) >= 12*time.Second {
+			status = "user_created"
+		}
 		response.JSON(w, r, http.StatusOK, map[string]any{
-			"status":         "pending",
+			"status":         status,
 			"device_user_id": pending.DeviceUserID,
 		})
 		return

@@ -467,16 +467,19 @@ export default function MemberDetailPage() {
   })
 
   useEffect(() => {
-    if (!enrollPending || !enrollStatus || enrollStatus.status !== 'done') return
-    if (enrollStatus.success && enrollStatus.device_user_id) {
-      setEnrollPending(false)
-      setLinkDeviceInput(enrollStatus.device_user_id)
-      setScannedName('Enrolled successfully')
-      toast.success('Fingerprint registered! Click Link to save.')
-    } else if (enrollStatus.status === 'done' && !enrollStatus.success) {
-      setEnrollPending(false)
-      toast.error('Enrollment failed — please try again')
+    if (!enrollPending || !enrollStatus) return
+    if (enrollStatus.status === 'done') {
+      if (enrollStatus.success && enrollStatus.device_user_id) {
+        setEnrollPending(false)
+        setLinkDeviceInput(enrollStatus.device_user_id)
+        setScannedName('Enrolled successfully')
+        toast.success('Fingerprint registered! Click Link to save.')
+      } else {
+        setEnrollPending(false)
+        toast.error('Enrollment failed — please try again')
+      }
     }
+    // "user_created" status: device slot ready, keep polling, UI shows device-menu instructions
   }, [enrollStatus, enrollPending])
 
   const startEnroll = async () => {
@@ -3670,54 +3673,27 @@ export default function MemberDetailPage() {
 
             {/* ── Enrollment in progress ── */}
             {enrollPending && (
-              <div className="mb-5">
-                {/* Animated fingerprint */}
-                <div className="flex justify-center mb-5">
-                  <div className="relative">
-                    <div className="absolute inset-0 rounded-full bg-violet-200 animate-ping opacity-40" />
-                    <div className="relative h-16 w-16 rounded-full bg-violet-100 flex items-center justify-center">
-                      <Fingerprint className="h-8 w-8 text-violet-600" />
-                    </div>
+              <div className="mb-5 rounded-xl bg-violet-50 border border-violet-200 p-4 space-y-3">
+                {enrollStatus?.status === 'user_created' || (enrollDeviceId && enrollStartedAt && (Date.now() - enrollStartedAt) > 12000) ? (
+                  <>
+                    <p className="text-sm font-semibold text-violet-700">
+                      Member ID <span className="font-mono">{enrollDeviceId}</span> is ready on the device
+                    </p>
+                    <ol className="text-xs text-violet-700 list-decimal list-inside space-y-1 pl-1">
+                      <li>At the machine, press <span className="font-semibold">Menu → FP Enroll</span></li>
+                      <li>Enter ID: <span className="font-semibold font-mono">{enrollDeviceId}</span></li>
+                      <li>Machine will ask to place finger <span className="font-semibold">3 times</span> in different positions</li>
+                      <li>Once done, ask the member to scan once — ID auto-fills below</li>
+                    </ol>
+                  </>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <span className="relative flex h-2 w-2 shrink-0">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-violet-400 opacity-75" />
+                      <span className="relative inline-flex rounded-full h-2 w-2 bg-violet-500" />
+                    </span>
+                    <p className="text-sm text-violet-700">Setting up member on device…</p>
                   </div>
-                </div>
-
-                {/* Step indicator */}
-                <div className="flex items-center justify-center gap-3 mb-3">
-                  {[1, 2, 3].map(step => {
-                    const done   = enrollStep >= step
-                    const active = enrollStep === step - 1 && enrollStep < 3
-                    return (
-                      <div key={step} className="flex flex-col items-center gap-1.5">
-                        <div className={`h-10 w-10 rounded-full flex items-center justify-center transition-all duration-500 ${
-                          done   ? 'bg-violet-600 text-white'          :
-                          active ? 'bg-violet-100 border-2 border-violet-400 text-violet-600' :
-                                   'bg-slate-100 text-slate-400'
-                        }`}>
-                          {done
-                            ? <CheckCircle2 className="h-5 w-5" />
-                            : <span className="text-sm font-bold">{step}</span>
-                          }
-                        </div>
-                        <span className={`text-[10px] font-semibold ${done ? 'text-violet-600' : active ? 'text-violet-500' : 'text-slate-400'}`}>
-                          Scan {step}
-                        </span>
-                      </div>
-                    )
-                  })}
-                </div>
-
-                <p className="text-center text-sm font-medium text-slate-700">
-                  {enrollStep === 0
-                    ? 'Preparing device…'
-                    : `Ask the member to place their finger on the device`}
-                </p>
-                {enrollStep > 0 && (
-                  <p className="text-center text-xs text-slate-400 mt-1">
-                    Placement {enrollStep} of 3 — keep finger steady for 2 seconds
-                  </p>
-                )}
-                {enrollDeviceId && (
-                  <p className="text-center text-[10px] text-slate-400 font-mono mt-2">Device slot: {enrollDeviceId}</p>
                 )}
               </div>
             )}
@@ -3748,7 +3724,7 @@ export default function MemberDetailPage() {
                 <Fingerprint className="h-10 w-10 text-violet-400 mx-auto" />
                 <div>
                   <p className="text-sm font-semibold text-slate-800">No fingerprint registered yet</p>
-                  <p className="text-xs text-slate-500 mt-0.5">The device will guide the member through 3 finger placements</p>
+                  <p className="text-xs text-slate-500 mt-0.5">Click to assign this member an ID on the device, then follow the steps shown</p>
                 </div>
                 <Button className="bg-violet-600 hover:bg-violet-700 text-white w-full" onClick={startEnroll}>
                   <Fingerprint className="h-4 w-4 mr-2" /> Start Fingerprint Registration

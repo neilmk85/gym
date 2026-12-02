@@ -682,16 +682,20 @@ export default function MembersListPage() {
   })
 
   useEffect(() => {
-    if (!enrollPending || !enrollStatus || enrollStatus.status !== 'done') return
-    if (enrollStatus.success && enrollStatus.device_user_id && memberToLink) {
-      setEnrollPending(false)
-      setLinkDeviceInput(enrollStatus.device_user_id)
-      setScannedName('Enrolled successfully')
-      toast.success('Fingerprint registered! Click Link to save.')
-    } else if (enrollStatus.status === 'done' && !enrollStatus.success) {
-      setEnrollPending(false)
-      toast.error('Enrollment failed — please try again')
+    if (!enrollPending || !enrollStatus) return
+    if (enrollStatus.status === 'done') {
+      if (enrollStatus.success && enrollStatus.device_user_id && memberToLink) {
+        setEnrollPending(false)
+        setLinkDeviceInput(enrollStatus.device_user_id)
+        setScannedName('Enrolled successfully')
+        toast.success('Fingerprint registered! Click Link to save.')
+      } else {
+        setEnrollPending(false)
+        toast.error('Enrollment failed — please try again')
+      }
     }
+    // "user_created" = device slot ready, waiting for member to scan at device
+    // Keep enrollPending=true so we keep polling; UI shows device-menu instructions
   }, [enrollStatus, enrollPending, memberToLink])
 
   // Advance enrollment step display based on elapsed time (device does 3 scans ~5s apart)
@@ -1614,33 +1618,26 @@ export default function MembersListPage() {
             {/* Enrollment in progress */}
             {enrollPending && (
               <div className="mb-4 rounded-lg bg-violet-50 dark:bg-violet-900/20 border border-violet-200 dark:border-violet-800 px-4 py-4 space-y-3">
-                <div className="flex items-center gap-2">
-                  <span className="relative flex h-2 w-2 shrink-0">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-violet-400 opacity-75" />
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-violet-500" />
-                  </span>
-                  <p className="text-sm font-medium text-violet-700 dark:text-violet-300">Ask the member to place their finger on the device</p>
-                </div>
-                {/* 3-scan step tracker */}
-                <div className="flex items-center gap-2 pl-4">
-                  {[1, 2, 3].map(s => (
-                    <div key={s} className="flex items-center gap-1.5">
-                      <div className={`h-6 w-6 rounded-full flex items-center justify-center text-xs font-bold border-2 transition-all ${
-                        enrollStep >= s
-                          ? 'bg-violet-600 border-violet-600 text-white'
-                          : 'border-violet-300 text-violet-400'
-                      }`}>
-                        {enrollStep > s ? '✓' : s}
-                      </div>
-                      {s < 3 && <div className={`h-0.5 w-6 ${enrollStep > s ? 'bg-violet-600' : 'bg-violet-200'}`} />}
-                    </div>
-                  ))}
-                  <span className="text-xs text-violet-600 dark:text-violet-400 ml-1">
-                    {enrollStep < 3 ? `Scan ${enrollStep} of 3…` : 'Last scan…'}
-                  </span>
-                </div>
-                {enrollDeviceId && (
-                  <p className="text-xs text-muted-foreground pl-4 font-mono">Device ID: {enrollDeviceId}</p>
+                {enrollStatus?.status === 'user_created' || (enrollDeviceId && enrollStep >= 1) ? (
+                  <>
+                    <p className="text-sm font-semibold text-violet-700 dark:text-violet-300">
+                      Member ID <span className="font-mono">{enrollDeviceId}</span> is ready on the device
+                    </p>
+                    <ol className="text-xs text-violet-700 dark:text-violet-400 list-decimal list-inside space-y-1 pl-1">
+                      <li>At the machine, press <span className="font-semibold">Menu → FP Enroll</span></li>
+                      <li>Enter ID: <span className="font-semibold font-mono">{enrollDeviceId}</span></li>
+                      <li>The machine will ask to place the finger <span className="font-semibold">3 times</span> in different positions</li>
+                      <li>Once done, ask the member to scan once — the ID will auto-fill below</li>
+                    </ol>
+                  </>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <span className="relative flex h-2 w-2 shrink-0">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-violet-400 opacity-75" />
+                      <span className="relative inline-flex rounded-full h-2 w-2 bg-violet-500" />
+                    </span>
+                    <p className="text-sm font-medium text-violet-700 dark:text-violet-300">Setting up member on device…</p>
+                  </div>
                 )}
               </div>
             )}
