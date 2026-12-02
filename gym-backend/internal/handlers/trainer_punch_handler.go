@@ -140,28 +140,17 @@ func (h *TrainerPunchHandler) GetPunches(w http.ResponseWriter, r *http.Request)
 		}
 		dayMap[d].Punches = append(dayMap[d].Punches, entry)
 	}
-	// Compute duty hours using server_received_at (accurate clock).
+	// Compute duty hours per day using session-aware logic:
+	// punches more than 2 hours apart are separate sessions (e.g. morning + evening shifts).
 	for _, entry := range dayMap {
-		if len(entry.Punches) >= 2 {
-			var first, last time.Time
-			for _, p := range punches {
-				d := effectiveTime(p).In(ist).Format("2006-01-02")
-				if d != entry.Date {
-					continue
-				}
-				t := effectiveTime(p)
-				if first.IsZero() || t.Before(first) {
-					first = t
-				}
-				if last.IsZero() || t.After(last) {
-					last = t
-				}
-			}
-			if !first.IsZero() && !last.IsZero() && last.After(first) {
-				hours := last.Sub(first).Hours()
-				entry.DutyHours = float64(int(hours*100+0.5)) / 100
+		var times []time.Time
+		for _, p := range punches {
+			if effectiveTime(p).In(ist).Format("2006-01-02") == entry.Date {
+				times = append(times, effectiveTime(p))
 			}
 		}
+		h := calcShiftAwareHours(times)
+		entry.DutyHours = float64(int(h*100+0.5)) / 100
 	}
 
 	// Sort by date

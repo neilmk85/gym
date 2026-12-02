@@ -63,6 +63,38 @@ func countMonSat(from, to time.Time) int {
 	return count
 }
 
+// calcShiftAwareHours sums time worked across separate shift sessions in a day.
+// Consecutive punches more than 2 hours apart are treated as different sessions
+// (e.g. morning shift 6-10 AM and evening shift 5-9:30 PM), so each session
+// contributes independently rather than counting the idle gap between shifts.
+func calcShiftAwareHours(times []time.Time) float64 {
+	if len(times) < 2 {
+		return 0
+	}
+	// Sort ascending.
+	sorted := make([]time.Time, len(times))
+	copy(sorted, times)
+	for i := 1; i < len(sorted); i++ {
+		for j := i; j > 0 && sorted[j].Before(sorted[j-1]); j-- {
+			sorted[j], sorted[j-1] = sorted[j-1], sorted[j]
+		}
+	}
+	const sessionGap = 2.0 // hours — gap larger than this starts a new session
+	total := 0.0
+	sessionStart := sorted[0]
+	sessionLast := sorted[0]
+	for i := 1; i < len(sorted); i++ {
+		gap := sorted[i].Sub(sessionLast).Hours()
+		if gap > sessionGap {
+			total += sessionLast.Sub(sessionStart).Hours()
+			sessionStart = sorted[i]
+		}
+		sessionLast = sorted[i]
+	}
+	total += sessionLast.Sub(sessionStart).Hours()
+	return total
+}
+
 // parseShiftHours returns the duration in hours between two "HH:MM" strings.
 // Handles overnight shifts (end < start) by adding 24h.
 func parseShiftHours(start, end string) float64 {
@@ -159,38 +191,75 @@ func (h *StaffAttendanceHandler) Summary(w http.ResponseWriter, r *http.Request)
 			return expDays, expHours, true
 		}
 
-		// Aggregate biometric punch data per trainer.
-		type trainerRow struct {
-			StaffID     uint    `gorm:"column:staff_id"`
-			TrainerID   uint    `gorm:"column:trainer_id"`
-			EmployeeID  string  `gorm:"column:employee_id"`
-			FirstName   string  `gorm:"column:first_name"`
-			LastName    string  `gorm:"column:last_name"`
-			PresentDays int     `gorm:"column:present_days"`
-			HoursWorked float64 `gorm:"column:hours_worked"`
+		// Load trainer info.
+		type trainerInfo struct {
+			StaffID    uint   `gorm:"column:staff_id"`
+			TrainerID  uint   `gorm:"column:trainer_id"`
+			EmployeeID string `gorm:"column:employee_id"`
+			FirstName  string `gorm:"column:first_name"`
+			LastName   string `gorm:"column:last_name"`
 		}
-		var raw []trainerRow
-		toEnd := toDate.Add(24*time.Hour - time.Second)
+		var trainers []trainerInfo
 		h.db.Raw(`
 			SELECT s.id AS staff_id, tp.id AS trainer_id,
-			       s.employee_id, s.first_name, s.last_name,
-			       COUNT(DISTINCT DATE(tpu.punched_at)) AS present_days,
-			       COALESCE(SUM(dh.daily_hours), 0) AS hours_worked
+			       s.employee_id, s.first_name, s.last_name
 			FROM staffs s
 			JOIN trainer_profiles tp ON tp.staff_id = s.id
-			LEFT JOIN (
-			    SELECT trainer_id, DATE(punched_at) AS punch_date,
-			           TIMESTAMPDIFF(MINUTE, MIN(punched_at), MAX(punched_at)) / 60.0 AS daily_hours
-			    FROM trainer_punches
-			    WHERE punched_at >= ? AND punched_at <= ?
-			    GROUP BY trainer_id, DATE(punched_at)
-			) dh ON dh.trainer_id = tp.id
-			LEFT JOIN trainer_punches tpu ON tpu.trainer_id = tp.id
-			    AND tpu.punched_at >= ? AND tpu.punched_at <= ?
 			WHERE s.status = 'active'
-			GROUP BY s.id, tp.id
 			ORDER BY s.first_name
-		`, fromDate, toEnd, fromDate, toEnd).Scan(&raw)
+		`).Scan(&trainers)
+
+		// Load raw punches in range; compute hours per trainer per day in Go
+		// using session-aware logic so multi-shift trainers are handled correctly.
+		type punchRow struct {
+			TrainerID uint      `gorm:"column:trainer_id"`
+			PunchedAt time.Time `gorm:"column:punched_at"`
+		}
+		toEnd := toDate.Add(24*time.Hour - time.Second)
+		ist, _ := time.LoadLocation("Asia/Kolkata")
+		var allPunches []punchRow
+		h.db.Raw(`SELECT trainer_id, COALESCE(server_received_at, punched_at) AS punched_at
+			FROM trainer_punches WHERE punched_at >= ? AND punched_at <= ?`,
+			fromDate, toEnd).Scan(&allPunches)
+
+		// trainerDayPunches[trainerID][date] = []time.Time
+		trainerDayPunches := map[uint]map[string][]time.Time{}
+		for _, p := range allPunches {
+			d := p.PunchedAt.In(ist).Format("2006-01-02")
+			if trainerDayPunches[p.TrainerID] == nil {
+				trainerDayPunches[p.TrainerID] = map[string][]time.Time{}
+			}
+			trainerDayPunches[p.TrainerID][d] = append(trainerDayPunches[p.TrainerID][d], p.PunchedAt)
+		}
+
+		type trainerRow struct {
+			StaffID     uint
+			TrainerID   uint
+			EmployeeID  string
+			FirstName   string
+			LastName    string
+			PresentDays int
+			HoursWorked float64
+		}
+		var raw []trainerRow
+		for _, t := range trainers {
+			dayPunches := trainerDayPunches[t.TrainerID]
+			presentDays := 0
+			hoursWorked := 0.0
+			for _, times := range dayPunches {
+				presentDays++
+				hoursWorked += calcShiftAwareHours(times)
+			}
+			raw = append(raw, trainerRow{
+				StaffID:     t.StaffID,
+				TrainerID:   t.TrainerID,
+				EmployeeID:  t.EmployeeID,
+				FirstName:   t.FirstName,
+				LastName:    t.LastName,
+				PresentDays: presentDays,
+				HoursWorked: hoursWorked,
+			})
+		}
 
 		for _, r := range raw {
 			tid := r.TrainerID
