@@ -37,7 +37,7 @@ import {
   Dumbbell, UserCheck, CreditCard, Phone, Mail,
   AlertCircle, CheckCircle2, XCircle, Clock,
   Activity, HeartPulse, ShieldCheck, IndianRupee, Repeat,
-  Camera, RotateCcw, FlipHorizontal,
+  Camera, RotateCcw, FlipHorizontal, Upload,
   Target, TrendingUp, TrendingDown, Zap, BarChart2, Droplets, Star,
   LogIn, LogOut, Timer, ShoppingCart, ChevronRight, Home, FileText,
   Snowflake, Sun, Trash2, Fingerprint, Link, Unlink, RefreshCw, ArrowUpCircle,
@@ -231,6 +231,22 @@ export default function MemberDetailPage() {
   const [camMirrored, setCamMirrored] = useState(true)
   const videoRef = useRef<HTMLVideoElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = ev => {
+      const dataUrl = ev.target?.result as string
+      setPhotoViewOpen(false)
+      stopCamera()
+      setCamCapture(dataUrl)
+      setCamOpen(true)
+    }
+    reader.readAsDataURL(file)
+    e.target.value = ''
+  }
 
   const startCamera = useCallback(async () => {
     setCamError(null)
@@ -2698,13 +2714,22 @@ export default function MemberDetailPage() {
                     <p className="text-white font-semibold text-sm leading-tight">{m?.user?.first_name} {m?.user?.last_name}</p>
                     {m?.member_code && <p className="text-white/70 text-xs font-mono">{m.member_code}</p>}
                   </div>
-                  <Button
-                    size="sm"
-                    className="bg-white/20 hover:bg-white/30 text-white border border-white/30 backdrop-blur-sm"
-                    onClick={() => { setPhotoViewOpen(false); setCamOpen(true) }}
-                  >
-                    <Camera className="h-3.5 w-3.5 mr-1.5" /> Retake
-                  </Button>
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm"
+                      className="bg-white/20 hover:bg-white/30 text-white border border-white/30 backdrop-blur-sm"
+                      onClick={() => { setPhotoViewOpen(false); setCamOpen(true) }}
+                    >
+                      <Camera className="h-3.5 w-3.5 mr-1.5" /> Camera
+                    </Button>
+                    <Button
+                      size="sm"
+                      className="bg-white/20 hover:bg-white/30 text-white border border-white/30 backdrop-blur-sm"
+                      onClick={() => fileInputRef.current?.click()}
+                    >
+                      <Upload className="h-3.5 w-3.5 mr-1.5" /> Upload
+                    </Button>
+                  </div>
                 </div>
               </div>
             ) : (
@@ -2719,12 +2744,20 @@ export default function MemberDetailPage() {
                   {m?.member_code && <p className="text-xs text-muted-foreground font-mono">{m.member_code}</p>}
                   <p className="text-xs text-muted-foreground mt-2">No photo captured yet</p>
                 </div>
-                <Button
-                  className="bg-blue-600 hover:bg-blue-700"
-                  onClick={() => { setPhotoViewOpen(false); setCamOpen(true) }}
-                >
-                  <Camera className="h-4 w-4 mr-2" /> Take Photo
-                </Button>
+                <div className="flex gap-2">
+                  <Button
+                    className="bg-blue-600 hover:bg-blue-700"
+                    onClick={() => { setPhotoViewOpen(false); setCamOpen(true) }}
+                  >
+                    <Camera className="h-4 w-4 mr-2" /> Camera
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    <Upload className="h-4 w-4 mr-2" /> Upload
+                  </Button>
+                </div>
               </div>
             )}
           </DialogContent>
@@ -2743,6 +2776,7 @@ export default function MemberDetailPage() {
             </DialogHeader>
 
             <canvas ref={canvasRef} className="hidden" />
+            <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleFileUpload} />
 
             {camError ? (
               <div className="flex flex-col items-center gap-3 py-6 text-center">
@@ -2795,6 +2829,9 @@ export default function MemberDetailPage() {
                   </Button>
                   <Button className="flex-1 bg-blue-600 hover:bg-blue-700" disabled={!camStream} onClick={capturePhoto}>
                     <Camera className="h-4 w-4 mr-1.5" /> Capture
+                  </Button>
+                  <Button variant="outline" size="icon" onClick={() => fileInputRef.current?.click()} title="Upload from device">
+                    <Upload className="h-4 w-4" />
                   </Button>
                 </div>
               </div>
