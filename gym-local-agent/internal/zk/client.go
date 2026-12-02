@@ -88,18 +88,12 @@ func (c *Client) Connect() error {
 	}
 
 	for _, passInt := range candidates {
-		authData := make([]byte, 4)
-		binary.LittleEndian.PutUint32(authData, passInt)
-		// Some firmware XORs the password with the challenge bytes.
-		xorData := make([]byte, 4)
-		copy(xorData, authData)
-		for i := 0; i < 4 && i < len(challengeData); i++ {
-			xorData[i] ^= challengeData[i]
-		}
-
-		// Try plain password first, then XOR'd.
-		for _, payload := range [][]byte{authData, xorData} {
-			// Reconnect for each attempt since a failed auth closes the session.
+		// Three variants to try per password:
+		// 1. plain uint32
+		// 2. XOR with challenge data bytes
+		// 3. XOR with session_id (some eSSL firmware uses this)
+		for _, variant := range []string{"plain", "xor-challenge", "xor-session"} {
+			// Reconnect for each attempt.
 			c.conn.Close()
 			conn2, err2 := net.DialTimeout("tcp", c.addr, 5*time.Second)
 			if err2 != nil {
@@ -114,25 +108,34 @@ func (c *Client) Connect() error {
 				continue
 			}
 			cmd2, sid2, cd2, ok2 := c.recv(5 * time.Second)
-			if !ok2 || cmd2 != CmdAuth {
-				if ok2 && cmd2 == CmdAckOK {
-					c.sessionID = sid2
-					log.Printf("[zk] connected (no auth needed on retry), session=%d", sid2)
-					return nil
-				}
+			if !ok2 {
+				conn2.Close()
+				continue
+			}
+			if cmd2 == CmdAckOK {
+				c.sessionID = sid2
+				log.Printf("[zk] connected (no auth), session=%d", sid2)
+				return nil
+			}
+			if cmd2 != CmdAuth {
 				conn2.Close()
 				continue
 			}
 			c.sessionID = sid2
-			// recompute XOR with fresh challenge
-			xp := make([]byte, 4)
-			binary.LittleEndian.PutUint32(xp, passInt)
-			if len(payload) == 4 && payload[0] != authData[0] {
-				// XOR variant: use fresh challenge
+
+			payload := make([]byte, 4)
+			binary.LittleEndian.PutUint32(payload, passInt)
+			switch variant {
+			case "xor-challenge":
 				for i := 0; i < 4 && i < len(cd2); i++ {
-					xp[i] ^= cd2[i]
+					payload[i] ^= cd2[i]
 				}
-				payload = xp
+			case "xor-session":
+				sidBytes := make([]byte, 4)
+				binary.LittleEndian.PutUint32(sidBytes, uint32(sid2))
+				for i := 0; i < 4; i++ {
+					payload[i] ^= sidBytes[i]
+				}
 			}
 
 			if err2 := c.send(CmdAuth, payload); err2 != nil {
@@ -140,17 +143,17 @@ func (c *Client) Connect() error {
 				continue
 			}
 			cmd3, sid3, _, ok3 := c.recv(5 * time.Second)
-			log.Printf("[zk] auth attempt pass=%d xor=%v -> cmd=%d ok=%v", passInt, payload[0] != authData[0], cmd3, ok3)
+			log.Printf("[zk] auth pass=%d variant=%s -> cmd=%d ok=%v sid=%d", passInt, variant, cmd3, ok3, sid2)
 			if ok3 && cmd3 == CmdAckOK {
 				c.sessionID = sid3
-				log.Printf("[zk] connected to %s with pass=%d, session=%d", c.addr, passInt, c.sessionID)
+				log.Printf("[zk] connected to %s with pass=%d variant=%s session=%d", c.addr, passInt, variant, c.sessionID)
 				return nil
 			}
 			conn2.Close()
 		}
 	}
 
-	return fmt.Errorf("auth failed: no password worked (tried %d candidates)", len(candidates))
+	return fmt.Errorf("auth failed: no password worked (tried %d candidates x 3 variants)", len(candidates))
 }
 
 // Disconnect sends a disconnect packet and closes the connection.
