@@ -278,10 +278,14 @@ func (h *BiometricHandler) EnrollRequested(w http.ResponseWriter, r *http.Reques
 			// Phase 1: create the user slot on the device.
 			req.UserInfoSentAt = time.Now()
 			phase = "create_user"
-		} else {
-			// User slot already sent — do not send enroll_fp (not supported on this device via ADMS).
-			// Frontend will show device-menu enrollment instructions instead.
-			phase = ""
+		} else if req.EnrollSentAt.IsZero() && time.Since(req.UserInfoSentAt) >= 12*time.Second {
+			// Phase 2: user slot created, now trigger fingerprint enrollment.
+			req.EnrollSentAt = time.Now()
+			phase = "enroll_fp"
+		} else if !req.EnrollSentAt.IsZero() && time.Since(req.EnrollSentAt) >= 60*time.Second {
+			// Retry enroll_fp if no result after 60s.
+			req.EnrollSentAt = time.Now()
+			phase = "enroll_fp"
 		}
 	}
 	var snap *enrollReq

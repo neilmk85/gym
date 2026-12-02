@@ -295,10 +295,10 @@ func handleGetRequest(w http.ResponseWriter, r *http.Request) {
 			// C:DATA UPD USERINFO Tab\tPIN\tName\tPassword\tCard\tRole\t
 			fmt.Fprintf(w, "C:DATA UPD USERINFO\tTab\t%s\t%s\t\t\t0\t\r\n", enroll.DeviceUserID, name)
 		case "enroll_fp":
-			log.Printf("[%s] ENROLL phase2 ENROLL_FP PIN=%s FP=0 OPTIONS=1 (multi-sample)", sn, enroll.DeviceUserID)
-			// OPTIONS=1 → device asks for 3 finger positions (multi-sample enrollment).
-			// OPTIONS=0 is treated as verify-mode on eSSL devices, causing "Illegal Fingerprint / Failed to verify".
-			fmt.Fprintf(w, "C:ENROLL_FP:PIN=%s&FP=0&OPTIONS=1\r\n", enroll.DeviceUserID)
+			log.Printf("[%s] ENROLL phase2 ENROLL_FP PIN=%s FP=0 OPTIONS=0 (enroll mode)", sn, enroll.DeviceUserID)
+			// OPTIONS=0 = enroll mode (device prompts for 3 finger placements in different positions).
+			// OPTIONS=1 was wrong — it triggers verify/backup mode causing "please try again".
+			fmt.Fprintf(w, "C:ENROLL_FP:PIN=%s&FP=0&OPTIONS=0\r\n", enroll.DeviceUserID)
 		}
 		return
 	}

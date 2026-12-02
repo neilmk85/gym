@@ -1617,27 +1617,20 @@ export default function MembersListPage() {
 
             {/* Enrollment in progress */}
             {enrollPending && (
-              <div className="mb-4 rounded-lg bg-violet-50 dark:bg-violet-900/20 border border-violet-200 dark:border-violet-800 px-4 py-4 space-y-3">
-                {enrollStatus?.status === 'user_created' || (enrollDeviceId && enrollStep >= 1) ? (
-                  <>
-                    <p className="text-sm font-semibold text-violet-700 dark:text-violet-300">
-                      Member ID <span className="font-mono">{enrollDeviceId}</span> is ready on the device
-                    </p>
-                    <ol className="text-xs text-violet-700 dark:text-violet-400 list-decimal list-inside space-y-1 pl-1">
-                      <li>At the machine, press <span className="font-semibold">Menu → FP Enroll</span></li>
-                      <li>Enter ID: <span className="font-semibold font-mono">{enrollDeviceId}</span></li>
-                      <li>The machine will ask to place the finger <span className="font-semibold">3 times</span> in different positions</li>
-                      <li>Once done, ask the member to scan once — the ID will auto-fill below</li>
-                    </ol>
-                  </>
-                ) : (
-                  <div className="flex items-center gap-2">
-                    <span className="relative flex h-2 w-2 shrink-0">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-violet-400 opacity-75" />
-                      <span className="relative inline-flex rounded-full h-2 w-2 bg-violet-500" />
-                    </span>
-                    <p className="text-sm font-medium text-violet-700 dark:text-violet-300">Setting up member on device…</p>
-                  </div>
+              <div className="mb-4 rounded-lg bg-violet-50 dark:bg-violet-900/20 border border-violet-200 dark:border-violet-800 px-4 py-4 space-y-2">
+                <div className="flex items-center gap-2">
+                  <span className="relative flex h-2 w-2 shrink-0">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-violet-400 opacity-75" />
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-violet-500" />
+                  </span>
+                  <p className="text-sm font-medium text-violet-700 dark:text-violet-300">
+                    {enrollDeviceId ? 'Ask the member to place their finger on the device' : 'Setting up member on device…'}
+                  </p>
+                </div>
+                {enrollDeviceId && (
+                  <p className="text-xs text-violet-600 dark:text-violet-400 pl-4">
+                    The machine will ask for the finger <strong>3 times</strong> in different positions. Device ID: <span className="font-mono">{enrollDeviceId}</span>
+                  </p>
                 )}
               </div>
             )}
