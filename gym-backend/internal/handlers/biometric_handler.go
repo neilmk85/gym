@@ -53,13 +53,14 @@ type syncReq struct {
 }
 
 type enrollReq struct {
-	DeviceUserID    string
-	SubjectName     string // first + last name, used for C:DATA UPD USERINFO
-	SubjectType     string // "member" | "staff" | "trainer"
-	SubjectID       uint
-	RequestedAt     time.Time
-	UserInfoSentAt  time.Time // when we sent C:DATA UPD USERINFO to create the slot
-	EnrollSentAt    time.Time // when we sent C:ENROLL_FP
+	DeviceUserID       string
+	SubjectName        string // first + last name, used for C:DATA UPD USERINFO
+	SubjectType        string // "member" | "staff" | "trainer"
+	SubjectID          uint
+	RequestedAt        time.Time
+	UserInfoSentAt     time.Time // when we sent C:DATA UPD USERINFO to create the slot
+	EnrollSentAt       time.Time // when we sent C:ENROLL_FP
+	LocalAgentClaimed  bool      // local agent on gym PC has taken over via ZKLib
 }
 
 type enrollRes struct {
@@ -296,7 +297,7 @@ func (h *BiometricHandler) EnrollRequested(w http.ResponseWriter, r *http.Reques
 	enrollMu.Unlock()
 
 	w.Header().Set("Content-Type", "application/json")
-	if snap == nil || phase == "" {
+	if snap == nil || phase == "" || snap.LocalAgentClaimed {
 		w.Write([]byte(`{"requested":false}`))
 		return
 	}
@@ -468,6 +469,38 @@ func (h *BiometricHandler) SyncDeviceUserRequested(w http.ResponseWriter, r *htt
 		"requested":      true,
 		"device_user_id": val.DeviceUserID,
 		"name":           val.Name,
+	})
+}
+
+// GET /api/v1/biometric/local-enroll-pending  (auth required)
+// Local agent on the gym PC polls this to claim enrollment jobs via ZKLib.
+// Once claimed, the ADMS path is bypassed entirely.
+func (h *BiometricHandler) LocalEnrollPending(w http.ResponseWriter, r *http.Request) {
+	enrollMu.Lock()
+	req := pendingEnrollVal
+	if req != nil && !req.LocalAgentClaimed {
+		req.LocalAgentClaimed = true
+	} else {
+		req = nil
+	}
+	var snap *enrollReq
+	if req != nil {
+		cp := *req
+		snap = &cp
+	}
+	enrollMu.Unlock()
+
+	w.Header().Set("Content-Type", "application/json")
+	if snap == nil {
+		w.Write([]byte(`{"pending":false}`))
+		return
+	}
+	json.NewEncoder(w).Encode(map[string]any{
+		"pending":        true,
+		"device_user_id": snap.DeviceUserID,
+		"subject_name":   snap.SubjectName,
+		"subject_type":   snap.SubjectType,
+		"subject_id":     snap.SubjectID,
 	})
 }
 

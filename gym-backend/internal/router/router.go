@@ -214,6 +214,7 @@ func New(
 	mux.Handle("POST /api/v1/biometric/request-scan",  chain(http.HandlerFunc(biometricH.RequestScan), authMW...))
 	mux.Handle("POST /api/v1/biometric/enroll",               chain(http.HandlerFunc(biometricH.RequestEnroll), authMW...))
 	mux.Handle("GET /api/v1/biometric/enroll-status",         chain(http.HandlerFunc(biometricH.EnrollStatus), authMW...))
+	mux.Handle("GET /api/v1/biometric/local-enroll-pending",  chain(http.HandlerFunc(biometricH.LocalEnrollPending), authMW...))
 	mux.Handle("POST /api/v1/biometric/delete-device-user",   chain(http.HandlerFunc(biometricH.QueueDeleteDeviceUser), authMW...))
 	mux.Handle("POST /api/v1/biometric/sync-device-user",         chain(http.HandlerFunc(biometricH.QueueSyncDeviceUser), globalMW...))
 	mux.Handle("GET /api/v1/biometric/sync-device-user-requested", chain(http.HandlerFunc(biometricH.SyncDeviceUserRequested), globalMW...))

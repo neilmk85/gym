@@ -1,0 +1,129 @@
+// Gym Local Agent — connects to ZKTeco/eSSL biometric device on the local network
+// and handles fingerprint enrollment triggered by the StayFit admin app.
+//
+// Run:
+//   gym-local-agent.exe -device 192.168.1.100:4370 -vps https://stayfit.tvaksa.com -email admin@... -pass ...
+//
+// The agent polls the VPS every 5 seconds for pending enrollment requests.
+// When one arrives it:
+//   1. Connects to the device via ZKLib (TCP port 4370)
+//   2. Creates the user record on the device
+//   3. Triggers CMD_ENROLL_FP — the device shows "Please place finger" on screen
+//   4. Waits up to 120s for the member to scan 3 times
+//   5. Reports success/failure back to the VPS
+
+package main
+
+import (
+	"flag"
+	"log"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/neilmk85/gym-local-agent/internal/vpsapi"
+	"github.com/neilmk85/gym-local-agent/internal/zk"
+)
+
+func main() {
+	deviceAddr := flag.String("device", "", "Device IP:port, e.g. 192.168.1.100:4370")
+	devicePass := flag.String("device-pass", "", "Device password (leave blank if none)")
+	vpsURL     := flag.String("vps", "https://stayfit.tvaksa.com", "VPS base URL")
+	email      := flag.String("email", "", "Admin email for VPS login")
+	password   := flag.String("pass", "", "Admin password for VPS login")
+	pollSec    := flag.Int("poll", 5, "Poll interval in seconds")
+	flag.Parse()
+
+	if *deviceAddr == "" || *email == "" || *password == "" {
+		log.Fatal("Usage: gym-local-agent -device <IP:4370> -email <admin@...> -pass <password>")
+	}
+
+	// Ensure port is present
+	if !strings.Contains(*deviceAddr, ":") {
+		*deviceAddr += ":4370"
+	}
+
+	log.Printf("StayFit Local Agent starting")
+	log.Printf("  Device : %s", *deviceAddr)
+	log.Printf("  VPS    : %s", *vpsURL)
+	log.Printf("  Poll   : %ds", *pollSec)
+
+	api := vpsapi.NewClient(*vpsURL, *email, *password)
+
+	if err := api.Login(); err != nil {
+		log.Fatalf("VPS login failed: %v", err)
+	}
+	log.Printf("VPS login OK")
+
+	ticker := time.NewTicker(time.Duration(*pollSec) * time.Second)
+	defer ticker.Stop()
+
+	for range ticker.C {
+		if err := poll(api, *deviceAddr, *devicePass); err != nil {
+			log.Printf("poll error: %v", err)
+			// Token may have expired — re-login once
+			if err2 := api.Login(); err2 != nil {
+				log.Printf("re-login failed: %v", err2)
+			}
+		}
+	}
+}
+
+func poll(api *vpsapi.Client, deviceAddr, devicePass string) error {
+	req, err := api.PollEnroll()
+	if err != nil {
+		return err
+	}
+	if req == nil {
+		return nil // nothing pending
+	}
+
+	log.Printf("Enrollment request received: device_user_id=%s name=%q", req.DeviceUserID, req.SubjectName)
+	success := enroll(deviceAddr, devicePass, req)
+	if err := api.ReportComplete(req.DeviceUserID, success); err != nil {
+		log.Printf("ReportComplete error: %v", err)
+	}
+	return nil
+}
+
+func enroll(deviceAddr, devicePass string, req *vpsapi.EnrollRequest) bool {
+	client := zk.NewClient(deviceAddr, devicePass)
+	if err := client.Connect(); err != nil {
+		log.Printf("[enroll] connect failed: %v", err)
+		return false
+	}
+	defer client.Disconnect()
+
+	// device_user_id is a numeric string like "50001"
+	uidNum, err := strconv.ParseUint(req.DeviceUserID, 10, 16)
+	if err != nil {
+		log.Printf("[enroll] bad device_user_id %q: %v", req.DeviceUserID, err)
+		return false
+	}
+	uid := uint16(uidNum)
+
+	// Step 1: create/update the user record on the device
+	name := req.SubjectName
+	if len(name) > 23 {
+		name = name[:23]
+	}
+	if err := client.SetUser(uid, req.DeviceUserID, name); err != nil {
+		log.Printf("[enroll] SetUser failed: %v", err)
+		return false
+	}
+	log.Printf("[enroll] user created on device uid=%d", uid)
+
+	// Small delay so the device processes the user record before enrollment
+	time.Sleep(1 * time.Second)
+
+	// Step 2: trigger fingerprint enrollment — device shows UI
+	// The member scans 3 times (the device handles the 3-scan sequence internally)
+	log.Printf("[enroll] triggering enrollment — member should place finger on device")
+	if err := client.EnrollFP(uid, 0, 120); err != nil {
+		log.Printf("[enroll] EnrollFP failed: %v", err)
+		return false
+	}
+
+	log.Printf("[enroll] enrollment completed successfully for uid=%d", uid)
+	return true
+}
