@@ -40,6 +40,10 @@ func (c *Client) nextReply() uint16 {
 	return c.replyID
 }
 
+// commonPasswords are tried in order when the device sends an auth challenge.
+// ZKTeco/eSSL devices ship with one of these; we try all so the agent works without manual config.
+var commonPasswords = []uint32{0, 123456, 12345, 1234, 888888, 999999, 111111, 666666}
+
 // Connect establishes a TCP connection and authenticates.
 func (c *Client) Connect() error {
 	conn, err := net.DialTimeout("tcp", c.addr, 5*time.Second)
@@ -60,43 +64,93 @@ func (c *Client) Connect() error {
 		return fmt.Errorf("connect: no response")
 	}
 
-	// Device may challenge with CMD_AUTH (2005) — reply with password XOR'd with challenge.
-	if cmd == CmdAuth {
+	if cmd == CmdAckOK {
+		// No auth required.
 		c.sessionID = sid
-		passInt := uint32(0)
-		if c.password != "" {
-			if p, err2 := parseUint32(c.password); err2 == nil {
-				passInt = p
-			}
-		}
-		authData := make([]byte, 4)
-		binary.LittleEndian.PutUint32(authData, passInt)
-		// XOR password bytes with challenge bytes sent by device.
-		log.Printf("[zk] auth challenge data: %v (len=%d)", challengeData, len(challengeData))
-		for i := 0; i < 4 && i < len(challengeData); i++ {
-			authData[i] ^= challengeData[i]
-		}
-		log.Printf("[zk] auth response data (after XOR): %v", authData)
-		if err := c.send(CmdAuth, authData); err != nil {
-			conn.Close()
-			return fmt.Errorf("auth send: %w", err)
-		}
-		cmd2, sid2, _, ok2 := c.recv(5 * time.Second)
-		log.Printf("[zk] auth response: cmd=%d ok=%v", cmd2, ok2)
-		if !ok2 || cmd2 != CmdAckOK {
-			conn.Close()
-			return fmt.Errorf("auth failed (cmd=%d)", cmd2)
-		}
-		c.sessionID = sid2
-	} else if cmd != CmdAckOK {
-		conn.Close()
-		return fmt.Errorf("connect rejected (cmd=%d)", cmd)
-	} else {
-		c.sessionID = sid
+		log.Printf("[zk] connected to %s (no auth), session=%d", c.addr, c.sessionID)
+		return nil
 	}
 
-	log.Printf("[zk] connected to %s, session=%d", c.addr, c.sessionID)
-	return nil
+	if cmd != CmdAuth {
+		conn.Close()
+		return fmt.Errorf("connect rejected (cmd=%d)", cmd)
+	}
+
+	// Device sent CMD_AUTH (2005) — try configured password first, then common defaults.
+	c.sessionID = sid
+	log.Printf("[zk] device requires auth, challenge=%v", challengeData)
+
+	candidates := commonPasswords
+	if c.password != "" {
+		if p, err2 := parseUint32(c.password); err2 == nil {
+			candidates = append([]uint32{p}, commonPasswords...)
+		}
+	}
+
+	for _, passInt := range candidates {
+		authData := make([]byte, 4)
+		binary.LittleEndian.PutUint32(authData, passInt)
+		// Some firmware XORs the password with the challenge bytes.
+		xorData := make([]byte, 4)
+		copy(xorData, authData)
+		for i := 0; i < 4 && i < len(challengeData); i++ {
+			xorData[i] ^= challengeData[i]
+		}
+
+		// Try plain password first, then XOR'd.
+		for _, payload := range [][]byte{authData, xorData} {
+			// Reconnect for each attempt since a failed auth closes the session.
+			c.conn.Close()
+			conn2, err2 := net.DialTimeout("tcp", c.addr, 5*time.Second)
+			if err2 != nil {
+				return fmt.Errorf("dial retry: %w", err2)
+			}
+			c.conn = conn2
+			c.replyID = 0
+			c.sessionID = 0
+
+			if err2 := c.send(CmdConnect, nil); err2 != nil {
+				conn2.Close()
+				continue
+			}
+			cmd2, sid2, cd2, ok2 := c.recv(5 * time.Second)
+			if !ok2 || cmd2 != CmdAuth {
+				if ok2 && cmd2 == CmdAckOK {
+					c.sessionID = sid2
+					log.Printf("[zk] connected (no auth needed on retry), session=%d", sid2)
+					return nil
+				}
+				conn2.Close()
+				continue
+			}
+			c.sessionID = sid2
+			// recompute XOR with fresh challenge
+			xp := make([]byte, 4)
+			binary.LittleEndian.PutUint32(xp, passInt)
+			if len(payload) == 4 && payload[0] != authData[0] {
+				// XOR variant: use fresh challenge
+				for i := 0; i < 4 && i < len(cd2); i++ {
+					xp[i] ^= cd2[i]
+				}
+				payload = xp
+			}
+
+			if err2 := c.send(CmdAuth, payload); err2 != nil {
+				conn2.Close()
+				continue
+			}
+			cmd3, sid3, _, ok3 := c.recv(5 * time.Second)
+			log.Printf("[zk] auth attempt pass=%d xor=%v -> cmd=%d ok=%v", passInt, payload[0] != authData[0], cmd3, ok3)
+			if ok3 && cmd3 == CmdAckOK {
+				c.sessionID = sid3
+				log.Printf("[zk] connected to %s with pass=%d, session=%d", c.addr, passInt, c.sessionID)
+				return nil
+			}
+			conn2.Close()
+		}
+	}
+
+	return fmt.Errorf("auth failed: no password worked (tried %d candidates)", len(candidates))
 }
 
 // Disconnect sends a disconnect packet and closes the connection.

@@ -1116,7 +1116,7 @@ export default function MemberDetailPage() {
           {/* Name + membership stats row */}
           <div className="flex items-center gap-y-3 flex-wrap">
             {/* Name + badges — left */}
-            <div className="pr-6 border-r border-gray-100 min-w-[160px]">
+            <div className="pr-6 border-r border-gray-100 min-w-[160px] shrink-0">
               {isLoading
                 ? <div className="h-7 w-36 bg-gray-100 rounded animate-pulse mb-2" />
                 : <h1 className="text-xl font-bold text-gray-900 leading-tight">{fullName}</h1>}
@@ -1144,7 +1144,7 @@ export default function MemberDetailPage() {
               )}
             </div>
 
-            {/* Membership stats — centered in remaining space */}
+            {/* Membership stats — centered; ghost spacer on right balances name column so center aligns with banner */}
             {!subsLoading && (
               <div className="flex-1 flex items-center justify-center divide-x divide-gray-100">
                 {/* Plan */}
@@ -1192,6 +1192,8 @@ export default function MemberDetailPage() {
                 {[1,2,3,4].map(i => <div key={i} className="h-10 w-20 bg-gray-100 rounded animate-pulse" />)}
               </div>
             )}
+            {/* Ghost spacer — same width as name column, so stats center aligns with banner contact row */}
+            <div className="min-w-[160px] shrink-0" />
           </div>
         </div>
       </div>
