@@ -44,13 +44,15 @@ func (c *Client) Login() error {
 	defer resp.Body.Close()
 	var result struct {
 		Data struct {
-			Token string `json:"token"`
+			Tokens struct {
+				AccessToken string `json:"access_token"`
+			} `json:"tokens"`
 		} `json:"data"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil || result.Data.Token == "" {
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil || result.Data.Tokens.AccessToken == "" {
 		return fmt.Errorf("login: could not get token (status %d)", resp.StatusCode)
 	}
-	c.token = result.Data.Token
+	c.token = result.Data.Tokens.AccessToken
 	return nil
 }
 

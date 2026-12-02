@@ -5,8 +5,14 @@ import (
 	"fmt"
 	"log"
 	"net"
+	"strconv"
 	"time"
 )
+
+func parseUint32(s string) (uint32, error) {
+	v, err := strconv.ParseUint(s, 10, 32)
+	return uint32(v), err
+}
 
 // Client is a ZKLib TCP client for ZKTeco/eSSL biometric devices.
 type Client struct {
@@ -48,12 +54,47 @@ func (c *Client) Connect() error {
 		return fmt.Errorf("send connect: %w", err)
 	}
 
-	cmd, sid, _, ok := c.recv(5 * time.Second)
-	if !ok || cmd != CmdAckOK {
+	cmd, sid, challengeData, ok := c.recv(5 * time.Second)
+	if !ok {
+		conn.Close()
+		return fmt.Errorf("connect: no response")
+	}
+
+	// Device may challenge with CMD_AUTH (2005) — reply with password XOR'd with challenge.
+	if cmd == CmdAuth {
+		c.sessionID = sid
+		passInt := uint32(0)
+		if c.password != "" {
+			if p, err2 := parseUint32(c.password); err2 == nil {
+				passInt = p
+			}
+		}
+		authData := make([]byte, 4)
+		binary.LittleEndian.PutUint32(authData, passInt)
+		// XOR password bytes with challenge bytes sent by device.
+		log.Printf("[zk] auth challenge data: %v (len=%d)", challengeData, len(challengeData))
+		for i := 0; i < 4 && i < len(challengeData); i++ {
+			authData[i] ^= challengeData[i]
+		}
+		log.Printf("[zk] auth response data (after XOR): %v", authData)
+		if err := c.send(CmdAuth, authData); err != nil {
+			conn.Close()
+			return fmt.Errorf("auth send: %w", err)
+		}
+		cmd2, sid2, _, ok2 := c.recv(5 * time.Second)
+		log.Printf("[zk] auth response: cmd=%d ok=%v", cmd2, ok2)
+		if !ok2 || cmd2 != CmdAckOK {
+			conn.Close()
+			return fmt.Errorf("auth failed (cmd=%d)", cmd2)
+		}
+		c.sessionID = sid2
+	} else if cmd != CmdAckOK {
 		conn.Close()
 		return fmt.Errorf("connect rejected (cmd=%d)", cmd)
+	} else {
+		c.sessionID = sid
 	}
-	c.sessionID = sid
+
 	log.Printf("[zk] connected to %s, session=%d", c.addr, c.sessionID)
 	return nil
 }
@@ -128,7 +169,8 @@ func (c *Client) SetUser(uid uint16, pin, name string) error {
 	if err := c.send(CmdUserWrrq, rec); err != nil {
 		return fmt.Errorf("set_user send: %w", err)
 	}
-	cmd, _, _, ok := c.recv(5 * time.Second)
+	cmd, _, data2, ok := c.recv(5 * time.Second)
+	log.Printf("[zk] SetUser response: cmd=%d ok=%v data=%v", cmd, ok, data2)
 	if !ok || (cmd != CmdAckOK && cmd != CmdAckData) {
 		return fmt.Errorf("set_user: rejected (cmd=%d)", cmd)
 	}
@@ -139,18 +181,31 @@ func (c *Client) SetUser(uid uint16, pin, name string) error {
 // The device will display the enrollment UI on its screen.
 // It waits up to timeoutSec seconds for the enrollment to complete.
 func (c *Client) EnrollFP(uid uint16, fingerIndex byte, timeoutSec int) error {
-	// data: [UID:2LE][fingerIndex:1][enrollFlag:1]
-	// enrollFlag=1 triggers enroll mode (not verify).
-	data := []byte{0, 0, fingerIndex, 1}
+	// data: [UID:uint16LE][fingerIndex:uint16LE][enroll:uint16LE]
+	// Three shorts — same layout as pyzk CMD_STARTENROLL.
+	data := make([]byte, 6)
 	binary.LittleEndian.PutUint16(data[0:2], uid)
+	binary.LittleEndian.PutUint16(data[2:4], uint16(fingerIndex))
+	binary.LittleEndian.PutUint16(data[4:6], 1)
 
-	log.Printf("[zk] sending CMD_ENROLL_FP uid=%d finger=%d", uid, fingerIndex)
+	// Step 0: set user context via CMD_STARTVERIFY so the device knows which user to enroll.
+	verifyData := make([]byte, 2)
+	binary.LittleEndian.PutUint16(verifyData[0:2], uid)
+	log.Printf("[zk] sending CMD_STARTVERIFY uid=%d", uid)
+	if err := c.send(CmdStartVerify, verifyData); err != nil {
+		return fmt.Errorf("send start_verify: %w", err)
+	}
+	vcmd, _, vdata, vok := c.recv(5 * time.Second)
+	log.Printf("[zk] CMD_STARTVERIFY response: cmd=%d ok=%v data=%v", vcmd, vok, vdata)
+
+	log.Printf("[zk] sending CMD_ENROLL_FP uid=%d finger=%d data=%v", uid, fingerIndex, data)
 	if err := c.send(CmdEnrollFP, data); err != nil {
 		return fmt.Errorf("send enroll_fp: %w", err)
 	}
 
 	// Initial ack — device says "ok, I'm starting enrollment".
-	cmd, _, _, ok := c.recv(5 * time.Second)
+	cmd, _, ackData, ok := c.recv(5 * time.Second)
+	log.Printf("[zk] enroll_fp ack: cmd=%d ok=%v data=%v", cmd, ok, ackData)
 	if !ok {
 		return fmt.Errorf("enroll_fp: no ack")
 	}
@@ -161,6 +216,7 @@ func (c *Client) EnrollFP(uid uint16, fingerIndex byte, timeoutSec int) error {
 
 	// Wait for the final enrollment result (device sends another packet when done).
 	cmd2, _, result, ok2 := c.recv(time.Duration(timeoutSec) * time.Second)
+	log.Printf("[zk] enroll_fp result: cmd=%d ok=%v data=%v", cmd2, ok2, result)
 	if !ok2 {
 		return fmt.Errorf("enroll_fp: timed out waiting for completion")
 	}
