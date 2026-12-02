@@ -453,6 +453,8 @@ export default function MembersListPage() {
   // Enrollment state (first-time fingerprint registration)
   const [enrollPending, setEnrollPending] = useState(false)
   const [enrollDeviceId, setEnrollDeviceId] = useState<string | null>(null)
+  const [enrollStep, setEnrollStep] = useState(0)
+  const [enrollStartedAt, setEnrollStartedAt] = useState<number | null>(null)
 
   // Unlink confirmation state
   const [unlinkConfirmOpen, setUnlinkConfirmOpen] = useState(false)
@@ -691,6 +693,31 @@ export default function MembersListPage() {
       toast.error('Enrollment failed — please try again')
     }
   }, [enrollStatus, enrollPending, memberToLink])
+
+  // Advance enrollment step display based on elapsed time (device does 3 scans ~5s apart)
+  useEffect(() => {
+    if (!enrollPending || !enrollStartedAt) return
+    const interval = setInterval(() => {
+      const elapsed = (Date.now() - enrollStartedAt) / 1000
+      if (elapsed < 6) setEnrollStep(1)
+      else if (elapsed < 11) setEnrollStep(2)
+      else setEnrollStep(3)
+    }, 500)
+    return () => clearInterval(interval)
+  }, [enrollPending, enrollStartedAt])
+
+  const startEnroll = async () => {
+    if (!memberToLink) return
+    try {
+      const res = await membersApi.requestEnroll('member', memberToLink.id)
+      setEnrollPending(true)
+      setEnrollStep(1)
+      setEnrollStartedAt(Date.now())
+      setEnrollDeviceId(res.device_user_id)
+    } catch {
+      toast.error('Could not start enrollment — check device connection')
+    }
+  }
 
   // Handlers
   const openCreateDrawer = () => {
@@ -1572,7 +1599,7 @@ export default function MembersListPage() {
 
       {/* Link Device Modal */}
       {linkDeviceOpen && memberToLink && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={() => { setLinkDeviceOpen(false); setMemberToLink(null); setEnrollPending(false); setEnrollDeviceId(null); setUnlinkConfirmOpen(false) }}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={() => { setLinkDeviceOpen(false); setMemberToLink(null); setEnrollPending(false); setEnrollDeviceId(null); setEnrollStep(0); setEnrollStartedAt(null); setUnlinkConfirmOpen(false) }}>
           <div className="bg-background rounded-xl shadow-2xl p-6 w-full max-w-sm mx-4" onClick={e => e.stopPropagation()}>
             <div className="flex items-center gap-3 mb-4">
               <div className="p-2 rounded-full bg-teal-100 dark:bg-teal-900/30">
@@ -1586,17 +1613,32 @@ export default function MembersListPage() {
 
             {/* Enrollment in progress */}
             {enrollPending && (
-              <div className="mb-4 rounded-lg bg-violet-50 dark:bg-violet-900/20 border border-violet-200 dark:border-violet-800 px-3 py-3 space-y-2">
+              <div className="mb-4 rounded-lg bg-violet-50 dark:bg-violet-900/20 border border-violet-200 dark:border-violet-800 px-4 py-4 space-y-3">
                 <div className="flex items-center gap-2">
                   <span className="relative flex h-2 w-2 shrink-0">
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-violet-400 opacity-75" />
                     <span className="relative inline-flex rounded-full h-2 w-2 bg-violet-500" />
                   </span>
-                  <p className="text-sm font-medium text-violet-700 dark:text-violet-300">Fingerprint enrollment in progress</p>
+                  <p className="text-sm font-medium text-violet-700 dark:text-violet-300">Ask the member to place their finger on the device</p>
                 </div>
-                <p className="text-xs text-violet-600 dark:text-violet-400 pl-4">
-                  The biometric machine will now ask the member to place their finger multiple times. Please wait…
-                </p>
+                {/* 3-scan step tracker */}
+                <div className="flex items-center gap-2 pl-4">
+                  {[1, 2, 3].map(s => (
+                    <div key={s} className="flex items-center gap-1.5">
+                      <div className={`h-6 w-6 rounded-full flex items-center justify-center text-xs font-bold border-2 transition-all ${
+                        enrollStep >= s
+                          ? 'bg-violet-600 border-violet-600 text-white'
+                          : 'border-violet-300 text-violet-400'
+                      }`}>
+                        {enrollStep > s ? '✓' : s}
+                      </div>
+                      {s < 3 && <div className={`h-0.5 w-6 ${enrollStep > s ? 'bg-violet-600' : 'bg-violet-200'}`} />}
+                    </div>
+                  ))}
+                  <span className="text-xs text-violet-600 dark:text-violet-400 ml-1">
+                    {enrollStep < 3 ? `Scan ${enrollStep} of 3…` : 'Last scan…'}
+                  </span>
+                </div>
                 {enrollDeviceId && (
                   <p className="text-xs text-muted-foreground pl-4 font-mono">Device ID: {enrollDeviceId}</p>
                 )}
@@ -1625,15 +1667,17 @@ export default function MembersListPage() {
               </div>
             ) : null}
 
-            {/* New member — guide to register on device first */}
-            {!memberToLink.device_user_id && (
-              <div className="mb-4 p-3 rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 space-y-1.5">
-                <p className="text-xs font-semibold text-amber-800 dark:text-amber-300">No fingerprint registered — enroll on the device first:</p>
-                <ol className="text-xs text-amber-700 dark:text-amber-400 list-decimal list-inside space-y-0.5 pl-1">
-                  <li>On the device: <span className="font-medium">Menu → User Mgmt → New User → enter any ID → scan finger 3 times</span></li>
-                  <li>Ask the member to place their finger on the device — the ID auto-fills below</li>
-                  <li>Click <span className="font-medium">Link</span> to save</li>
-                </ol>
+            {/* New member — start guided registration */}
+            {!memberToLink.device_user_id && !enrollPending && (
+              <div className="mb-4 p-3 rounded-lg bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-700 space-y-3">
+                <p className="text-xs text-muted-foreground">No fingerprint registered. Click the button below — the device will guide the member through 3 finger scans.</p>
+                <button
+                  onClick={startEnroll}
+                  className="w-full flex items-center justify-center gap-2 py-2 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-sm font-medium transition-colors"
+                >
+                  <Fingerprint className="h-4 w-4" />
+                  Start Fingerprint Registration
+                </button>
               </div>
             )}
 
@@ -1678,7 +1722,7 @@ export default function MembersListPage() {
             )}
 
             <div className="flex gap-2">
-              <Button variant="outline" className="flex-1" onClick={() => { setLinkDeviceOpen(false); setMemberToLink(null); setEnrollPending(false); setEnrollDeviceId(null); setUnlinkConfirmOpen(false) }}>
+              <Button variant="outline" className="flex-1" onClick={() => { setLinkDeviceOpen(false); setMemberToLink(null); setEnrollPending(false); setEnrollDeviceId(null); setEnrollStep(0); setEnrollStartedAt(null); setUnlinkConfirmOpen(false) }}>
                 Cancel
               </Button>
               {memberToLink.device_user_id && !unlinkConfirmOpen && (
