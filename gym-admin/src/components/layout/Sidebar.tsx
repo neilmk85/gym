@@ -206,7 +206,7 @@ const NAV_GROUPS: NavGroup[] = [
       { label: 'Notifications', href: '/notifications', icon: <Bell className="h-4 w-4" />,       roles: ['owner', 'reception', 'manager', 'trainer'] },
       { label: 'Audit Logs',    href: '/audit-logs',    icon: <ScrollText className="h-4 w-4" />, roles: ['superadmin'] },
       { label: 'Tax Settings',  href: '/billing/tax-settings', icon: <Settings className="h-4 w-4" />, roles: ['owner'] },
-      { label: 'Settings',      href: '/settings',      icon: <Settings className="h-4 w-4" />,   roles: ['owner', 'reception', 'manager', 'trainer'] },
+      { label: 'My Account',     href: '/settings',      icon: <Settings className="h-4 w-4" />,   roles: ['owner', 'reception', 'manager', 'trainer'] },
     ],
   },
   {
