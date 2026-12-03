@@ -1092,32 +1092,27 @@ export default function SubscriptionsListPage() {
               </button>
             ))}
 
-            {/* Type chips — after Cancelled with clear margin */}
-            <div className="flex items-center gap-2 ml-6 pl-6 border-l border-slate-200 py-2">
+            {/* Type filter — same underline-tab style as status tabs */}
+            <div className="flex items-end gap-0 ml-4 pl-4 border-l border-slate-200">
               {([
-                { value: '' as const,        label: 'All',      count: tmeta(typeCountAll.data),     gradientOff: 'linear-gradient(135deg,#94a3b8,#64748b)',    gradientOn: 'linear-gradient(135deg,#475569,#1e293b)',  glow: 'rgba(100,116,139,0.45)' },
-                { value: 'new' as const,     label: '✦ New',    count: tmeta(typeCountNew.data),     gradientOff: 'linear-gradient(135deg,#34d399,#06b6d4)',    gradientOn: 'linear-gradient(135deg,#059669,#0891b2)',  glow: 'rgba(16,185,129,0.55)'  },
-                { value: 'renewed' as const, label: '↻ Renewed', count: tmeta(typeCountRenewed.data), gradientOff: 'linear-gradient(135deg,#818cf8,#c084fc)',  gradientOn: 'linear-gradient(135deg,#4f46e5,#9333ea)', glow: 'rgba(99,102,241,0.55)'  },
-              ] as { value: 'new' | 'renewed' | ''; label: string; count: number; gradientOff: string; gradientOn: string; glow: string }[]).map(chip => {
+                { value: '' as const,        label: 'All',      count: tmeta(typeCountAll.data)     },
+                { value: 'new' as const,     label: '✦ New',    count: tmeta(typeCountNew.data)     },
+                { value: 'renewed' as const, label: '↻ Renewed', count: tmeta(typeCountRenewed.data) },
+              ] as { value: 'new' | 'renewed' | ''; label: string; count: number }[]).map(chip => {
                 const isActive = typeFilter === chip.value
                 return (
                   <button
                     key={chip.value}
                     type="button"
                     onClick={() => { setTypeFilter(chip.value); setPage(1) }}
-                    style={{
-                      background: isActive ? chip.gradientOn : chip.gradientOff,
-                      color: '#fff',
-                      border: 'none',
-                      boxShadow: isActive ? `0 0 14px 3px ${chip.glow}, 0 2px 6px ${chip.glow}` : '0 1px 3px rgba(0,0,0,0.12)',
-                      transform: isActive ? 'scale(1.07)' : 'scale(1)',
-                      transition: 'all 0.18s ease',
-                      opacity: isActive ? 1 : 0.85,
-                    }}
-                    className="px-4 py-1.5 rounded-full text-sm font-medium whitespace-nowrap hover:opacity-100 flex items-center gap-2 tracking-wide"
+                    className={`flex items-center gap-1.5 px-4 pb-2.5 pt-1 text-sm font-medium whitespace-nowrap border-b-2 -mb-px transition-colors ${
+                      isActive
+                        ? 'border-teal-600 text-teal-700 font-semibold'
+                        : 'border-transparent text-slate-800 hover:text-black hover:border-slate-300'
+                    }`}
                   >
                     {chip.label}
-                    <span className="text-xs font-semibold opacity-90">{chip.count}</span>
+                    <span className={`text-xs font-semibold ${isActive ? 'text-teal-600' : 'text-slate-400'}`}>{chip.count}</span>
                   </button>
                 )
               })}
