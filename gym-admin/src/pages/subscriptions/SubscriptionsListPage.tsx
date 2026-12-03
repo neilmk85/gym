@@ -1069,14 +1069,14 @@ export default function SubscriptionsListPage() {
       {/* Table */}
       <Card className="border-0 shadow-md overflow-hidden">
         <CardContent className="p-0">
-          {/* ── Status Tabs + Filters ── */}
-          <div className="flex items-end gap-0 px-6 border-b border-gray-200 flex-wrap divide-x divide-gray-200">
+          {/* ── Row 1: Status Tabs ── */}
+          <div className="flex items-end gap-0 px-6 border-b border-gray-200 divide-x divide-gray-200">
             {[
-              { value: '',          label: 'All Statuses', count: tmeta(statTotal.data),     countColor: 'text-slate-900',   countColorOn: 'text-teal-600'    },
-              { value: 'active',    label: 'Active',       count: tmeta(statActive.data),    countColor: 'text-emerald-600', countColorOn: 'text-emerald-600' },
-              { value: 'paused',    label: 'Paused',       count: tmeta(statPaused.data),    countColor: 'text-amber-600',   countColorOn: 'text-amber-600'   },
-              { value: 'expired',   label: 'Expired',      count: tmeta(statExpired.data),   countColor: 'text-red-500',     countColorOn: 'text-red-600'     },
-              { value: 'cancelled', label: 'Cancelled',    count: tmeta(statCancelled.data), countColor: 'text-slate-500',   countColorOn: 'text-slate-600'   },
+              { value: '',          label: 'All Statuses', count: tmeta(statTotal.data),     countColor: 'text-slate-900'   },
+              { value: 'active',    label: 'Active',       count: tmeta(statActive.data),    countColor: 'text-emerald-600' },
+              { value: 'paused',    label: 'Paused',       count: tmeta(statPaused.data),    countColor: 'text-amber-600'   },
+              { value: 'expired',   label: 'Expired',      count: tmeta(statExpired.data),   countColor: 'text-red-500'     },
+              { value: 'cancelled', label: 'Cancelled',    count: tmeta(statCancelled.data), countColor: 'text-slate-500'   },
             ].map(tab => (
               <button
                 key={tab.value}
@@ -1092,34 +1092,38 @@ export default function SubscriptionsListPage() {
                 <span className={`text-sm font-bold ${statusFilter === tab.value ? 'text-teal-600' : tab.countColor}`}>{tab.count}</span>
               </button>
             ))}
+          </div>
 
-            {/* Type filter — same underline-tab style as status tabs */}
-            <div className="flex items-end gap-0 ml-2 pl-2 border-l-2 border-gray-300 divide-x divide-gray-200">
+          {/* ── Row 2: Type Sub-tabs + Filters ── */}
+          <div className="flex items-end gap-0 px-6 border-b border-gray-200 bg-gray-50/50">
+            {/* Type sub-tabs */}
+            <div className="flex items-end divide-x divide-gray-200">
               {([
-                { value: '' as const,        label: 'All',       count: tmeta(typeCountAll.data),     countColor: 'text-slate-900',   countColorOn: 'text-teal-600'  },
-                { value: 'new' as const,     label: '✦ New',     count: tmeta(typeCountNew.data),     countColor: 'text-emerald-600', countColorOn: 'text-emerald-600' },
-                { value: 'renewed' as const, label: '↻ Renewed', count: tmeta(typeCountRenewed.data), countColor: 'text-violet-600',  countColorOn: 'text-violet-600'  },
-              ] as { value: 'new' | 'renewed' | ''; label: string; count: number; countColor: string; countColorOn: string }[]).map(chip => {
-                const isActive = typeFilter === chip.value
+                { value: '' as const,        label: 'All',       count: tmeta(typeCountAll.data),     countColor: 'text-slate-700'   },
+                { value: 'new' as const,     label: '✦ New',     count: tmeta(typeCountNew.data),     countColor: 'text-emerald-600' },
+                { value: 'renewed' as const, label: '↻ Renewed', count: tmeta(typeCountRenewed.data), countColor: 'text-violet-600'  },
+              ] as { value: 'new' | 'renewed' | ''; label: string; count: number; countColor: string }[]).map(chip => {
+                const isOn = typeFilter === chip.value
                 return (
                   <button
                     key={chip.value}
                     type="button"
                     onClick={() => { setTypeFilter(chip.value); setPage(1) }}
-                    className={`flex items-center gap-1.5 px-4 pb-2.5 pt-1 text-sm font-medium whitespace-nowrap border-b-2 -mb-px transition-colors ${
-                      isActive
+                    className={`flex items-center gap-1 px-4 pb-2 pt-1 text-xs font-medium whitespace-nowrap border-b-2 -mb-px transition-colors ${
+                      isOn
                         ? 'border-teal-600 text-teal-700 font-semibold'
-                        : 'border-transparent text-slate-800 hover:text-black hover:border-slate-300'
+                        : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300'
                     }`}
                   >
                     {chip.label}
-                    <span className={`text-sm font-bold ${isActive ? 'text-teal-600' : chip.countColor}`}>{chip.count}</span>
+                    <span className={`text-xs font-bold ${isOn ? 'text-teal-600' : chip.countColor}`}>{chip.count}</span>
                   </button>
                 )
               })}
             </div>
 
-            <div className="ml-auto flex items-center gap-2 pl-4">
+            {/* Filters */}
+            <div className="ml-auto pb-1.5 flex items-center gap-2">
               {/* Plan filter */}
               <select
                 value={planId ?? ''}
@@ -1155,7 +1159,7 @@ export default function SubscriptionsListPage() {
                 </select>
               </div>
 
-              {/* Custom date inputs — shown only when preset=custom */}
+              {/* Custom date inputs */}
               {datePreset === 'custom' && (
                 <>
                   <input
