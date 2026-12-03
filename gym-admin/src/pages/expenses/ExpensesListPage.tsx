@@ -264,7 +264,7 @@ export default function ExpensesListPage() {
             className={`flex items-center gap-1.5 px-4 pb-2.5 pt-1 text-sm font-medium border-b-2 -mb-px transition-colors whitespace-nowrap ${
               activeTab === tab
                 ? 'border-teal-600 text-teal-700 font-semibold'
-                : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300'
+                : 'border-transparent text-slate-800 hover:text-black hover:border-slate-300'
             }`}
           >
             {tab === 'expenses' ? <><Receipt className="h-[15px] w-[15px]" />Expenses</> : <><Tag className="h-[15px] w-[15px]" />Categories</>}
