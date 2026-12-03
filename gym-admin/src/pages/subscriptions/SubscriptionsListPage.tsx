@@ -1070,35 +1070,36 @@ export default function SubscriptionsListPage() {
       <Card className="border-0 shadow-md overflow-hidden">
         <CardContent className="p-0">
           {/* ── Status Tabs + Filters ── */}
-          <div className="flex items-center gap-0 px-6 border-b border-gray-200 flex-wrap">
+          <div className="flex items-end gap-0 px-6 border-b border-gray-200 flex-wrap divide-x divide-gray-200">
             {[
-              { value: '',          label: 'All Statuses' },
-              { value: 'active',    label: 'Active' },
-              { value: 'paused',    label: 'Paused' },
-              { value: 'expired',   label: 'Expired' },
-              { value: 'cancelled', label: 'Cancelled' },
+              { value: '',          label: 'All Statuses', count: tmeta(statTotal.data),     countColor: 'text-slate-900',   countColorOn: 'text-teal-600'    },
+              { value: 'active',    label: 'Active',       count: tmeta(statActive.data),    countColor: 'text-emerald-600', countColorOn: 'text-emerald-600' },
+              { value: 'paused',    label: 'Paused',       count: tmeta(statPaused.data),    countColor: 'text-amber-600',   countColorOn: 'text-amber-600'   },
+              { value: 'expired',   label: 'Expired',      count: tmeta(statExpired.data),   countColor: 'text-red-500',     countColorOn: 'text-red-600'     },
+              { value: 'cancelled', label: 'Cancelled',    count: tmeta(statCancelled.data), countColor: 'text-slate-500',   countColorOn: 'text-slate-600'   },
             ].map(tab => (
               <button
                 key={tab.value}
                 type="button"
                 onClick={() => { setStatusFilter(tab.value); setPage(1) }}
-                className={`px-4 pb-2.5 pt-1 text-sm font-medium whitespace-nowrap border-b-2 -mb-px transition-colors ${
+                className={`flex items-center gap-1.5 px-4 pb-2.5 pt-1 text-sm font-medium whitespace-nowrap border-b-2 -mb-px transition-colors ${
                   statusFilter === tab.value
                     ? 'border-teal-600 text-teal-700 font-semibold'
                     : 'border-transparent text-slate-800 hover:text-black hover:border-slate-300'
                 }`}
               >
                 {tab.label}
+                <span className={`text-sm font-bold ${statusFilter === tab.value ? tab.countColorOn : tab.countColor}`}>{tab.count}</span>
               </button>
             ))}
 
             {/* Type filter — same underline-tab style as status tabs */}
-            <div className="flex items-end gap-0 ml-4 pl-4 border-l border-slate-200">
+            <div className="flex items-end gap-0 ml-2 pl-2 border-l-2 border-gray-300 divide-x divide-gray-200">
               {([
-                { value: '' as const,        label: 'All',      count: tmeta(typeCountAll.data)     },
-                { value: 'new' as const,     label: '✦ New',    count: tmeta(typeCountNew.data)     },
-                { value: 'renewed' as const, label: '↻ Renewed', count: tmeta(typeCountRenewed.data) },
-              ] as { value: 'new' | 'renewed' | ''; label: string; count: number }[]).map(chip => {
+                { value: '' as const,        label: 'All',       count: tmeta(typeCountAll.data),     countColor: 'text-slate-900',   countColorOn: 'text-teal-600'  },
+                { value: 'new' as const,     label: '✦ New',     count: tmeta(typeCountNew.data),     countColor: 'text-emerald-600', countColorOn: 'text-emerald-600' },
+                { value: 'renewed' as const, label: '↻ Renewed', count: tmeta(typeCountRenewed.data), countColor: 'text-violet-600',  countColorOn: 'text-violet-600'  },
+              ] as { value: 'new' | 'renewed' | ''; label: string; count: number; countColor: string; countColorOn: string }[]).map(chip => {
                 const isActive = typeFilter === chip.value
                 return (
                   <button
@@ -1112,7 +1113,7 @@ export default function SubscriptionsListPage() {
                     }`}
                   >
                     {chip.label}
-                    <span className={`text-xs font-semibold ${isActive ? 'text-teal-600' : 'text-slate-400'}`}>{chip.count}</span>
+                    <span className={`text-sm font-bold ${isActive ? chip.countColorOn : chip.countColor}`}>{chip.count}</span>
                   </button>
                 )
               })}

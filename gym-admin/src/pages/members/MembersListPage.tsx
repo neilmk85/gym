@@ -1010,7 +1010,7 @@ export default function MembersListPage() {
             <CardContent className="p-0">
               {/* ── Toolbar ── */}
               <div className="flex items-end gap-0 px-4 border-b border-gray-200">
-                <div className="flex items-end gap-0">
+                <div className="flex items-end gap-0 divide-x divide-gray-200">
                 {([
                   { value: '',        label: 'All',     count: statTotal,   countColor: 'text-slate-900',   countColorOn: 'text-teal-600'    },
                   { value: 'active',  label: 'Active',  count: statActive,  countColor: 'text-emerald-600', countColorOn: 'text-emerald-600' },
