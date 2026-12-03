@@ -486,7 +486,7 @@ export default function EnquiriesPage() {
                   <tr className="bg-white">
                     <td colSpan={9} className="px-4 pt-2.5 pb-4">
                       <div className="flex items-center gap-3 flex-wrap">
-                        <div className="flex items-center gap-1 flex-wrap flex-1">
+                        <div className="flex items-end gap-0 border-b border-gray-200 flex-1">
                           {tabs.map(tab => {
                             const count = tab.value === '' ? allEnquiries.length : countByStatus(tab.value)
                             const isActive = activeTab === tab.value
@@ -494,15 +494,13 @@ export default function EnquiriesPage() {
                               <button
                                 key={tab.value}
                                 onClick={() => setActiveTab(tab.value)}
-                                className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-sm font-normal tracking-wide transition-all duration-150 ${
-                                  isActive ? 'border border-primary text-primary' : 'text-gray-500 hover:text-gray-800 hover:bg-black/5'
+                                className={`inline-flex items-center gap-1.5 px-4 pb-2 pt-1 text-sm font-medium border-b-2 -mb-px transition-colors whitespace-nowrap ${
+                                  isActive ? 'border-teal-600 text-teal-700 font-semibold' : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300'
                                 }`}
                               >
                                 {tab.label}
                                 {!isLoading && (
-                                  <span className={`min-w-[20px] text-center rounded-full text-[11px] font-semibold px-1.5 py-0.5 ${
-                                    isActive ? 'bg-primary/15 text-primary' : 'bg-black/8 text-gray-500'
-                                  }`}>
+                                  <span className={`text-[11px] font-semibold ${isActive ? 'text-teal-600' : 'text-slate-400'}`}>
                                     {count}
                                   </span>
                                 )}

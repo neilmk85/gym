@@ -746,19 +746,19 @@ export default function SettingsPage() {
       <PageHeader title="Settings" subtitle="Manage your account and preferences" />
 
       {/* Tab bar */}
-      <div className="flex gap-1 border-b mb-6">
+      <div className="flex gap-0 border-b border-gray-200 mb-6">
         {visibleTabs.map(({ id, label, icon: Icon }) => (
           <button
             key={id}
             onClick={() => setActiveTab(id)}
             className={cn(
-              'flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors',
+              'flex items-center gap-1.5 px-4 pb-2.5 pt-1 text-sm font-medium border-b-2 -mb-px transition-colors whitespace-nowrap',
               activeTab === id
-                ? 'border-primary text-primary'
-                : 'border-transparent text-muted-foreground hover:text-foreground hover:border-border',
+                ? 'border-teal-600 text-teal-700 font-semibold'
+                : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300',
             )}
           >
-            <Icon className="h-4 w-4" />
+            <Icon className="h-[15px] w-[15px]" />
             {label}
           </button>
         ))}

@@ -256,22 +256,18 @@ export default function ExpensesListPage() {
       />
 
       {/* ── Tabs ── */}
-      <div className="flex gap-1 mb-5 border-b border-border">
+      <div className="flex gap-0 mb-5 border-b border-gray-200">
         {(['expenses', 'categories'] as const).map((tab) => (
           <button
             key={tab}
             onClick={() => setActiveTab(tab)}
-            className={`px-5 py-2.5 text-sm font-medium capitalize transition-colors border-b-2 -mb-px ${
+            className={`flex items-center gap-1.5 px-4 pb-2.5 pt-1 text-sm font-medium border-b-2 -mb-px transition-colors whitespace-nowrap ${
               activeTab === tab
-                ? 'border-sky-600 text-sky-700'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
+                ? 'border-teal-600 text-teal-700 font-semibold'
+                : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300'
             }`}
           >
-            {tab === 'expenses' ? (
-              <span className="flex items-center gap-2"><Receipt className="h-4 w-4" />Expenses</span>
-            ) : (
-              <span className="flex items-center gap-2"><Tag className="h-4 w-4" />Categories</span>
-            )}
+            {tab === 'expenses' ? <><Receipt className="h-[15px] w-[15px]" />Expenses</> : <><Tag className="h-[15px] w-[15px]" />Categories</>}
           </button>
         ))}
       </div>

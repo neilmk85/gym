@@ -1990,15 +1990,15 @@ export default function ReportsPage() {
         ) : undefined}
       />
 
-      <div className="flex border-b border-border mb-6">
+      <div className="flex gap-0 border-b border-gray-200 mb-6">
         {TABS.map(tab => (
           <button
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
-            className={`flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors ${
+            className={`flex items-center gap-1.5 px-4 pb-2.5 pt-1 text-sm font-medium border-b-2 -mb-px transition-colors whitespace-nowrap ${
               activeTab === tab.id
-                ? 'border-[#00B4D8] text-[#007a99]'
-                : 'border-transparent text-slate-500 hover:text-slate-700'
+                ? 'border-teal-600 text-teal-700 font-semibold'
+                : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300'
             }`}
           >
             {tab.icon}
