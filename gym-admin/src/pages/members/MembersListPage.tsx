@@ -991,10 +991,10 @@ export default function MembersListPage() {
               {t.icon}
               {t.label}
               {t.count !== null && (
-                <span className={`text-[11px] font-semibold ml-0.5 ${
+                <span className={`text-sm font-bold ml-0.5 ${
                   isActive
                     ? t.alertCount ? 'text-red-500' : 'text-teal-600'
-                    : 'text-slate-400'
+                    : 'text-slate-500'
                 }`}>
                   {t.count}
                 </span>
@@ -1029,7 +1029,7 @@ export default function MembersListPage() {
                       }`}
                     >
                       {tab.label}
-                      <span className={`text-xs font-semibold ${isSelected ? 'text-teal-600' : 'text-slate-400'}`}>
+                      <span className={`text-sm font-bold ${isSelected ? 'text-teal-600' : 'text-slate-500'}`}>
                         {tab.count}
                       </span>
                     </button>
