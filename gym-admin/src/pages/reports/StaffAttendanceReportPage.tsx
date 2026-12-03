@@ -49,7 +49,9 @@ function pctBg(pct: number) {
   return 'bg-red-400'
 }
 
-const DONUT_COLORS = ['#10b981', '#ef4444', '#f59e0b', '#6366f1', '#94a3b8']
+const PRESENT_COLOR = '#0d9488'
+const ABSENT_COLOR  = '#cbd5e1'
+const DONUT_COLORS  = [PRESENT_COLOR, ABSENT_COLOR]
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
@@ -276,44 +278,51 @@ export default function StaffAttendanceReportPage() {
         <div className="grid grid-cols-3 gap-4 mb-6">
 
           {/* Bar: Present vs Absent */}
-          <Card className="col-span-2 border-0 shadow-md">
-            <CardContent className="p-4">
-              <p className="text-sm font-semibold text-slate-700 mb-3">Attendance — Present vs Absent</p>
-              <ResponsiveContainer width="100%" height={220}>
-                <BarChart data={barData} margin={{ top: 0, right: 8, left: -20, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-                  <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-                  <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
-                  <Tooltip />
-                  <Legend iconSize={10} wrapperStyle={{ fontSize: 12 }} />
-                  <Bar dataKey="Present" fill="#10b981" radius={[3, 3, 0, 0]} />
-                  <Bar dataKey="Absent"  fill="#f87171" radius={[3, 3, 0, 0]} />
+          <Card className="col-span-2 border-0 shadow-sm bg-white">
+            <CardContent className="p-5">
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-4">Attendance — Present vs Absent</p>
+              <ResponsiveContainer width="100%" height={200}>
+                <BarChart data={barData} margin={{ top: 0, right: 4, left: -24, bottom: 0 }} barCategoryGap="30%">
+                  <CartesianGrid strokeDasharray="2 4" stroke="#f1f5f9" vertical={false} />
+                  <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
+                  <YAxis tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} allowDecimals={false} />
+                  <Tooltip
+                    contentStyle={{ border: 'none', borderRadius: 8, boxShadow: '0 4px 16px rgba(0,0,0,0.08)', fontSize: 12 }}
+                    cursor={{ fill: '#f8fafc' }}
+                  />
+                  <Legend iconSize={8} iconType="circle" wrapperStyle={{ fontSize: 12, paddingTop: 8, color: '#64748b' }} />
+                  <Bar dataKey="Present" fill={PRESENT_COLOR} radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="Absent"  fill={ABSENT_COLOR}  radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </CardContent>
           </Card>
 
           {/* Donut: overall split */}
-          <Card className="border-0 shadow-md">
-            <CardContent className="p-4">
-              <p className="text-sm font-semibold text-slate-700 mb-3">Overall Breakdown</p>
-              <ResponsiveContainer width="100%" height={160}>
+          <Card className="border-0 shadow-sm bg-white">
+            <CardContent className="p-5">
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-4">Overall Breakdown</p>
+              <ResponsiveContainer width="100%" height={140}>
                 <PieChart>
-                  <Pie data={donutData} cx="50%" cy="50%" innerRadius={45} outerRadius={70}
-                    dataKey="value" paddingAngle={2}>
+                  <Pie data={donutData} cx="50%" cy="50%" innerRadius={42} outerRadius={64}
+                    dataKey="value" paddingAngle={3} strokeWidth={0}>
                     {donutData.map((_, i) => (
                       <Cell key={i} fill={DONUT_COLORS[i]} />
                     ))}
                   </Pie>
-                  <Tooltip formatter={(v) => `${v} days`} />
+                  <Tooltip contentStyle={{ border: 'none', borderRadius: 8, boxShadow: '0 4px 16px rgba(0,0,0,0.08)', fontSize: 12 }} formatter={(v) => `${v} days`} />
                 </PieChart>
               </ResponsiveContainer>
-              <div className="flex flex-col gap-1 mt-1">
+              <div className="flex flex-col gap-2 mt-2">
                 {donutData.map((d, i) => (
-                  <div key={d.name} className="flex items-center gap-2 text-xs text-slate-600">
-                    <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ background: DONUT_COLORS[i] }} />
-                    {d.name}: <span className="font-semibold">{d.value}d</span>
-                    <span className="text-slate-400">({totalDays ? Math.round(d.value / totalDays * 100) : 0}%)</span>
+                  <div key={d.name} className="flex items-center justify-between text-xs text-slate-600">
+                    <div className="flex items-center gap-2">
+                      <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ background: DONUT_COLORS[i] }} />
+                      <span className="text-slate-500">{d.name}</span>
+                    </div>
+                    <span className="font-semibold tabular-nums">
+                      {d.value}d <span className="text-slate-400 font-normal">({totalDays ? Math.round(d.value / totalDays * 100) : 0}%)</span>
+                    </span>
                   </div>
                 ))}
               </div>
@@ -322,18 +331,18 @@ export default function StaffAttendanceReportPage() {
 
           {/* Bar: Salary earned vs base */}
           {salaryBar.length > 0 && (
-            <Card className="col-span-3 border-0 shadow-md">
-              <CardContent className="p-4">
-                <p className="text-sm font-semibold text-slate-700 mb-3">Salary — Base vs Earned</p>
-                <ResponsiveContainer width="100%" height={200}>
-                  <BarChart data={salaryBar} margin={{ top: 0, right: 8, left: 10, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-                    <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-                    <YAxis tick={{ fontSize: 11 }} tickFormatter={v => `₹${(v/1000).toFixed(0)}k`} />
-                    <Tooltip formatter={(v: number) => fmtCurrency(v)} />
-                    <Legend iconSize={10} wrapperStyle={{ fontSize: 12 }} />
-                    <Bar dataKey="Base Salary"   fill="#94a3b8" radius={[3, 3, 0, 0]} />
-                    <Bar dataKey="Earned Salary" fill="#0d9488" radius={[3, 3, 0, 0]} />
+            <Card className="col-span-3 border-0 shadow-sm bg-white">
+              <CardContent className="p-5">
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-4">Salary — Base vs Earned</p>
+                <ResponsiveContainer width="100%" height={180}>
+                  <BarChart data={salaryBar} margin={{ top: 0, right: 8, left: 20, bottom: 0 }} barCategoryGap="30%">
+                    <CartesianGrid strokeDasharray="2 4" stroke="#f1f5f9" vertical={false} />
+                    <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
+                    <YAxis tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} tickFormatter={v => `₹${(v/1000).toFixed(0)}k`} />
+                    <Tooltip contentStyle={{ border: 'none', borderRadius: 8, boxShadow: '0 4px 16px rgba(0,0,0,0.08)', fontSize: 12 }} formatter={(v: number) => fmtCurrency(v)} cursor={{ fill: '#f8fafc' }} />
+                    <Legend iconSize={8} iconType="circle" wrapperStyle={{ fontSize: 12, paddingTop: 8, color: '#64748b' }} />
+                    <Bar dataKey="Base Salary"   fill="#e2e8f0" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="Earned Salary" fill={PRESENT_COLOR} radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </CardContent>
@@ -377,8 +386,8 @@ export default function StaffAttendanceReportPage() {
                         </td>
                         <td className="px-4 py-3 text-slate-600 capitalize">{row.role}</td>
                         <td className="px-4 py-3 text-center">{row.expected_days}</td>
-                        <td className="px-4 py-3 text-center font-semibold text-emerald-600">{row.present_days}</td>
-                        <td className="px-4 py-3 text-center font-semibold text-red-500">{row.absent_days}</td>
+                        <td className="px-4 py-3 text-center font-semibold text-teal-700">{row.present_days}</td>
+                        <td className="px-4 py-3 text-center text-slate-500">{row.absent_days}</td>
                         <td className="px-4 py-3 text-center text-slate-600">{row.hours_worked.toFixed(1)}h</td>
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-2">
@@ -414,8 +423,8 @@ export default function StaffAttendanceReportPage() {
                   <tr className="bg-slate-50 border-t-2 border-slate-200">
                     <td className="px-4 py-3 font-semibold text-slate-700" colSpan={2}>Totals</td>
                     <td className="px-4 py-3 text-center font-semibold">{enriched.reduce((s,r) => s + r.expected_days, 0)}</td>
-                    <td className="px-4 py-3 text-center font-semibold text-emerald-600">{totalPresent}</td>
-                    <td className="px-4 py-3 text-center font-semibold text-red-500">{totalAbsent}</td>
+                    <td className="px-4 py-3 text-center font-semibold text-teal-700">{totalPresent}</td>
+                    <td className="px-4 py-3 text-center text-slate-500">{totalAbsent}</td>
                     <td className="px-4 py-3 text-center font-semibold">{enriched.reduce((s,r) => s + r.hours_worked, 0).toFixed(1)}h</td>
                     <td className="px-4 py-3 font-bold text-teal-700">{avgPct}% avg</td>
                     <td className="px-4 py-3 text-right font-semibold">{fmtCurrency(totalBase)}</td>
