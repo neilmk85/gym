@@ -1089,7 +1089,7 @@ export default function SubscriptionsListPage() {
                 }`}
               >
                 {tab.label}
-                <span className={`text-sm font-bold ${statusFilter === tab.value ? tab.countColorOn : tab.countColor}`}>{tab.count}</span>
+                <span className={`text-sm font-bold ${statusFilter === tab.value ? 'text-teal-600' : tab.countColor}`}>{tab.count}</span>
               </button>
             ))}
 
@@ -1113,7 +1113,7 @@ export default function SubscriptionsListPage() {
                     }`}
                   >
                     {chip.label}
-                    <span className={`text-sm font-bold ${isActive ? chip.countColorOn : chip.countColor}`}>{chip.count}</span>
+                    <span className={`text-sm font-bold ${isActive ? 'text-teal-600' : chip.countColor}`}>{chip.count}</span>
                   </button>
                 )
               })}

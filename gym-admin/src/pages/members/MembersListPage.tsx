@@ -1029,7 +1029,7 @@ export default function MembersListPage() {
                       }`}
                     >
                       {tab.label}
-                      <span className={`text-sm font-bold ${isSelected ? tab.countColorOn : tab.countColor}`}>
+                      <span className={`text-sm font-bold ${isSelected ? 'text-teal-600' : tab.countColor}`}>
                         {tab.count}
                       </span>
                     </button>
