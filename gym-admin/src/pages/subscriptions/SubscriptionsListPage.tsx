@@ -1117,6 +1117,7 @@ export default function SubscriptionsListPage() {
                     className="px-4 py-1.5 rounded-full text-sm font-medium whitespace-nowrap hover:opacity-100 flex items-center gap-2 tracking-wide"
                   >
                     {chip.label}
+                    <span className="text-xs font-semibold opacity-90">{chip.count}</span>
                   </button>
                 )
               })}
