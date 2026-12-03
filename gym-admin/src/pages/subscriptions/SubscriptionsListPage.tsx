@@ -1114,7 +1114,11 @@ export default function SubscriptionsListPage() {
               Report
             </Button>
             {canManage && (
-              <Button onClick={() => navigate('/memberships/new')}>
+              <Button
+                onClick={() => navigate('/memberships/new')}
+                className="border-0 text-white"
+                style={{ background: 'linear-gradient(135deg, #0096b4 0%, #007a99 100%)', boxShadow: '0 2px 8px rgba(0,150,180,0.35)' }}
+              >
                 <Plus className="h-4 w-4" />
                 New Membership
               </Button>
