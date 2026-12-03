@@ -971,22 +971,24 @@ export default function MembersListPage() {
 
       {/* ── View selector ── */}
       <div className="mb-5 pb-2">
-      <div className="inline-flex items-end border-b border-gray-200 gap-0 divide-x divide-gray-200">
+      <div className="inline-flex items-end border-b border-gray-200 gap-0">
         {([
           { key: 'members',    icon: <Users    className="h-[15px] w-[15px]" />, label: 'All Members',       count: total > 0 ? total : null,                      alertCount: false },
           { key: 'expiry',     icon: <Bell     className={`h-[15px] w-[15px] ${criticalSubs.length > 0 && activeTab === 'expiry' ? 'animate-[wiggle_1s_ease-in-out_infinite]' : ''}`} />, label: 'Expiry Alerts', count: expiringSubs.length > 0 ? expiringSubs.length : null, alertCount: criticalSubs.length > 0 },
           { key: 'batch',      icon: <Clock    className="h-[15px] w-[15px]" />, label: 'By Batch Time',     count: null,                                          alertCount: false },
           { key: 'attendance', icon: <BarChart3 className="h-[15px] w-[15px]" />,label: 'Attendance',        count: null,                                          alertCount: false },
-        ] as const).map(t => {
+        ] as const).map((t, i) => {
           const isActive = activeTab === t.key
           return (
             <button
               key={t.key}
               onClick={() => setActiveTab(t.key)}
               className={`flex items-center gap-1.5 px-4 pb-2.5 pt-1 text-sm font-medium border-b-2 -mb-px transition-all duration-150 focus:outline-none whitespace-nowrap ${
+                i > 0 ? 'border-l border-l-gray-200' : ''
+              } ${
                 isActive
-                  ? 'border-teal-600 text-teal-700 font-semibold'
-                  : 'border-transparent text-slate-800 hover:text-black hover:border-slate-300'
+                  ? 'border-b-teal-600 text-teal-700 font-semibold'
+                  : 'border-b-transparent text-slate-800 hover:text-black hover:border-b-slate-300'
               }`}
             >
               {t.icon}
