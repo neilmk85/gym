@@ -1006,29 +1006,31 @@ export default function MembersListPage() {
             <CardContent className="p-0">
               {/* ── Toolbar ── */}
               <div className="flex items-center gap-2 px-4 py-2.5 border-b border-border/60">
+                <div className="flex items-center divide-x divide-gray-200">
                 {([
-                  { value: '',        label: 'All',     count: statTotal,   dot: 'bg-slate-400',   chip: 'bg-slate-100 text-slate-700 border-slate-200',       chipOn: 'bg-slate-800 text-white border-slate-800'    },
-                  { value: 'active',  label: 'Active',  count: statActive,  dot: 'bg-emerald-500', chip: 'bg-emerald-50 text-emerald-700 border-emerald-200',   chipOn: 'bg-emerald-600 text-white border-emerald-600' },
-                  { value: 'frozen',  label: 'Frozen',  count: statFrozen,  dot: 'bg-sky-400',     chip: 'bg-sky-50 text-sky-700 border-sky-200',              chipOn: 'bg-sky-600 text-white border-sky-600'         },
-                  { value: 'expired', label: 'Expired', count: statExpired, dot: 'bg-red-400',     chip: 'bg-red-50 text-red-700 border-red-200',              chipOn: 'bg-red-600 text-white border-red-600'         },
+                  { value: '',        label: 'All',     count: statTotal,   dot: 'bg-slate-400',   textActive: 'text-slate-800',   textInactive: 'text-slate-600'   },
+                  { value: 'active',  label: 'Active',  count: statActive,  dot: 'bg-emerald-500', textActive: 'text-emerald-700', textInactive: 'text-emerald-600' },
+                  { value: 'frozen',  label: 'Frozen',  count: statFrozen,  dot: 'bg-sky-400',     textActive: 'text-sky-700',     textInactive: 'text-sky-600'     },
+                  { value: 'expired', label: 'Expired', count: statExpired, dot: 'bg-red-400',     textActive: 'text-red-700',     textInactive: 'text-red-500'     },
                 ] as const).map(tab => {
                   const isSelected = status === tab.value
                   return (
                     <button
                       key={tab.value}
                       onClick={() => { setStatus(tab.value); setPage(1); setPlanId(undefined) }}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all duration-150 ${
-                        isSelected ? tab.chipOn : tab.chip + ' hover:opacity-80'
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold transition-all duration-150 hover:opacity-80 ${
+                        isSelected ? tab.textActive + ' font-bold' : tab.textInactive
                       }`}
                     >
-                      <span className={`h-1.5 w-1.5 rounded-full ${isSelected ? 'bg-white' : tab.dot}`} />
+                      <span className={`h-1.5 w-1.5 rounded-full ${tab.dot}`} />
                       {tab.label}
-                      <span className={`font-bold ${isSelected ? 'opacity-90' : 'opacity-70'}`}>
+                      <span className={`font-bold ${tab.value === '' ? 'text-black' : ''}`}>
                         {tab.count}
                       </span>
                     </button>
                   )
                 })}
+                </div>
                 <div className="ml-auto flex items-center gap-3 pl-4">
                   <select
                     value={planId ?? ''}
