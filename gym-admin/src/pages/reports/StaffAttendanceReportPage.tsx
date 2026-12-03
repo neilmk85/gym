@@ -225,33 +225,25 @@ export default function StaffAttendanceReportPage() {
 
       {/* ── Filters ── */}
       <div className="flex items-center gap-3 mb-6 flex-wrap">
-        {/* Period preset tabs */}
-        <div className="inline-flex items-end border-b border-gray-200 gap-0">
-          {PRESETS.map((p, i) => (
-            <button
-              key={p.id}
-              onClick={() => setPreset(p.id)}
-              className={`px-4 pb-2 pt-1 text-sm font-medium border-b-2 -mb-px whitespace-nowrap transition-colors ${
-                i > 0 ? 'border-l border-l-gray-200' : ''
-              } ${
-                preset === p.id
-                  ? 'border-b-teal-600 text-teal-700 font-semibold'
-                  : 'border-b-transparent text-slate-700 hover:text-black hover:border-b-slate-300'
-              }`}
-            >
-              {p.label}
-            </button>
+        {/* Period preset dropdown */}
+        <select
+          value={preset}
+          onChange={e => setPreset(e.target.value as Preset)}
+          className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700 focus:outline-none focus:ring-1 focus:ring-teal-400"
+        >
+          {PRESETS.map(p => (
+            <option key={p.id} value={p.id}>{p.label}</option>
           ))}
-        </div>
+        </select>
 
         {/* Custom date inputs */}
         {preset === 'custom' && (
           <div className="flex items-center gap-2">
             <input type="date" value={customFrom} onChange={e => setCustomFrom(e.target.value)}
-              className="h-8 rounded-md border border-slate-200 bg-white px-2 text-xs text-slate-600 focus:outline-none focus:ring-1 focus:ring-teal-400" />
+              className="h-9 rounded-md border border-slate-200 bg-white px-2 text-sm text-slate-600 focus:outline-none focus:ring-1 focus:ring-teal-400" />
             <span className="text-xs text-slate-400">→</span>
             <input type="date" value={customTo} onChange={e => setCustomTo(e.target.value)}
-              className="h-8 rounded-md border border-slate-200 bg-white px-2 text-xs text-slate-600 focus:outline-none focus:ring-1 focus:ring-teal-400" />
+              className="h-9 rounded-md border border-slate-200 bg-white px-2 text-sm text-slate-600 focus:outline-none focus:ring-1 focus:ring-teal-400" />
           </div>
         )}
 
