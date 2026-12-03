@@ -970,7 +970,8 @@ export default function MembersListPage() {
       )}
 
       {/* ── View selector ── */}
-      <div className="flex items-end pb-4 mb-5 gap-0">
+      <div className="mb-5 pb-2">
+      <div className="inline-flex items-end border-b border-gray-200 gap-0 divide-x divide-gray-200">
         {([
           { key: 'members',    icon: <Users    className="h-[15px] w-[15px]" />, label: 'All Members',       count: total > 0 ? total : null,                      alertCount: false },
           { key: 'expiry',     icon: <Bell     className={`h-[15px] w-[15px] ${criticalSubs.length > 0 && activeTab === 'expiry' ? 'animate-[wiggle_1s_ease-in-out_infinite]' : ''}`} />, label: 'Expiry Alerts', count: expiringSubs.length > 0 ? expiringSubs.length : null, alertCount: criticalSubs.length > 0 },
@@ -982,7 +983,7 @@ export default function MembersListPage() {
             <button
               key={t.key}
               onClick={() => setActiveTab(t.key)}
-              className={`flex items-center gap-1.5 px-4 py-1.5 text-sm font-medium border-b-2 transition-all duration-150 focus:outline-none whitespace-nowrap ${
+              className={`flex items-center gap-1.5 px-4 pb-2.5 pt-1 text-sm font-medium border-b-2 -mb-px transition-all duration-150 focus:outline-none whitespace-nowrap ${
                 isActive
                   ? 'border-teal-600 text-teal-700 font-semibold'
                   : 'border-transparent text-slate-800 hover:text-black hover:border-slate-300'
@@ -1002,6 +1003,7 @@ export default function MembersListPage() {
             </button>
           )
         })}
+      </div>
       </div>
 
       {/* ── Tab: All Members ── */}

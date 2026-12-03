@@ -1067,28 +1067,30 @@ export default function SubscriptionsListPage() {
       />
 
       {/* ── Status Tabs — outside card, like Members page ── */}
-      <div className="flex items-end pb-4 mb-5 gap-0 divide-x divide-gray-200">
-        {[
-          { value: '',          label: 'All Statuses', count: tmeta(statTotal.data),     countColor: 'text-slate-900'   },
-          { value: 'active',    label: 'Active',       count: tmeta(statActive.data),    countColor: 'text-emerald-600' },
-          { value: 'paused',    label: 'Paused',       count: tmeta(statPaused.data),    countColor: 'text-amber-600'   },
-          { value: 'expired',   label: 'Expired',      count: tmeta(statExpired.data),   countColor: 'text-red-500'     },
-          { value: 'cancelled', label: 'Cancelled',    count: tmeta(statCancelled.data), countColor: 'text-slate-500'   },
-        ].map(tab => (
-          <button
-            key={tab.value}
-            type="button"
-            onClick={() => { setStatusFilter(tab.value); setPage(1) }}
-            className={`flex items-center gap-1.5 px-4 py-1.5 text-sm font-medium whitespace-nowrap border-b-2 transition-colors ${
-              statusFilter === tab.value
-                ? 'border-teal-600 text-teal-700 font-semibold'
-                : 'border-transparent text-slate-800 hover:text-black hover:border-slate-300'
-            }`}
-          >
-            {tab.label}
-            <span className={`text-sm font-bold ${statusFilter === tab.value ? 'text-teal-600' : tab.countColor}`}>{tab.count}</span>
-          </button>
-        ))}
+      <div className="mb-5 pb-2">
+        <div className="inline-flex items-end border-b border-gray-200 gap-0 divide-x divide-gray-200">
+          {[
+            { value: '',          label: 'All Statuses', count: tmeta(statTotal.data),     countColor: 'text-slate-900'   },
+            { value: 'active',    label: 'Active',       count: tmeta(statActive.data),    countColor: 'text-emerald-600' },
+            { value: 'paused',    label: 'Paused',       count: tmeta(statPaused.data),    countColor: 'text-amber-600'   },
+            { value: 'expired',   label: 'Expired',      count: tmeta(statExpired.data),   countColor: 'text-red-500'     },
+            { value: 'cancelled', label: 'Cancelled',    count: tmeta(statCancelled.data), countColor: 'text-slate-500'   },
+          ].map(tab => (
+            <button
+              key={tab.value}
+              type="button"
+              onClick={() => { setStatusFilter(tab.value); setPage(1) }}
+              className={`flex items-center gap-1.5 px-4 pb-2.5 pt-1 text-sm font-medium whitespace-nowrap border-b-2 -mb-px transition-colors ${
+                statusFilter === tab.value
+                  ? 'border-teal-600 text-teal-700 font-semibold'
+                  : 'border-transparent text-slate-800 hover:text-black hover:border-slate-300'
+              }`}
+            >
+              {tab.label}
+              <span className={`text-sm font-bold ${statusFilter === tab.value ? 'text-teal-600' : tab.countColor}`}>{tab.count}</span>
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Table */}
