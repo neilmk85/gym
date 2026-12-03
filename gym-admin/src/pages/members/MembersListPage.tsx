@@ -505,6 +505,15 @@ export default function MembersListPage() {
   const { data: statsFrozenData }  = useQuery({ queryKey: ['members', 'stats', 'frozen'],  queryFn: () => membersApi.list({ page: 1, per_page: 1, status: 'frozen' }),  staleTime: 30000 })
   const { data: statsExpiredData } = useQuery({ queryKey: ['members', 'stats', 'expired'], queryFn: () => membersApi.list({ page: 1, per_page: 1, status: 'expired' }), staleTime: 30000 })
 
+  // New this month — members whose joined_date falls in the current calendar month
+  const monthStart = new Date(); monthStart.setDate(1)
+  const monthStartStr = monthStart.toISOString().slice(0, 10)
+  const { data: statsNewMonthData } = useQuery({
+    queryKey: ['members', 'stats', 'new-this-month', monthStartStr],
+    queryFn: () => membersApi.list({ page: 1, per_page: 1, joined_from: monthStartStr }),
+    staleTime: 30000,
+  })
+
   // Expiring soon query — active subs ending within the selected window
   const today = new Date()
   const todayStr = today.toISOString().slice(0, 10)
@@ -539,10 +548,11 @@ export default function MembersListPage() {
                     : expiryWindow === 15 ? [...criticalSubs, ...warningSubs]
                     : expiringSubs  // 30, 60, custom — all returned by the filtered query
 
-  const statTotal   = (statsTotalData   as { meta?: { total?: number } })?.meta?.total ?? 0
-  const statActive  = (statsActiveData  as { meta?: { total?: number } })?.meta?.total ?? 0
-  const statFrozen  = (statsFrozenData  as { meta?: { total?: number } })?.meta?.total ?? 0
-  const statExpired = (statsExpiredData as { meta?: { total?: number } })?.meta?.total ?? 0
+  const statTotal    = (statsTotalData    as { meta?: { total?: number } })?.meta?.total ?? 0
+  const statActive   = (statsActiveData   as { meta?: { total?: number } })?.meta?.total ?? 0
+  const statFrozen   = (statsFrozenData   as { meta?: { total?: number } })?.meta?.total ?? 0
+  const statExpired  = (statsExpiredData  as { meta?: { total?: number } })?.meta?.total ?? 0
+  const statNewMonth = (statsNewMonthData as { meta?: { total?: number } })?.meta?.total ?? '—'
 
   const members = (data as { members?: Member[] })?.members ?? []
   const meta = (data as { meta?: { total?: number; per_page?: number } })?.meta
@@ -920,7 +930,7 @@ export default function MembersListPage() {
           { label: 'Active',         value: statActive,  sub: 'currently active' },
           { label: 'Frozen',         value: statFrozen,  sub: 'on hold'          },
           { label: 'Expired',        value: statExpired, sub: 'needs renewal'    },
-          { label: 'New This Month', value: '—',         sub: 'recent sign-ups'  },
+          { label: 'New This Month', value: statNewMonth, sub: 'recent sign-ups'  },
         ]}
         actions={
           <div className="flex items-center gap-2">
