@@ -32,8 +32,9 @@ import { InvoiceModal } from '@/components/shared/InvoiceModal'
 import {
   Plus, Pause, Play, X, ArrowUpCircle, CalendarPlus,
   CreditCard, ChevronDown, ChevronUp, Repeat, RefreshCw,
-  TrendingUp, Calendar, Ban, LayoutList, Mail, Phone, FileText,
+  TrendingUp, Calendar, Ban, LayoutList, Mail, Phone, FileText, Download,
 } from 'lucide-react'
+import * as XLSX from 'xlsx'
 
 const PER_PAGE = 20
 
@@ -1018,6 +1019,59 @@ export default function SubscriptionsListPage() {
   // renewMutation kept for future direct API use; renew button now navigates to renewal page
   const renewMutation = { isPending: false }
 
+  // ── Download Report ───────────────────────────────────────────────────────
+
+  const [isDownloading, setIsDownloading] = useState(false)
+
+  const handleDownloadReport = async () => {
+    setIsDownloading(true)
+    const dateStr = new Date().toISOString().slice(0, 10)
+    try {
+      const result = await subscriptionsApi.list({
+        page: 1,
+        per_page: 10000,
+        status: statusFilter || undefined,
+        type: typeFilter || undefined,
+        date_from: dateFrom || undefined,
+        date_to: dateTo || undefined,
+        plan_id: planId,
+        latest_only: 'true',
+      } as Record<string, unknown>)
+      const all: Subscription[] = (result as { subscriptions?: Subscription[] })?.subscriptions ?? []
+
+      const rows = all.map(sub => {
+        const member = (sub as Subscription & { member?: { user?: { first_name?: string; last_name?: string; phone?: string; email?: string } } }).member
+        const days = daysRemaining(sub.end_date)
+        return {
+          'Member Name': member?.user ? `${member.user.first_name} ${member.user.last_name}` : `Member #${sub.member_id}`,
+          'Phone': member?.user?.phone ?? '',
+          'Email': member?.user?.email ?? '',
+          'Plan': sub.plan?.name ?? `Plan #${sub.plan_id}`,
+          'Amount (₹)': (sub as Subscription & { final_amount?: number }).final_amount ?? sub.plan?.price_amount ?? '',
+          'Status': sub.status,
+          'Type': (sub as Subscription & { subscription_type?: string }).subscription_type ?? '',
+          'Start Date': sub.start_date.slice(0, 10),
+          'End Date': sub.end_date.slice(0, 10),
+          'Days Left': sub.status === 'cancelled' ? '—' : days,
+          'Auto-Renew': sub.auto_renew ? 'Yes' : 'No',
+        }
+      })
+
+      const ws = XLSX.utils.json_to_sheet(rows)
+      ws['!cols'] = [24, 14, 28, 20, 12, 10, 10, 12, 12, 10, 12].map(w => ({ wch: w }))
+      const wb = XLSX.utils.book_new()
+      const statusLabel = statusFilter ? statusFilter.charAt(0).toUpperCase() + statusFilter.slice(1) : 'All'
+      const typeLabel = typeFilter ? `-${typeFilter}` : ''
+      XLSX.utils.book_append_sheet(wb, ws, `${statusLabel} Memberships`)
+      XLSX.writeFile(wb, `memberships-${statusFilter || 'all'}${typeLabel}-${dateStr}.xlsx`)
+      toast.success('Report downloaded')
+    } catch {
+      toast.error('Failed to download report')
+    } finally {
+      setIsDownloading(false)
+    }
+  }
+
   // ── Helpers ───────────────────────────────────────────────────────────────
 
   function openDrawer(type: DrawerType, sub?: Subscription) {
@@ -1056,6 +1110,15 @@ export default function SubscriptionsListPage() {
                 </div>
               ))}
             </div>
+            <Button
+              onClick={handleDownloadReport}
+              disabled={isDownloading}
+              className="border-0 text-white"
+              style={{ background: 'linear-gradient(135deg, #00b4a0 0%, #007a99 100%)', boxShadow: '0 2px 8px rgba(0,150,180,0.35)' }}
+            >
+              <Download className="h-4 w-4" />
+              Report
+            </Button>
             {canManage && (
               <Button onClick={() => navigate('/memberships/new')}>
                 <Plus className="h-4 w-4" />
