@@ -603,33 +603,33 @@ export default function TrainersListPage() {
       {/* ── Table card ── */}
       <Card className="shadow-lg shadow-gray-200/80 rounded-xl overflow-hidden">
         {/* Search + filter bar */}
-        <div className="flex items-center justify-between gap-4 px-4 py-3 border-b bg-teal-50/60">
-          <p className="font-medium text-sm text-teal-700 whitespace-nowrap flex items-center gap-1.5">
-            <Users2 className="w-4 h-4" />
-            {isLoading ? 'Loading…' : `${trainers.length} trainer${trainers.length !== 1 ? 's' : ''}`}
-          </p>
-          <div className="flex items-center gap-2 flex-1 justify-end">
+        <div className="flex items-end justify-between gap-4 px-4 border-b border-gray-200">
+          <div className="flex items-end gap-0">
+            {(['all', 'active', 'inactive'] as const).map((f) => (
+              <button
+                key={f}
+                onClick={() => setActiveFilter(f)}
+                className={`px-4 pb-2.5 pt-1 text-sm font-medium capitalize whitespace-nowrap border-b-2 -mb-px transition-colors ${
+                  activeFilter === f
+                    ? 'border-teal-600 text-teal-700 font-semibold'
+                    : 'border-transparent text-slate-800 hover:text-black hover:border-slate-300'
+                }`}
+              >
+                {f}
+              </button>
+            ))}
+          </div>
+          <div className="flex items-center gap-2 pb-1.5">
+            <p className="font-medium text-sm text-slate-500 whitespace-nowrap flex items-center gap-1.5">
+              <Users2 className="w-4 h-4" />
+              {isLoading ? 'Loading…' : `${trainers.length} trainer${trainers.length !== 1 ? 's' : ''}`}
+            </p>
             <SearchInput
               placeholder="Search by name or email…"
               value={search}
               onChange={setSearch}
               className="w-64"
             />
-            <div className="flex gap-1">
-              {(['all', 'active', 'inactive'] as const).map((f) => (
-                <button
-                  key={f}
-                  onClick={() => setActiveFilter(f)}
-                  className={`px-3 py-1.5 rounded-md text-xs font-medium capitalize transition-all ${
-                    activeFilter === f
-                      ? 'bg-teal-600 text-white shadow-sm'
-                      : 'bg-white text-muted-foreground border border-gray-200 hover:border-teal-300'
-                  }`}
-                >
-                  {f}
-                </button>
-              ))}
-            </div>
           </div>
         </div>
 
