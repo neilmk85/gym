@@ -39,18 +39,20 @@ function fmtCurrency(n: number) {
 
 function pctColor(pct: number) {
   if (pct >= 90) return 'text-emerald-600'
-  if (pct >= 75) return 'text-amber-600'
-  return 'text-red-500'
+  if (pct >= 75) return 'text-amber-500'
+  return 'text-orange-500'
 }
 
 function pctBg(pct: number) {
   if (pct >= 90) return 'bg-emerald-500'
   if (pct >= 75) return 'bg-amber-400'
-  return 'bg-red-400'
+  return 'bg-orange-400'
 }
 
-const PRESENT_COLOR = '#0d9488'
-const ABSENT_COLOR  = '#cbd5e1'
+const PRESENT_COLOR = '#16a34a'   // green-600
+const ABSENT_COLOR  = '#f59e0b'   // amber-400
+const SALARY_BASE   = '#bfdbfe'   // blue-200
+const SALARY_EARNED = '#3b82f6'   // blue-500
 const DONUT_COLORS  = [PRESENT_COLOR, ABSENT_COLOR]
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
@@ -226,12 +228,12 @@ export default function StaffAttendanceReportPage() {
       />
 
       {/* ── Filters ── */}
-      <div className="flex items-center gap-3 mb-6 flex-wrap">
+      <div className="flex items-center gap-2 mb-6 flex-wrap">
         {/* Period preset dropdown */}
         <select
           value={preset}
           onChange={e => setPreset(e.target.value as Preset)}
-          className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700 focus:outline-none focus:ring-1 focus:ring-teal-400"
+          className="h-8 rounded border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-600 focus:outline-none focus:ring-1 focus:ring-teal-400 cursor-pointer"
         >
           {PRESETS.map(p => (
             <option key={p.id} value={p.id}>{p.label}</option>
@@ -240,25 +242,28 @@ export default function StaffAttendanceReportPage() {
 
         {/* Custom date inputs */}
         {preset === 'custom' && (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <input type="date" value={customFrom} onChange={e => setCustomFrom(e.target.value)}
-              className="h-9 rounded-md border border-slate-200 bg-white px-2 text-sm text-slate-600 focus:outline-none focus:ring-1 focus:ring-teal-400" />
-            <span className="text-xs text-slate-400">→</span>
+              className="h-8 rounded border border-slate-200 bg-white px-2 text-xs text-slate-600 focus:outline-none focus:ring-1 focus:ring-teal-400" />
+            <span className="text-xs text-slate-300">→</span>
             <input type="date" value={customTo} onChange={e => setCustomTo(e.target.value)}
-              className="h-9 rounded-md border border-slate-200 bg-white px-2 text-sm text-slate-600 focus:outline-none focus:ring-1 focus:ring-teal-400" />
+              className="h-8 rounded border border-slate-200 bg-white px-2 text-xs text-slate-600 focus:outline-none focus:ring-1 focus:ring-teal-400" />
           </div>
         )}
 
+        {/* Divider */}
+        <div className="h-5 w-px bg-slate-200 mx-1" />
+
         {/* Staff type filter */}
-        <div className="flex rounded-lg border border-gray-200 overflow-hidden ml-2">
+        <div className="flex rounded border border-slate-200 overflow-hidden bg-white">
           {(['all', 'trainer', 'staff'] as StaffType[]).map(t => (
             <button
               key={t}
               onClick={() => setStaffType(t)}
-              className={`px-4 py-1.5 text-xs font-medium capitalize transition-colors ${
+              className={`px-3 py-1.5 text-xs font-medium transition-colors border-r border-slate-200 last:border-r-0 ${
                 staffType === t
-                  ? 'bg-teal-600 text-white'
-                  : 'bg-white text-slate-600 hover:bg-gray-50'
+                  ? 'bg-slate-800 text-white'
+                  : 'text-slate-500 hover:bg-slate-50 hover:text-slate-700'
               }`}
             >
               {t === 'all' ? 'All Staff' : t === 'trainer' ? 'Trainers' : 'Non-Trainers'}
@@ -267,8 +272,8 @@ export default function StaffAttendanceReportPage() {
         </div>
 
         {from && to && (
-          <span className="text-xs text-slate-400 ml-1">
-            {from} → {to}
+          <span className="text-xs text-slate-400 ml-1 tabular-nums">
+            {from} – {to}
           </span>
         )}
       </div>
@@ -341,8 +346,8 @@ export default function StaffAttendanceReportPage() {
                     <YAxis tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} tickFormatter={v => `₹${(v/1000).toFixed(0)}k`} />
                     <Tooltip contentStyle={{ border: 'none', borderRadius: 8, boxShadow: '0 4px 16px rgba(0,0,0,0.08)', fontSize: 12 }} formatter={(v: number) => fmtCurrency(v)} cursor={{ fill: '#f8fafc' }} />
                     <Legend iconSize={8} iconType="circle" wrapperStyle={{ fontSize: 12, paddingTop: 8, color: '#64748b' }} />
-                    <Bar dataKey="Base Salary"   fill="#e2e8f0" radius={[4, 4, 0, 0]} />
-                    <Bar dataKey="Earned Salary" fill={PRESENT_COLOR} radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="Base Salary"   fill={SALARY_BASE}   radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="Earned Salary" fill={SALARY_EARNED} radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </CardContent>
@@ -352,85 +357,90 @@ export default function StaffAttendanceReportPage() {
       )}
 
       {/* ── Table ── */}
-      <Card className="border-0 shadow-md overflow-hidden">
+      <Card className="border border-slate-100 shadow-sm overflow-hidden">
         <CardContent className="p-0">
           {isLoading ? (
             <div className="p-6 space-y-3">{[1,2,3,4,5].map(i => <Skeleton key={i} className="h-10 w-full" />)}</div>
           ) : !canFetch ? (
-            <div className="p-10 text-center text-sm text-slate-400">Select a date range to load the report.</div>
+            <div className="p-12 text-center text-sm text-slate-400">Select a date range to load the report.</div>
           ) : enriched.length === 0 ? (
-            <div className="p-10 text-center text-sm text-slate-400">No attendance data for this period.</div>
+            <div className="p-12 text-center text-sm text-slate-400">No attendance data for this period.</div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
-                <thead className="bg-sidebar">
-                  <tr>
+                <thead>
+                  <tr className="border-b border-slate-100">
                     {[
-                      'Employee', 'Role', 'Working Days', 'Present', 'Absent',
-                      'Hours Worked', 'Attendance %', 'Base Salary', 'Earned Salary', 'Deductions', 'Net Payable', 'Slip Status',
+                      'Employee', 'Role', 'Days', 'Present', 'Absent',
+                      'Hours', 'Attendance', 'Base Salary', 'Earned', 'Deductions', 'Net Payable', 'Status',
                     ].map(h => (
-                      <th key={h} className="text-left px-4 py-3 font-light text-sidebar-foreground text-xs uppercase tracking-wide whitespace-nowrap">
+                      <th key={h} className="text-left px-4 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap bg-slate-50/60">
                         {h}
                       </th>
                     ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y">
-                  {enriched.map(row => {
+                <tbody>
+                  {enriched.map((row, idx) => {
                     const earned = row.earnedSalary || Math.round((row.present_days / Math.max(row.expected_days, 1)) * row.baseSalary)
                     return (
-                      <tr key={row.staff_id} className="hover:bg-orange-50/40 transition-colors">
+                      <tr key={row.staff_id} className={`border-b border-slate-50 hover:bg-slate-50/60 transition-colors ${idx % 2 === 0 ? '' : 'bg-slate-50/30'}`}>
                         <td className="px-4 py-3">
-                          <div className="font-medium">{row.first_name} {row.last_name}</div>
-                          <div className="text-xs text-slate-400">{row.employee_id}</div>
+                          <div className="font-medium text-slate-800">{row.first_name} {row.last_name}</div>
+                          <div className="text-xs text-slate-400 mt-0.5">{row.employee_id}</div>
                         </td>
-                        <td className="px-4 py-3 text-slate-600 capitalize">{row.role}</td>
-                        <td className="px-4 py-3 text-center">{row.expected_days}</td>
-                        <td className="px-4 py-3 text-center font-semibold text-teal-700">{row.present_days}</td>
-                        <td className="px-4 py-3 text-center text-slate-500">{row.absent_days}</td>
-                        <td className="px-4 py-3 text-center text-slate-600">{row.hours_worked.toFixed(1)}h</td>
+                        <td className="px-4 py-3">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-slate-100 text-slate-600 capitalize">{row.role}</span>
+                        </td>
+                        <td className="px-4 py-3 text-center text-slate-500 tabular-nums">{row.expected_days}</td>
+                        <td className="px-4 py-3 text-center tabular-nums">
+                          <span className="inline-flex items-center justify-center w-8 h-6 rounded text-xs font-bold bg-emerald-50 text-emerald-700">{row.present_days}</span>
+                        </td>
+                        <td className="px-4 py-3 text-center tabular-nums">
+                          <span className="inline-flex items-center justify-center w-8 h-6 rounded text-xs font-medium bg-amber-50 text-amber-700">{row.absent_days}</span>
+                        </td>
+                        <td className="px-4 py-3 text-center text-slate-500 tabular-nums">{row.hours_worked.toFixed(1)}h</td>
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-2">
-                            <div className="flex-1 h-1.5 rounded-full bg-gray-100 overflow-hidden min-w-[48px]">
+                            <div className="flex-1 h-1 rounded-full bg-slate-100 overflow-hidden min-w-[40px]">
                               <div className={`h-full rounded-full ${pctBg(row.attendance_pct)}`}
                                 style={{ width: `${Math.min(100, row.attendance_pct)}%` }} />
                             </div>
-                            <span className={`text-xs font-bold w-10 text-right ${pctColor(row.attendance_pct)}`}>
+                            <span className={`text-xs font-semibold tabular-nums w-9 text-right ${pctColor(row.attendance_pct)}`}>
                               {row.attendance_pct.toFixed(0)}%
                             </span>
                           </div>
                         </td>
-                        <td className="px-4 py-3 text-right text-slate-600">{row.baseSalary ? fmtCurrency(row.baseSalary) : '—'}</td>
-                        <td className="px-4 py-3 text-right font-semibold text-teal-700">{earned ? fmtCurrency(earned) : '—'}</td>
-                        <td className="px-4 py-3 text-right text-red-500">{row.deductions ? fmtCurrency(row.deductions) : '—'}</td>
-                        <td className="px-4 py-3 text-right font-bold text-slate-800">{row.netSalary ? fmtCurrency(row.netSalary) : (earned ? fmtCurrency(earned) : '—')}</td>
+                        <td className="px-4 py-3 text-right text-slate-500 tabular-nums text-xs">{row.baseSalary ? fmtCurrency(row.baseSalary) : '—'}</td>
+                        <td className="px-4 py-3 text-right tabular-nums text-xs font-semibold text-blue-600">{earned ? fmtCurrency(earned) : '—'}</td>
+                        <td className="px-4 py-3 text-right tabular-nums text-xs text-slate-400">{row.deductions ? fmtCurrency(row.deductions) : '—'}</td>
+                        <td className="px-4 py-3 text-right tabular-nums text-xs font-bold text-slate-800">{row.netSalary ? fmtCurrency(row.netSalary) : (earned ? fmtCurrency(earned) : '—')}</td>
                         <td className="px-4 py-3">
-                          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
-                            row.slipStatus === 'paid'      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
-                            row.slipStatus === 'finalized' ? 'bg-blue-50 text-blue-700 border border-blue-200' :
-                            row.slipStatus === 'draft'     ? 'bg-amber-50 text-amber-700 border border-amber-200' :
-                                                             'bg-gray-50 text-gray-400 border border-gray-200'
+                          <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${
+                            row.slipStatus === 'paid'      ? 'bg-emerald-50 text-emerald-700' :
+                            row.slipStatus === 'finalized' ? 'bg-blue-50 text-blue-700' :
+                            row.slipStatus === 'draft'     ? 'bg-amber-50 text-amber-700' :
+                                                             'bg-slate-100 text-slate-400'
                           }`}>
-                            {row.slipStatus === '—' ? 'No Slip' : row.slipStatus}
+                            {row.slipStatus === '—' ? 'No slip' : row.slipStatus}
                           </span>
                         </td>
                       </tr>
                     )
                   })}
                 </tbody>
-                {/* Totals row */}
                 <tfoot>
-                  <tr className="bg-slate-50 border-t-2 border-slate-200">
-                    <td className="px-4 py-3 font-semibold text-slate-700" colSpan={2}>Totals</td>
-                    <td className="px-4 py-3 text-center font-semibold">{enriched.reduce((s,r) => s + r.expected_days, 0)}</td>
-                    <td className="px-4 py-3 text-center font-semibold text-teal-700">{totalPresent}</td>
-                    <td className="px-4 py-3 text-center text-slate-500">{totalAbsent}</td>
-                    <td className="px-4 py-3 text-center font-semibold">{enriched.reduce((s,r) => s + r.hours_worked, 0).toFixed(1)}h</td>
-                    <td className="px-4 py-3 font-bold text-teal-700">{avgPct}% avg</td>
-                    <td className="px-4 py-3 text-right font-semibold">{fmtCurrency(totalBase)}</td>
-                    <td className="px-4 py-3 text-right font-semibold text-teal-700">{fmtCurrency(totalEarned)}</td>
-                    <td className="px-4 py-3 text-right font-semibold text-red-500">{fmtCurrency(enriched.reduce((s,r) => s + r.deductions, 0))}</td>
-                    <td className="px-4 py-3 text-right font-bold">{fmtCurrency(enriched.reduce((s,r) => s + r.netSalary, 0))}</td>
+                  <tr className="border-t-2 border-slate-200 bg-slate-50">
+                    <td className="px-4 py-3 font-semibold text-slate-700 text-xs uppercase tracking-wide" colSpan={2}>Totals</td>
+                    <td className="px-4 py-3 text-center font-semibold text-slate-600 tabular-nums">{enriched.reduce((s,r) => s + r.expected_days, 0)}</td>
+                    <td className="px-4 py-3 text-center font-bold text-emerald-700 tabular-nums">{totalPresent}</td>
+                    <td className="px-4 py-3 text-center font-semibold text-amber-600 tabular-nums">{totalAbsent}</td>
+                    <td className="px-4 py-3 text-center font-semibold text-slate-600 tabular-nums">{enriched.reduce((s,r) => s + r.hours_worked, 0).toFixed(1)}h</td>
+                    <td className="px-4 py-3 font-bold text-slate-700">{avgPct}% avg</td>
+                    <td className="px-4 py-3 text-right font-semibold text-slate-600 tabular-nums text-xs">{fmtCurrency(totalBase)}</td>
+                    <td className="px-4 py-3 text-right font-bold text-blue-600 tabular-nums text-xs">{fmtCurrency(totalEarned)}</td>
+                    <td className="px-4 py-3 text-right font-semibold text-slate-400 tabular-nums text-xs">{fmtCurrency(enriched.reduce((s,r) => s + r.deductions, 0))}</td>
+                    <td className="px-4 py-3 text-right font-bold text-slate-800 tabular-nums text-xs">{fmtCurrency(enriched.reduce((s,r) => s + r.netSalary, 0))}</td>
                     <td />
                   </tr>
                 </tfoot>
