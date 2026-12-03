@@ -994,7 +994,7 @@ export default function MembersListPage() {
                 <span className={`text-sm font-bold ml-0.5 ${
                   isActive
                     ? t.alertCount ? 'text-red-500' : 'text-teal-600'
-                    : 'text-slate-500'
+                    : t.alertCount ? 'text-red-400' : 'text-teal-500'
                 }`}>
                   {t.count}
                 </span>
@@ -1012,10 +1012,10 @@ export default function MembersListPage() {
               <div className="flex items-end gap-0 px-4 border-b border-gray-200">
                 <div className="flex items-end gap-0">
                 {([
-                  { value: '',        label: 'All',     count: statTotal   },
-                  { value: 'active',  label: 'Active',  count: statActive  },
-                  { value: 'frozen',  label: 'Frozen',  count: statFrozen  },
-                  { value: 'expired', label: 'Expired', count: statExpired },
+                  { value: '',        label: 'All',     count: statTotal,   countColor: 'text-slate-900',   countColorOn: 'text-teal-600'    },
+                  { value: 'active',  label: 'Active',  count: statActive,  countColor: 'text-emerald-600', countColorOn: 'text-emerald-600' },
+                  { value: 'frozen',  label: 'Frozen',  count: statFrozen,  countColor: 'text-sky-500',     countColorOn: 'text-sky-600'     },
+                  { value: 'expired', label: 'Expired', count: statExpired, countColor: 'text-red-500',     countColorOn: 'text-red-600'     },
                 ] as const).map(tab => {
                   const isSelected = status === tab.value
                   return (
@@ -1029,7 +1029,7 @@ export default function MembersListPage() {
                       }`}
                     >
                       {tab.label}
-                      <span className={`text-sm font-bold ${isSelected ? 'text-teal-600' : 'text-slate-500'}`}>
+                      <span className={`text-sm font-bold ${isSelected ? tab.countColorOn : tab.countColor}`}>
                         {tab.count}
                       </span>
                     </button>
