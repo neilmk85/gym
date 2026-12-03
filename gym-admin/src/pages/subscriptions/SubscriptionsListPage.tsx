@@ -1093,23 +1093,17 @@ export default function SubscriptionsListPage() {
         section="Sales"
         subtitle="Track and manage member subscriptions"
         icon={<CreditCard className="h-5 w-5" />}
+        statLayout="inline"
+        centeredStats
+        stats={[
+          { label: 'Active',    value: tmeta(statActive.data),    sub: 'currently running' },
+          { label: 'Paused',    value: tmeta(statPaused.data),    sub: 'on hold'           },
+          { label: 'Expired',   value: tmeta(statExpired.data),   sub: 'needs renewal'     },
+          { label: 'Cancelled', value: tmeta(statCancelled.data), sub: 'terminated'        },
+          { label: 'Total',     value: tmeta(statTotal.data),     sub: 'all memberships'   },
+        ]}
         actions={
-          <div className="flex items-center">
-            <div className="flex divide-x divide-teal-100 border-x border-teal-100 mr-4">
-              {[
-                { label: 'Active',    value: tmeta(statActive.data),    sub: 'currently running' },
-                { label: 'Paused',    value: tmeta(statPaused.data),    sub: 'on hold'           },
-                { label: 'Expired',   value: tmeta(statExpired.data),   sub: 'needs renewal'     },
-                { label: 'Cancelled', value: tmeta(statCancelled.data), sub: 'terminated'        },
-                { label: 'Total',     value: tmeta(statTotal.data),     sub: 'all memberships'   },
-              ].map(s => (
-                <div key={s.label} className="px-8 py-3">
-                  <p className="text-2xl font-bold leading-none text-[#1a1a2e]">{s.value}</p>
-                  <p className="text-xs font-semibold text-slate-600 mt-1.5">{s.label}</p>
-                  <p className="text-xs text-slate-400 mt-0.5">{s.sub}</p>
-                </div>
-              ))}
-            </div>
+          <div className="flex items-center gap-2">
             <Button
               onClick={handleDownloadReport}
               disabled={isDownloading}
