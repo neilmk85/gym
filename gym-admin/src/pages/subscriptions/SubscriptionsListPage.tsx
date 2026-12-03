@@ -1067,7 +1067,7 @@ export default function SubscriptionsListPage() {
       />
 
       {/* ── Status Tabs — outside card, like Members page ── */}
-      <div className="flex items-end border-b border-gray-200 mb-5 gap-0 divide-x divide-gray-200">
+      <div className="flex items-end pb-4 mb-5 gap-0 divide-x divide-gray-200">
         {[
           { value: '',          label: 'All Statuses', count: tmeta(statTotal.data),     countColor: 'text-slate-900'   },
           { value: 'active',    label: 'Active',       count: tmeta(statActive.data),    countColor: 'text-emerald-600' },
@@ -1079,7 +1079,7 @@ export default function SubscriptionsListPage() {
             key={tab.value}
             type="button"
             onClick={() => { setStatusFilter(tab.value); setPage(1) }}
-            className={`flex items-center gap-1.5 px-4 pb-2.5 pt-1 text-sm font-medium whitespace-nowrap border-b-2 -mb-px transition-colors ${
+            className={`flex items-center gap-1.5 px-4 py-1.5 text-sm font-medium whitespace-nowrap border-b-2 transition-colors ${
               statusFilter === tab.value
                 ? 'border-teal-600 text-teal-700 font-semibold'
                 : 'border-transparent text-slate-800 hover:text-black hover:border-slate-300'
