@@ -1009,33 +1009,34 @@ export default function MembersListPage() {
           <Card className="border-0 shadow-md">
             <CardContent className="p-0">
               {/* ── Toolbar ── */}
-              <div className="flex items-center gap-2 px-4 py-2.5 border-b border-border/60">
-                <div className="flex items-center divide-x divide-gray-200">
+              <div className="flex items-end gap-0 px-4 border-b border-gray-200">
+                <div className="flex items-end gap-0">
                 {([
-                  { value: '',        label: 'All',     count: statTotal,   dot: 'bg-slate-400',   textActive: 'text-slate-800',   textInactive: 'text-slate-600'   },
-                  { value: 'active',  label: 'Active',  count: statActive,  dot: 'bg-emerald-500', textActive: 'text-emerald-700', textInactive: 'text-emerald-600' },
-                  { value: 'frozen',  label: 'Frozen',  count: statFrozen,  dot: 'bg-sky-400',     textActive: 'text-sky-700',     textInactive: 'text-sky-600'     },
-                  { value: 'expired', label: 'Expired', count: statExpired, dot: 'bg-red-400',     textActive: 'text-red-700',     textInactive: 'text-red-500'     },
+                  { value: '',        label: 'All',     count: statTotal   },
+                  { value: 'active',  label: 'Active',  count: statActive  },
+                  { value: 'frozen',  label: 'Frozen',  count: statFrozen  },
+                  { value: 'expired', label: 'Expired', count: statExpired },
                 ] as const).map(tab => {
                   const isSelected = status === tab.value
                   return (
                     <button
                       key={tab.value}
                       onClick={() => { setStatus(tab.value); setPage(1); setPlanId(undefined) }}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold transition-all duration-150 hover:opacity-80 ${
-                        isSelected ? tab.textActive + ' font-bold' : tab.textInactive
+                      className={`flex items-center gap-1.5 px-4 pb-2.5 pt-1 text-sm font-medium whitespace-nowrap border-b-2 -mb-px transition-colors ${
+                        isSelected
+                          ? 'border-teal-600 text-teal-700 font-semibold'
+                          : 'border-transparent text-slate-800 hover:text-black hover:border-slate-300'
                       }`}
                     >
-                      <span className={`h-1.5 w-1.5 rounded-full ${tab.dot}`} />
                       {tab.label}
-                      <span className={`font-bold ${tab.value === '' ? 'text-black' : ''}`}>
+                      <span className={`text-xs font-semibold ${isSelected ? 'text-teal-600' : 'text-slate-400'}`}>
                         {tab.count}
                       </span>
                     </button>
                   )
                 })}
                 </div>
-                <div className="ml-auto flex items-center gap-3 pl-4">
+                <div className="ml-auto flex items-center gap-3 pl-4 pb-1.5">
                   <select
                     value={planId ?? ''}
                     onChange={e => { setPlanId(e.target.value ? Number(e.target.value) : undefined); setPage(1) }}
