@@ -1010,22 +1010,23 @@ export default function MembersListPage() {
             <CardContent className="p-0">
               {/* ── Toolbar ── */}
               <div className="flex items-end gap-0 px-4 border-b border-gray-200">
-                <div className="flex items-end gap-0 divide-x divide-gray-200">
                 {([
-                  { value: '',        label: 'All',     count: statTotal,   countColor: 'text-slate-900',   countColorOn: 'text-teal-600'    },
-                  { value: 'active',  label: 'Active',  count: statActive,  countColor: 'text-emerald-600', countColorOn: 'text-emerald-600' },
-                  { value: 'frozen',  label: 'Frozen',  count: statFrozen,  countColor: 'text-sky-500',     countColorOn: 'text-sky-600'     },
-                  { value: 'expired', label: 'Expired', count: statExpired, countColor: 'text-red-500',     countColorOn: 'text-red-600'     },
-                ] as const).map(tab => {
+                  { value: '',        label: 'All',     count: statTotal,   countColor: 'text-slate-900' },
+                  { value: 'active',  label: 'Active',  count: statActive,  countColor: 'text-emerald-600' },
+                  { value: 'frozen',  label: 'Frozen',  count: statFrozen,  countColor: 'text-sky-500' },
+                  { value: 'expired', label: 'Expired', count: statExpired, countColor: 'text-red-500' },
+                ] as const).map((tab, i, arr) => {
                   const isSelected = status === tab.value
                   return (
                     <button
                       key={tab.value}
                       onClick={() => { setStatus(tab.value); setPage(1); setPlanId(undefined) }}
                       className={`flex items-center gap-1.5 px-4 pb-2.5 pt-1 text-sm font-medium whitespace-nowrap border-b-2 -mb-px transition-colors ${
+                        i > 0 ? 'border-l border-gray-200' : ''
+                      } ${
                         isSelected
-                          ? 'border-teal-600 text-teal-700 font-semibold'
-                          : 'border-transparent text-slate-800 hover:text-black hover:border-slate-300'
+                          ? 'border-b-teal-600 text-teal-700 font-semibold'
+                          : 'border-b-transparent text-slate-800 hover:text-black hover:border-b-slate-300'
                       }`}
                     >
                       {tab.label}
@@ -1035,7 +1036,6 @@ export default function MembersListPage() {
                     </button>
                   )
                 })}
-                </div>
                 <div className="ml-auto flex items-center gap-3 pl-4 pb-1.5">
                   <select
                     value={planId ?? ''}
