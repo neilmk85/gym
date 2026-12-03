@@ -970,27 +970,31 @@ export default function MembersListPage() {
       )}
 
       {/* ── View selector ── */}
-      <div className="rounded-xl bg-teal-50/60 border border-teal-100 p-1.5 flex items-center gap-1 mb-5">
+      <div className="flex items-end border-b border-gray-200 mb-5 gap-0">
         {([
-          { key: 'members',    icon: <Users className="h-4 w-4" />,    label: 'All Members',            count: total > 0 ? total : null,           activeColor: 'bg-white text-[#007a99] shadow-sm border border-teal-200' },
-          { key: 'expiry',     icon: <Bell  className={`h-4 w-4 ${criticalSubs.length > 0 && activeTab === 'expiry' ? 'animate-[wiggle_1s_ease-in-out_infinite]' : ''}`} />, label: 'Expiry Alerts', count: expiringSubs.length > 0 ? expiringSubs.length : null, countColor: criticalSubs.length > 0 ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700', activeColor: criticalSubs.length > 0 ? 'bg-white text-red-600 shadow-sm border border-red-200' : 'bg-white text-amber-600 shadow-sm border border-amber-200' },
-          { key: 'batch',      icon: <Clock    className="h-4 w-4" />, label: 'By Batch Time',          count: null,                               activeColor: 'bg-white text-cyan-700 shadow-sm border border-cyan-200'  },
-          { key: 'attendance', icon: <BarChart3 className="h-4 w-4" />,label: 'Attendance Analysis',    count: null,                               activeColor: 'bg-white text-violet-700 shadow-sm border border-violet-200' },
+          { key: 'members',    icon: <Users    className="h-[15px] w-[15px]" />, label: 'All Members',       count: total > 0 ? total : null,                      alertCount: false },
+          { key: 'expiry',     icon: <Bell     className={`h-[15px] w-[15px] ${criticalSubs.length > 0 && activeTab === 'expiry' ? 'animate-[wiggle_1s_ease-in-out_infinite]' : ''}`} />, label: 'Expiry Alerts', count: expiringSubs.length > 0 ? expiringSubs.length : null, alertCount: criticalSubs.length > 0 },
+          { key: 'batch',      icon: <Clock    className="h-[15px] w-[15px]" />, label: 'By Batch Time',     count: null,                                          alertCount: false },
+          { key: 'attendance', icon: <BarChart3 className="h-[15px] w-[15px]" />,label: 'Attendance',        count: null,                                          alertCount: false },
         ] as const).map(t => {
           const isActive = activeTab === t.key
           return (
             <button
               key={t.key}
               onClick={() => setActiveTab(t.key)}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all duration-150 focus:outline-none flex-1 justify-center ${
-                isActive ? t.activeColor : 'text-slate-500 hover:text-slate-700 hover:bg-white/60'
+              className={`flex items-center gap-1.5 px-4 pb-2.5 pt-1 text-sm font-medium border-b-2 transition-all duration-150 focus:outline-none whitespace-nowrap -mb-px ${
+                isActive
+                  ? 'border-teal-600 text-teal-700 font-semibold'
+                  : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300'
               }`}
             >
               {t.icon}
               {t.label}
               {t.count !== null && (
-                <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
-                  isActive ? (t.countColor ?? 'bg-teal-100 text-teal-700') : 'bg-slate-200 text-slate-500'
+                <span className={`text-[11px] font-semibold ml-0.5 ${
+                  isActive
+                    ? t.alertCount ? 'text-red-500' : 'text-teal-600'
+                    : 'text-slate-400'
                 }`}>
                   {t.count}
                 </span>
