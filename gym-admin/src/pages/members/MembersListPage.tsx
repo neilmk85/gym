@@ -914,6 +914,7 @@ export default function MembersListPage() {
         subtitle="Manage your gym members"
         icon={<Users className="h-5 w-5" />}
         statLayout="inline"
+        centeredStats
         stats={[
           { label: 'Total Members',  value: statTotal,   sub: 'all time'         },
           { label: 'Active',         value: statActive,  sub: 'currently active' },

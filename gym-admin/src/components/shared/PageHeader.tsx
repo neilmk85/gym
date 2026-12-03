@@ -29,12 +29,13 @@ interface PageHeaderProps {
   icon?: React.ReactNode
   stats?: PageHeaderStat[]
   statLayout?: 'cards' | 'grid' | 'inline'
+  centeredStats?: boolean
   theme?: PageHeaderTheme
   onBack?: () => void
   backLabel?: string
 }
 
-export function PageHeader({ title, section, titleBadge, subtitle, actions, icon, stats, statLayout = 'cards', onBack, backLabel = 'Back' }: PageHeaderProps) {
+export function PageHeader({ title, section, titleBadge, subtitle, actions, icon, stats, statLayout = 'cards', centeredStats = false, onBack, backLabel = 'Back' }: PageHeaderProps) {
   const hasStats = stats && stats.length > 0
   const isGrid   = statLayout === 'grid'
   const isInline = statLayout === 'inline'
@@ -59,7 +60,10 @@ export function PageHeader({ title, section, titleBadge, subtitle, actions, icon
             {backLabel}
           </button>
         )}
-        <div className="flex items-start justify-between gap-4 flex-wrap">
+        {/* 3-column layout when centeredStats, 2-column otherwise */}
+        <div className={centeredStats && hasStats && isInline ? 'grid items-center gap-4' : 'flex items-start justify-between gap-4 flex-wrap'}
+          style={centeredStats && hasStats && isInline ? { gridTemplateColumns: '1fr auto 1fr' } : undefined}>
+
           {/* Left: icon + title */}
           <div className="min-w-0">
             {section && (
@@ -81,9 +85,22 @@ export function PageHeader({ title, section, titleBadge, subtitle, actions, icon
             )}
           </div>
 
-          {/* Right: inline stats strip + actions */}
-          <div className="flex shrink-0 items-center gap-3 page-header-actions">
-            {hasStats && isInline && (
+          {/* Center: inline stats (only when centeredStats=true) */}
+          {centeredStats && hasStats && isInline && (
+            <div className="flex justify-center divide-x divide-teal-100 border-x border-teal-100">
+              {stats!.map((stat, i) => (
+                <div key={i} className="px-5 py-2 text-center">
+                  <p className="text-2xl font-bold leading-none text-[#1a1a2e]">{stat.value}</p>
+                  <p className="text-xs font-semibold text-slate-600 mt-1.5">{stat.label}</p>
+                  {stat.sub && <p className="text-[11px] text-slate-400 mt-0.5">{stat.sub}</p>}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Right: inline stats (non-centered) + actions */}
+          <div className={`flex shrink-0 items-center gap-3 page-header-actions ${centeredStats ? 'justify-end' : ''}`}>
+            {hasStats && isInline && !centeredStats && (
               <div className="flex divide-x divide-teal-100 border-x border-teal-100">
                 {stats!.map((stat, i) => (
                   <div key={i} className="px-6 py-2 text-center">
