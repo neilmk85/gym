@@ -92,7 +92,6 @@ func enroll(deviceAddr, devicePass string, req *vpsapi.EnrollRequest) bool {
 		log.Printf("[enroll] connect failed: %v", err)
 		return false
 	}
-	defer client.Disconnect()
 
 	// device_user_id is a numeric string like "50001"
 	uidNum, err := strconv.ParseUint(req.DeviceUserID, 10, 16)
@@ -116,14 +115,25 @@ func enroll(deviceAddr, devicePass string, req *vpsapi.EnrollRequest) bool {
 	// Small delay so the device processes the user record before enrollment
 	time.Sleep(1 * time.Second)
 
-	// Step 2: trigger fingerprint enrollment — device shows UI
-	// The member scans 3 times (the device handles the 3-scan sequence internally)
+	// Step 2: trigger fingerprint enrollment — device shows UI immediately.
+	// StartEnroll returns as soon as the device acks (UI is showing).
+	// The device handles the 3-scan sequence internally with no TCP notification when done.
 	log.Printf("[enroll] triggering enrollment — member should place finger on device")
-	if err := client.EnrollFP(uid, 0, 60); err != nil {
-		log.Printf("[enroll] EnrollFP failed: %v", err)
+	if err := client.StartEnroll(uid, 0); err != nil {
+		log.Printf("[enroll] StartEnroll failed: %v", err)
+		client.Disconnect()
 		return false
 	}
+	log.Printf("[enroll] device is showing enrollment UI — reporting success now")
 
-	log.Printf("[enroll] enrollment completed successfully for uid=%d", uid)
+	// Re-enable device after 30s (enough for any user to complete 3 scans).
+	// Run in background so the VPS is notified immediately.
+	go func() {
+		time.Sleep(30 * time.Second)
+		client.EnableDevice()
+		client.Disconnect()
+		log.Printf("[enroll] device re-enabled after scan window")
+	}()
+
 	return true
 }
