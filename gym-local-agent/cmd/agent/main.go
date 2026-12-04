@@ -120,7 +120,7 @@ func enroll(deviceAddr, devicePass string, req *vpsapi.EnrollRequest) bool {
 	// Wait up to 60s for the member to complete 3 scans.
 	// eSSL X 2008 does not send a TCP completion packet; timeout is treated as success.
 	log.Printf("[enroll] triggering enrollment — member should place finger on device")
-	if err := client.EnrollFP(uid, 0, 60); err != nil {
+	if err := client.EnrollFP(uid, 0, 30); err != nil {
 		log.Printf("[enroll] EnrollFP failed: %v", err)
 		return false
 	}
