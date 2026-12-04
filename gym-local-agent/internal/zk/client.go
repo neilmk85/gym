@@ -265,27 +265,21 @@ func (c *Client) EnrollFP(uid uint16, fingerIndex byte, timeoutSec int) error {
 	if cmd != CmdAckOK && cmd != CmdAckOKAlt && cmd != CmdEnrollFPAck {
 		return fmt.Errorf("start_enroll: rejected (cmd=%d)", cmd)
 	}
-	log.Printf("[zk] enroll started (ack cmd=%d) — waiting for member to scan (up to %ds)…", cmd, timeoutSec)
+	log.Printf("[zk] enroll started (ack cmd=%d) — waiting %ds for member to scan…", cmd, timeoutSec)
 
-	cmd2, _, result, ok2 := c.recv(time.Duration(timeoutSec) * time.Second)
-	log.Printf("[zk] enroll result: cmd=%d ok=%v data=%v", cmd2, ok2, result)
+	// Always sleep the full window. The device sends a quick CmdAckOK packet
+	// right after the enrollment ack (before any finger is placed), so using
+	// recv() here returns prematurely. The eSSL X 2008 manages the 3-scan
+	// sequence entirely on-screen with no meaningful TCP completion signal.
+	time.Sleep(time.Duration(timeoutSec) * time.Second)
+	log.Printf("[zk] enroll window closed")
 
 	log.Printf("[zk] sending CMD_ENABLE_DEVICE")
 	c.send(CmdEnableDevice, nil) //nolint:errcheck
 	ecmd, _, _, _ := c.recv(3 * time.Second)
 	log.Printf("[zk] CMD_ENABLE_DEVICE response: cmd=%d", ecmd)
 
-	if !ok2 || cmd2 == 0 {
-		// eSSL X 2008 does not send a TCP completion packet after enrollment.
-		// Treat the scan window expiry as success.
-		log.Printf("[zk] enroll window closed — device completed enrollment on-screen (no TCP completion packet)")
-		return nil
-	}
-	if cmd2 == CmdAckOK || cmd2 == CmdAckOKAlt {
-		log.Printf("[zk] enroll completed successfully, result=%v", result)
-		return nil
-	}
-	return fmt.Errorf("enroll_fp: failed (cmd=%d result=%v)", cmd2, result)
+	return nil
 }
 
 func (c *Client) send(cmd uint16, data []byte) error {
