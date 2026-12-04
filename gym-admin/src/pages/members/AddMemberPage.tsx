@@ -28,7 +28,7 @@ import {
   UserPlus, ArrowLeft, User, Mail, Phone,
   Calendar, Users, Building2, Shield, Ticket,
   CreditCard, Dumbbell, Check, ChevronRight,
-  Clock, Star, Activity, Heart, Camera, X, Banknote,
+  Clock, Star, Activity, Heart, Camera, X, Banknote, Fingerprint,
 } from 'lucide-react'
 import { paymentsApi } from '@/api/payments.api'
 
@@ -311,8 +311,17 @@ export default function AddMemberPage() {
     amountPaid: number; paymentMode: string
     startDate: string; endDate: string | null
     enrollmentType: string
+    memberId: number
   }
   const [registrationResult, setRegistrationResult] = useState<RegistrationResult | null>(null)
+
+  // Biometric enrollment state (used in success modal)
+  const [enrollPending, setEnrollPending]       = useState(false)
+  const [enrollDeviceId, setEnrollDeviceId]     = useState<string | null>(null)
+  const [enrollStartedAt, setEnrollStartedAt]   = useState<number | null>(null)
+  const [enrollStep, setEnrollStep]             = useState(0)
+  const [enrollDone, setEnrollDone]             = useState(false)
+  const [enrolledDeviceUserId, setEnrolledDeviceUserId] = useState<string | null>(null)
 
   // ── Forms (must be declared before any .watch() calls in queries section) ─
 
@@ -509,7 +518,7 @@ export default function AddMemberPage() {
       return primary
     },
     onSuccess: (data, variables) => {
-      const memberResp = data as { member_code?: string }
+      const memberResp = data as { member_code?: string; id: number }
       setRegistrationResult({
         memberName:    `${variables.first_name} ${variables.last_name}`,
         memberCode:    memberResp.member_code ?? '',
@@ -521,6 +530,7 @@ export default function AddMemberPage() {
         startDate,
         endDate:       computedEndDate,
         enrollmentType,
+        memberId:      memberResp.id,
       })
     },
     onError: (err: Error) => {
@@ -562,6 +572,59 @@ export default function AddMemberPage() {
     setSelectedClassIds(prev => prev.includes(id) ? prev.filter(c => c !== id) : [...prev, id])
   const toggleCondition = (c: string) =>
     setSelectedConditions(prev => prev.includes(c) ? prev.filter(x => x !== c) : [...prev, c])
+
+  // ── Biometric enrollment (success modal) ─────────────────────────────────
+  const { data: enrollStatus } = useQuery({
+    queryKey: ['biometric-enroll-status'],
+    queryFn: () => membersApi.getEnrollStatus(),
+    refetchInterval: enrollPending ? 2000 : false,
+    enabled: enrollPending,
+  })
+
+  useEffect(() => {
+    if (!enrollPending || !enrollStatus) return
+    if (enrollStatus.status === 'done') {
+      if (enrollStatus.success && enrollStatus.device_user_id) {
+        setEnrollPending(false)
+        setEnrollDone(true)
+        setEnrolledDeviceUserId(enrollStatus.device_user_id)
+        // Save device_user_id to the newly registered member
+        if (registrationResult?.memberId) {
+          membersApi.linkDevice(registrationResult.memberId, enrollStatus.device_user_id)
+            .then(() => toast.success('Fingerprint registered and linked!'))
+            .catch(() => toast.warning('Fingerprint registered but linking failed — link manually from member profile'))
+        }
+      } else {
+        setEnrollPending(false)
+        toast.error('Enrollment failed — please try again or link from the member profile')
+      }
+    }
+  }, [enrollStatus, enrollPending, registrationResult])
+
+  useEffect(() => {
+    if (!enrollPending || !enrollStartedAt) return
+    const interval = setInterval(() => {
+      const elapsed = (Date.now() - enrollStartedAt) / 1000
+      if      (elapsed < 6)  setEnrollStep(0)
+      else if (elapsed < 11) setEnrollStep(1)
+      else if (elapsed < 16) setEnrollStep(2)
+      else                   setEnrollStep(3)
+    }, 500)
+    return () => clearInterval(interval)
+  }, [enrollPending, enrollStartedAt])
+
+  const startEnroll = async () => {
+    if (!registrationResult?.memberId) return
+    try {
+      const res = await membersApi.requestEnroll('member', registrationResult.memberId)
+      setEnrollDeviceId(res.device_user_id)
+      setEnrollPending(true)
+      setEnrollStartedAt(Date.now())
+      setEnrollStep(0)
+    } catch {
+      toast.error('Failed to start enrollment. Is the biometric device online?')
+    }
+  }
 
   const isLoading = memberMutation.isPending || dayPassMutation.isPending
 
@@ -1319,6 +1382,59 @@ export default function AddMemberPage() {
 
               <div className="h-px bg-slate-100 mx-7" />
 
+              {/* ── Biometric enrollment ── */}
+              <div className="px-7 pt-5 pb-2">
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">Fingerprint Registration</p>
+                {enrollDone ? (
+                  <div className="flex items-center gap-3 rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3">
+                    <Check className="h-5 w-5 text-emerald-600 shrink-0" />
+                    <div>
+                      <p className="text-sm font-semibold text-emerald-800">Fingerprint registered!</p>
+                      <p className="text-xs text-emerald-600 mt-0.5">Device ID: <span className="font-mono">{enrolledDeviceUserId}</span></p>
+                    </div>
+                  </div>
+                ) : enrollPending ? (
+                  <div className="rounded-xl bg-violet-50 border border-violet-200 p-4 space-y-2">
+                    <div className="flex items-center gap-2">
+                      <span className="relative flex h-2 w-2 shrink-0">
+                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-violet-400 opacity-75" />
+                        <span className="relative inline-flex rounded-full h-2 w-2 bg-violet-500" />
+                      </span>
+                      <p className="text-sm font-medium text-violet-700">
+                        {enrollDeviceId ? 'Ask member to place finger on device' : 'Setting up member slot on device…'}
+                      </p>
+                    </div>
+                    {enrollDeviceId && (
+                      <>
+                        <p className="text-xs text-violet-600 pl-4">
+                          Scan <strong>3 times</strong> in different positions. Device ID: <span className="font-mono">{enrollDeviceId}</span>
+                        </p>
+                        <div className="flex gap-2 pl-4 mt-1">
+                          {['Scan 1', 'Scan 2', 'Scan 3'].map((label, i) => (
+                            <span key={i} className={`text-xs px-2 py-0.5 rounded-full font-medium ${enrollStep > i ? 'bg-violet-600 text-white' : enrollStep === i ? 'bg-violet-200 text-violet-700 animate-pulse' : 'bg-slate-100 text-slate-400'}`}>
+                              {label}
+                            </span>
+                          ))}
+                        </div>
+                      </>
+                    )}
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-4 rounded-xl bg-slate-50 border border-slate-200 px-4 py-3">
+                    <Fingerprint className="h-8 w-8 text-slate-300 shrink-0" />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium text-slate-700">Register thumb biometric</p>
+                      <p className="text-xs text-slate-400 mt-0.5">Link this member to the attendance device now, or do it later from their profile</p>
+                    </div>
+                    <Button size="sm" className="bg-violet-600 hover:bg-violet-700 text-white shrink-0" onClick={startEnroll}>
+                      <Fingerprint className="h-3.5 w-3.5 mr-1.5" /> Register
+                    </Button>
+                  </div>
+                )}
+              </div>
+
+              <div className="h-px bg-slate-100 mx-7 mt-4" />
+
               {/* Action buttons */}
               <div className="px-7 py-5">
                 <div className="grid grid-cols-3 gap-3 mb-4">
@@ -1394,7 +1510,12 @@ export default function AddMemberPage() {
                 </div>
 
                 <button type="button"
-                  onClick={() => { setRegistrationResult(null); navigate('/members') }}
+                  onClick={() => {
+                    setRegistrationResult(null)
+                    setEnrollPending(false); setEnrollDeviceId(null); setEnrollStartedAt(null)
+                    setEnrollStep(0); setEnrollDone(false); setEnrolledDeviceUserId(null)
+                    navigate('/members')
+                  }}
                   className="w-full h-11 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-bold transition-colors">
                   Done
                 </button>
