@@ -3,11 +3,12 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { staffAttendanceApi } from '@/api/staff-attendance.api'
 import { staffApi } from '@/api/staff.api'
+import { trainersApi } from '@/api/trainers.api'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Download, ArrowLeft, Clock, CalendarCheck2, CalendarX2, Timer } from 'lucide-react'
+import { Download, ArrowLeft, CalendarCheck2 } from 'lucide-react'
 import * as XLSX from 'xlsx'
 import { toast } from 'sonner'
 
@@ -83,6 +84,9 @@ export default function StaffAttendanceDetailPage() {
   )
 
   const id = Number(staffId)
+  const trainerId = searchParams.get('trainer_id') ? Number(searchParams.get('trainer_id')) : null
+  const isTrainer = trainerId !== null
+  const monthStr = `${year}-${String(month).padStart(2, '0')}`
 
   const staffQ = useQuery({
     queryKey: ['staff', id],
@@ -90,10 +94,19 @@ export default function StaffAttendanceDetailPage() {
     enabled: !!id,
   })
 
+  // For trainers: use biometric punches API
+  const punchesQ = useQuery({
+    queryKey: ['trainer-punches', trainerId, monthStr],
+    queryFn: () => trainersApi.getPunches(trainerId!, monthStr),
+    enabled: isTrainer,
+    staleTime: 30000,
+  })
+
+  // For non-trainer staff: use manual attendance records
   const recordsQ = useQuery({
     queryKey: ['staff-attendance-daily', id, month, year],
     queryFn: () => staffAttendanceApi.listByStaff(id, month, year),
-    enabled: !!id,
+    enabled: !isTrainer && !!id,
     staleTime: 30000,
   })
 
@@ -105,7 +118,6 @@ export default function StaffAttendanceDetailPage() {
   })
 
   const staff = staffQ.data
-  const records = useMemo(() => recordsQ.data ?? [], [recordsQ.data])
   const slip = useMemo(() => {
     const slips = slipQ.data ?? []
     return slips.find((s: { staff_id: number }) => s.staff_id === id) ?? null
@@ -114,44 +126,70 @@ export default function StaffAttendanceDetailPage() {
   const daysInMonth = getDaysInMonth(month, year)
   const monthLabel = new Date(year, month - 1, 1).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })
 
-  // Build a map keyed by date string
-  const recordByDate = useMemo(() => {
-    const map: Record<string, typeof records[0]> = {}
-    records.forEach(r => { map[r.date] = r })
-    return map
-  }, [records])
+  // Normalise punches → unified day entries
+  type DayEntry = {
+    day: number; dateStr: string; dayName: string; isWeekend: boolean
+    checkIn?: string; checkOut?: string; workingHours: number; status: string | null
+    punchCount: number; lateBy: number; earlyBy: number
+  }
 
-  // Build full day array
-  const days = useMemo(() => {
+  const days = useMemo((): DayEntry[] => {
+    const shiftStart = timeToMins(SHIFT_START)!
+    const shiftEnd   = timeToMins(SHIFT_END)!
+
     return Array.from({ length: daysInMonth }, (_, i) => {
-      const day = i + 1
+      const day     = i + 1
       const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
-      const rec = recordByDate[dateStr]
       const isWeekend = [0, 6].includes(new Date(year, month - 1, day).getDay())
 
-      const checkInMins  = timeToMins(rec?.check_in)
-      const checkOutMins = timeToMins(rec?.check_out)
-      const shiftStart   = timeToMins(SHIFT_START)!
-      const shiftEnd     = timeToMins(SHIFT_END)!
-
-      const lateBy  = checkInMins != null && checkInMins > shiftStart ? minsDiff(checkInMins, shiftStart) : 0
-      const earlyBy = checkOutMins != null && checkOutMins < shiftEnd && rec?.status === 'present' ? minsDiff(shiftEnd, checkOutMins) : 0
-
-      return { day, dateStr, dayName: dayName(year, month, day), rec, isWeekend, lateBy, earlyBy }
+      if (isTrainer) {
+        const punchDay = (punchesQ.data ?? []).find(p => p.date === dateStr)
+        if (!punchDay || punchDay.punches.length === 0) {
+          return { day, dateStr, dayName: dayName(year, month, day), isWeekend, workingHours: 0, status: null, punchCount: 0, lateBy: 0, earlyBy: 0 }
+        }
+        const sorted  = [...punchDay.punches].sort((a, b) => a.punched_at.localeCompare(b.punched_at))
+        const checkIn  = sorted[0].punched_at.slice(11, 16)   // HH:MM from ISO
+        const checkOut = sorted[sorted.length - 1].punched_at.slice(11, 16)
+        const inMins   = timeToMins(checkIn)!
+        const outMins  = timeToMins(checkOut)!
+        const lateBy   = inMins > shiftStart ? minsDiff(inMins, shiftStart) : 0
+        const earlyBy  = outMins < shiftEnd  ? minsDiff(shiftEnd, outMins)  : 0
+        return {
+          day, dateStr, dayName: dayName(year, month, day), isWeekend,
+          checkIn, checkOut, workingHours: punchDay.duty_hours ?? 0,
+          status: 'present', punchCount: punchDay.punches.length, lateBy, earlyBy,
+        }
+      } else {
+        const rec = (recordsQ.data ?? []).find(r => r.date === dateStr)
+        if (!rec) return { day, dateStr, dayName: dayName(year, month, day), isWeekend, workingHours: 0, status: null, punchCount: 0, lateBy: 0, earlyBy: 0 }
+        const inMins  = timeToMins(rec.check_in)
+        const outMins = timeToMins(rec.check_out)
+        const lateBy  = inMins  != null && inMins  > shiftStart && rec.status === 'present' ? minsDiff(inMins, shiftStart)  : 0
+        const earlyBy = outMins != null && outMins < shiftEnd   && rec.status === 'present' ? minsDiff(shiftEnd, outMins)   : 0
+        return {
+          day, dateStr, dayName: dayName(year, month, day), isWeekend,
+          checkIn: rec.check_in ? rec.check_in.slice(0, 5) : undefined,
+          checkOut: rec.check_out ? rec.check_out.slice(0, 5) : undefined,
+          workingHours: rec.working_hours, status: rec.status,
+          punchCount: 0, lateBy, earlyBy,
+        }
+      }
     })
-  }, [daysInMonth, year, month, recordByDate])
+  }, [daysInMonth, year, month, isTrainer, punchesQ.data, recordsQ.data])
+
+  const hasData = isTrainer ? (punchesQ.data ?? []).length > 0 : (recordsQ.data ?? []).length > 0
 
   // ── Aggregates ──
-  const presentDays  = days.filter(d => d.rec?.status === 'present').length
-  const absentDays   = days.filter(d => d.rec?.status === 'absent').length
-  const halfDays     = days.filter(d => d.rec?.status === 'half_day').length
-  const leaveDays    = days.filter(d => d.rec?.status === 'leave').length
-  const weeklyOff    = days.filter(d => d.isWeekend && !d.rec).length
-  const totalHours   = days.reduce((s, d) => s + (d.rec?.working_hours ?? 0), 0)
-  const totalLateMins = days.reduce((s, d) => s + d.lateBy, 0)
+  const presentDays   = days.filter(d => d.status === 'present').length
+  const absentDays    = days.filter(d => d.status === 'absent').length
+  const halfDays      = days.filter(d => d.status === 'half_day').length
+  const leaveDays     = days.filter(d => d.status === 'leave').length
+  const weeklyOff     = days.filter(d => d.isWeekend && !d.status).length
+  const totalHours    = days.reduce((s, d) => s + d.workingHours, 0)
+  const totalLateMins  = days.reduce((s, d) => s + d.lateBy, 0)
   const totalEarlyMins = days.reduce((s, d) => s + d.earlyBy, 0)
-  const lateDays     = days.filter(d => d.lateBy > 0).length
-  const earlyDays    = days.filter(d => d.earlyBy > 0).length
+  const lateDays      = days.filter(d => d.lateBy > 0).length
+  const earlyDays     = days.filter(d => d.earlyBy > 0).length
 
   // ── Month picker options ──
   const monthOptions = Array.from({ length: 12 }, (_, i) => ({
@@ -172,24 +210,22 @@ export default function StaffAttendanceDetailPage() {
         'Day', 'Date', 'Weekday', 'Status', 'In Time', 'Out Time',
         'Duration', 'Late By', 'Early By', 'OT', 'Notes',
       ]
-      const shiftEndMins = timeToMins(SHIFT_END)!
       const rows = days.map(d => {
-        const duration = d.rec?.working_hours ? fmtHours(d.rec.working_hours) : '—'
         const stdHours = 9
-        const ot = d.rec?.working_hours && d.rec.working_hours > stdHours
-          ? fmtHours(d.rec.working_hours - stdHours) : '—'
+        const ot = d.workingHours > stdHours ? fmtHours(d.workingHours - stdHours) : '—'
+        const statusLabel = d.isWeekend && !d.status ? 'WO' : (d.status ? STATUS_LABEL[d.status] ?? d.status : '—')
         return [
           d.day,
           d.dateStr,
           d.dayName,
-          d.isWeekend && !d.rec ? 'WO' : (d.rec ? STATUS_LABEL[d.rec.status] ?? '—' : '—'),
-          fmtTime(d.rec?.check_in),
-          fmtTime(d.rec?.check_out),
-          duration,
-          d.lateBy > 0 ? fmtMins(d.lateBy) : '—',
+          statusLabel,
+          d.checkIn ?? '—',
+          d.checkOut ?? '—',
+          d.workingHours ? fmtHours(d.workingHours) : '—',
+          d.lateBy > 0  ? fmtMins(d.lateBy)  : '—',
           d.earlyBy > 0 ? fmtMins(d.earlyBy) : '—',
           ot,
-          d.rec?.notes ?? '',
+          isTrainer ? `${d.punchCount} scans` : '',
         ]
       })
       const ws1 = XLSX.utils.aoa_to_sheet([header, ...rows])
@@ -237,7 +273,7 @@ export default function StaffAttendanceDetailPage() {
     }
   }
 
-  const isLoading = staffQ.isLoading || recordsQ.isLoading
+  const isLoading = staffQ.isLoading || (isTrainer ? punchesQ.isLoading : recordsQ.isLoading)
 
   return (
     <div>
@@ -314,9 +350,9 @@ export default function StaffAttendanceDetailPage() {
       )}
 
       {/* ── No data notice ── */}
-      {!isLoading && records.length === 0 && (
+      {!isLoading && !hasData && (
         <div className="mb-4 px-4 py-3 rounded-lg bg-amber-50 border border-amber-100 text-sm text-amber-700">
-          No attendance records found for {monthLabel}. Attendance may not have been marked for this period.
+          No attendance records found for {monthLabel}.
         </div>
       )}
 
@@ -338,13 +374,11 @@ export default function StaffAttendanceDetailPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {days.map(({ day, dateStr, dayName: dn, rec, isWeekend, lateBy, earlyBy }) => {
+                  {days.map(({ day, dateStr, dayName: dn, checkIn, checkOut, workingHours, status, isWeekend, lateBy, earlyBy, punchCount }) => {
                     const isToday = dateStr === new Date().toISOString().slice(0, 10)
                     const isFuture = new Date(dateStr) > new Date()
                     const stdHours = 9
-                    const ot = rec?.working_hours && rec.working_hours > stdHours
-                      ? rec.working_hours - stdHours : 0
-                    const statusKey = isWeekend && !rec ? 'weekend' : (rec?.status ?? 'future')
+                    const ot = workingHours > stdHours ? workingHours - stdHours : 0
 
                     return (
                       <tr
@@ -363,22 +397,22 @@ export default function StaffAttendanceDetailPage() {
                           <span className="text-xs">{dateStr.slice(5)}</span>
                         </td>
                         <td className="px-3 py-2.5">
-                          {isWeekend && !rec ? (
+                          {isWeekend && !status ? (
                             <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-slate-100 text-slate-500">WO</span>
-                          ) : isFuture && !rec ? (
+                          ) : isFuture && !status ? (
                             <span className="text-slate-300 text-xs">—</span>
-                          ) : rec ? (
-                            <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-bold ${STATUS_STYLE[rec.status] ?? 'bg-slate-100 text-slate-500'}`}>
-                              {STATUS_LABEL[rec.status] ?? rec.status}
+                          ) : status ? (
+                            <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-bold ${STATUS_STYLE[status] ?? 'bg-slate-100 text-slate-500'}`}>
+                              {STATUS_LABEL[status] ?? status}
                             </span>
                           ) : (
                             <span className="text-slate-300 text-xs">—</span>
                           )}
                         </td>
-                        <td className="px-3 py-2.5 tabular-nums text-slate-600">{fmtTime(rec?.check_in)}</td>
-                        <td className="px-3 py-2.5 tabular-nums text-slate-600">{fmtTime(rec?.check_out)}</td>
+                        <td className="px-3 py-2.5 tabular-nums text-slate-600">{fmtTime(checkIn)}</td>
+                        <td className="px-3 py-2.5 tabular-nums text-slate-600">{fmtTime(checkOut)}</td>
                         <td className="px-3 py-2.5 tabular-nums text-slate-600">
-                          {rec?.working_hours ? fmtHours(rec.working_hours) : '—'}
+                          {workingHours ? fmtHours(workingHours) : '—'}
                         </td>
                         <td className="px-3 py-2.5 tabular-nums">
                           {lateBy > 0
@@ -398,7 +432,9 @@ export default function StaffAttendanceDetailPage() {
                             : <span className="text-slate-300 text-xs">—</span>
                           }
                         </td>
-                        <td className="px-3 py-2.5 text-xs text-slate-400 max-w-[160px] truncate">{rec?.notes ?? ''}</td>
+                        <td className="px-3 py-2.5 text-xs text-slate-400 max-w-[160px] truncate">
+                          {isTrainer && punchCount > 0 ? `${punchCount} scans` : ''}
+                        </td>
                       </tr>
                     )
                   })}
@@ -412,7 +448,7 @@ export default function StaffAttendanceDetailPage() {
                     <td className="px-3 py-2.5 font-semibold text-orange-500 tabular-nums text-xs">{fmtMins(totalEarlyMins)}</td>
                     <td className="px-3 py-2.5 font-semibold text-blue-600 tabular-nums text-xs">
                       {fmtHours(days.reduce((s, d) => {
-                        const h = d.rec?.working_hours ?? 0
+                        const h = d.workingHours ?? 0
                         return s + (h > 9 ? h - 9 : 0)
                       }, 0))}
                     </td>

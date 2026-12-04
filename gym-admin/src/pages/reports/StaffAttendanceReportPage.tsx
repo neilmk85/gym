@@ -394,7 +394,12 @@ export default function StaffAttendanceReportPage() {
                     return (
                       <tr
                         key={row.staff_id}
-                        onClick={() => navigate(`/reports/staff-attendance/${row.staff_id}?month=${new Date(from).getMonth() + 1}&year=${new Date(from).getFullYear()}`)}
+                        onClick={() => {
+                          const m = new Date(from).getMonth() + 1
+                          const y = new Date(from).getFullYear()
+                          const tid = row.trainer_id ? `&trainer_id=${row.trainer_id}` : ''
+                          navigate(`/reports/staff-attendance/${row.staff_id}?month=${m}&year=${y}${tid}`)
+                        }}
                         className={`border-b border-slate-50 hover:bg-teal-50/40 cursor-pointer transition-colors ${idx % 2 === 0 ? '' : 'bg-slate-50/30'}`}
                       >
                         <td className="px-4 py-3">
