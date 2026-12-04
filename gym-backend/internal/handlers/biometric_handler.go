@@ -268,23 +268,17 @@ func (h *BiometricHandler) RequestEnroll(w http.ResponseWriter, r *http.Request)
 }
 
 // GET /api/v1/biometric/enroll-requested  (no auth — ADMS internal)
-// Two-phase: first returns a "create_user" command to push the user slot to the device,
-// then after 5s returns "enroll_fp" to start fingerprint capture.
+// Sends C:ENROLL_FP:OPTIONS=1 directly — OPTIONS=1 = new enrollment mode on this device.
+// C:DATA UPD USERINFO returns -1002 on this device firmware so user creation is skipped.
 func (h *BiometricHandler) EnrollRequested(w http.ResponseWriter, r *http.Request) {
 	enrollMu.Lock()
 	req := pendingEnrollVal
 	var phase string
 	if req != nil {
-		if req.UserInfoSentAt.IsZero() {
-			// Phase 1: create the user slot on the device.
-			req.UserInfoSentAt = time.Now()
-			phase = "create_user"
-		} else if req.EnrollSentAt.IsZero() && time.Since(req.UserInfoSentAt) >= 5*time.Second {
-			// Phase 2: user slot pushed, now trigger fingerprint enrollment.
+		if req.EnrollSentAt.IsZero() {
 			req.EnrollSentAt = time.Now()
 			phase = "enroll_fp"
-		} else if !req.EnrollSentAt.IsZero() && time.Since(req.EnrollSentAt) >= 60*time.Second {
-			// Retry enroll_fp if no result after 60s.
+		} else if time.Since(req.EnrollSentAt) >= 60*time.Second {
 			req.EnrollSentAt = time.Now()
 			phase = "enroll_fp"
 		}
@@ -324,17 +318,25 @@ func (h *BiometricHandler) EnrollComplete(w http.ResponseWriter, r *http.Request
 
 	enrollMu.Lock()
 	pending := pendingEnrollVal
-	if pending != nil && pending.DeviceUserID == req.DeviceUserID {
+	matched := pending != nil && pending.DeviceUserID == req.DeviceUserID
+	if matched {
 		pendingEnrollVal = nil
-	}
-	lastEnrollResult = &enrollRes{
-		DeviceUserID: req.DeviceUserID,
-		Success:      req.Success,
-		CompletedAt:  time.Now(),
+		lastEnrollResult = &enrollRes{
+			DeviceUserID: req.DeviceUserID,
+			Success:      req.Success,
+			CompletedAt:  time.Now(),
+		}
 	}
 	enrollMu.Unlock()
 
-	if req.Success && pending != nil && pending.DeviceUserID == req.DeviceUserID {
+	// Ignore stale ENROLL_FP results from the device for previous enrollments.
+	if !matched {
+		h.logger.Warn("enroll-complete: ignoring stale result", "device_user_id", req.DeviceUserID)
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+
+	if req.Success && pending != nil {
 		go h.persistEnroll(pending.SubjectType, pending.SubjectID, req.DeviceUserID)
 	}
 	w.WriteHeader(http.StatusNoContent)
