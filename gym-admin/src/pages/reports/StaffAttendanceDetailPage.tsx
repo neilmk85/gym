@@ -313,6 +313,13 @@ export default function StaffAttendanceDetailPage() {
         </div>
       )}
 
+      {/* ── No data notice ── */}
+      {!isLoading && records.length === 0 && (
+        <div className="mb-4 px-4 py-3 rounded-lg bg-amber-50 border border-amber-100 text-sm text-amber-700">
+          No attendance records found for {monthLabel}. Attendance may not have been marked for this period.
+        </div>
+      )}
+
       {/* ── Daily table ── */}
       <Card className="border border-slate-100 shadow-sm overflow-hidden">
         <CardContent className="p-0">
@@ -365,7 +372,7 @@ export default function StaffAttendanceDetailPage() {
                               {STATUS_LABEL[rec.status] ?? rec.status}
                             </span>
                           ) : (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-red-50 text-red-600">A</span>
+                            <span className="text-slate-300 text-xs">—</span>
                           )}
                         </td>
                         <td className="px-3 py-2.5 tabular-nums text-slate-600">{fmtTime(rec?.check_in)}</td>
