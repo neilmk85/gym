@@ -42,6 +42,7 @@ const MembershipsReportPage    = lazy(() => import('@/pages/reports/MembershipsR
 const PTReportPage             = lazy(() => import('@/pages/reports/PTReportPage'))
 const TrainerReportPage              = lazy(() => import('@/pages/reports/TrainerReportPage'))
 const StaffAttendanceReportPage      = lazy(() => import('@/pages/reports/StaffAttendanceReportPage'))
+const StaffAttendanceDetailPage      = lazy(() => import('@/pages/reports/StaffAttendanceDetailPage'))
 const EnquiriesPage            = lazy(() => import('@/pages/enquiries/EnquiriesPage'))
 const NotificationsPage        = lazy(() => import('@/pages/notifications/NotificationsPage'))
 const AuditLogsPage            = lazy(() => import('@/pages/audit-logs/AuditLogsPage'))
@@ -174,7 +175,8 @@ export const router = createBrowserRouter([
       { path: '/reports',                element: wrap(<RoleGuard allowedRoles={['owner', 'reception', 'manager']}><ReportsPage /></RoleGuard>) },
       { path: '/reports/revenue',        element: wrap(<RoleGuard allowedRoles={['owner', 'reception', 'manager']}><RevenueReportPage /></RoleGuard>) },
       { path: '/reports/attendance',       element: wrap(<PermissionGuard permission="reports.attendance"><AttendanceReportPage /></PermissionGuard>) },
-      { path: '/reports/staff-attendance', element: wrap(<RoleGuard allowedRoles={['owner', 'manager']}><StaffAttendanceReportPage /></RoleGuard>) },
+      { path: '/reports/staff-attendance',              element: wrap(<RoleGuard allowedRoles={['owner', 'manager']}><StaffAttendanceReportPage /></RoleGuard>) },
+      { path: '/reports/staff-attendance/:staffId',     element: wrap(<RoleGuard allowedRoles={['owner', 'manager']}><StaffAttendanceDetailPage /></RoleGuard>) },
       { path: '/reports/members',        element: wrap(<RoleGuard allowedRoles={['owner', 'reception', 'manager']}><MembersReportPage /></RoleGuard>) },
       { path: '/reports/monthly',        element: wrap(<RoleGuard allowedRoles={['owner', 'reception', 'manager']}><MonthlyReportPage /></RoleGuard>) },
       { path: '/reports/gst',            element: wrap(<RoleGuard allowedRoles={[]}><GSTReportPage /></RoleGuard>) },

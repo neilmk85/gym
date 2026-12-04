@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { staffAttendanceApi, type AttendanceSummaryRow } from '@/api/staff-attendance.api'
 import { staffApi } from '@/api/staff.api'
@@ -69,6 +70,7 @@ export default function StaffAttendanceReportPage() {
   const [customTo, setCustomTo]   = useState('')
   const [staffType, setStaffType] = useState<StaffType>('all')
   const [isDownloading, setIsDownloading] = useState(false)
+  const navigate = useNavigate()
 
   const { from, to } = preset === 'custom'
     ? { from: customFrom, to: customTo }
@@ -390,7 +392,11 @@ export default function StaffAttendanceReportPage() {
                   {enriched.map((row, idx) => {
                     const earned = row.earnedSalary || Math.round((row.present_days / Math.max(row.expected_days, 1)) * row.baseSalary)
                     return (
-                      <tr key={row.staff_id} className={`border-b border-slate-50 hover:bg-slate-50/60 transition-colors ${idx % 2 === 0 ? '' : 'bg-slate-50/30'}`}>
+                      <tr
+                        key={row.staff_id}
+                        onClick={() => navigate(`/reports/staff-attendance/${row.staff_id}?month=${new Date(from).getMonth() + 1}&year=${new Date(from).getFullYear()}`)}
+                        className={`border-b border-slate-50 hover:bg-teal-50/40 cursor-pointer transition-colors ${idx % 2 === 0 ? '' : 'bg-slate-50/30'}`}
+                      >
                         <td className="px-4 py-3">
                           <div className="font-medium text-slate-800">{row.first_name} {row.last_name}</div>
                           <div className="text-xs text-slate-400 mt-0.5">{row.employee_id}</div>
