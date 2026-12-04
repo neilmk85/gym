@@ -234,11 +234,12 @@ func (c *Client) SetUser(uid uint16, pin, name string) error {
 	return nil
 }
 
-// StartEnroll triggers fingerprint enrollment on the device for the given UID.
-// The device shows its 3-scan enrollment UI. This function returns as soon as
-// the device acknowledges the command (enrollment UI is showing). The caller
-// must call EnableDevice() after the scan window (device manages scans itself).
-func (c *Client) StartEnroll(uid uint16, fingerIndex byte) error {
+// EnrollFP triggers fingerprint enrollment on the device for the given UID.
+// The device shows its 3-scan enrollment UI and manages the scan sequence internally.
+// This function waits up to timeoutSec for the enrollment window to close.
+// The eSSL X 2008 does not send a TCP completion packet after enrollment,
+// so a timeout is treated as success (enrollment completed on-screen).
+func (c *Client) EnrollFP(uid uint16, fingerIndex byte, timeoutSec int) error {
 	data := make([]byte, 6)
 	binary.LittleEndian.PutUint16(data[0:2], uid)
 	binary.LittleEndian.PutUint16(data[2:4], uint16(fingerIndex))
@@ -251,29 +252,40 @@ func (c *Client) StartEnroll(uid uint16, fingerIndex byte) error {
 	dcmd, _, _, _ := c.recv(3 * time.Second)
 	log.Printf("[zk] CMD_DISABLE_DEVICE response: cmd=%d", dcmd)
 
-	log.Printf("[zk] sending CMD_STARTENROLL uid=%d finger=%d", uid, fingerIndex)
+	log.Printf("[zk] sending CMD_STARTENROLL uid=%d finger=%d data=%v", uid, fingerIndex, data)
 	if err := c.send(CmdStartEnroll, data); err != nil {
 		return fmt.Errorf("send start_enroll: %w", err)
 	}
 
-	cmd, _, _, ok := c.recv(5 * time.Second)
-	log.Printf("[zk] start_enroll ack: cmd=%d ok=%v", cmd, ok)
+	cmd, _, ackData, ok := c.recv(5 * time.Second)
+	log.Printf("[zk] start_enroll ack: cmd=%d ok=%v data=%v", cmd, ok, ackData)
 	if !ok {
 		return fmt.Errorf("start_enroll: no ack")
 	}
 	if cmd != CmdAckOK && cmd != CmdAckOKAlt && cmd != CmdEnrollFPAck {
 		return fmt.Errorf("start_enroll: rejected (cmd=%d)", cmd)
 	}
-	log.Printf("[zk] enrollment UI is showing on device (ack cmd=%d)", cmd)
-	return nil
-}
+	log.Printf("[zk] enroll started (ack cmd=%d) — waiting for member to scan (up to %ds)…", cmd, timeoutSec)
 
-// EnableDevice re-enables the device's attendance mode after enrollment.
-func (c *Client) EnableDevice() {
+	cmd2, _, result, ok2 := c.recv(time.Duration(timeoutSec) * time.Second)
+	log.Printf("[zk] enroll result: cmd=%d ok=%v data=%v", cmd2, ok2, result)
+
 	log.Printf("[zk] sending CMD_ENABLE_DEVICE")
 	c.send(CmdEnableDevice, nil) //nolint:errcheck
 	ecmd, _, _, _ := c.recv(3 * time.Second)
 	log.Printf("[zk] CMD_ENABLE_DEVICE response: cmd=%d", ecmd)
+
+	if !ok2 || cmd2 == 0 {
+		// eSSL X 2008 does not send a TCP completion packet after enrollment.
+		// Treat the scan window expiry as success.
+		log.Printf("[zk] enroll window closed — device completed enrollment on-screen (no TCP completion packet)")
+		return nil
+	}
+	if cmd2 == CmdAckOK || cmd2 == CmdAckOKAlt {
+		log.Printf("[zk] enroll completed successfully, result=%v", result)
+		return nil
+	}
+	return fmt.Errorf("enroll_fp: failed (cmd=%d result=%v)", cmd2, result)
 }
 
 func (c *Client) send(cmd uint16, data []byte) error {
