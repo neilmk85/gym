@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { useQuery, useMutation } from '@tanstack/react-query'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -259,6 +259,7 @@ function toHeightCm(unit: 'cm' | 'in' | 'ft', cm: string, inches: string, ft: st
 
 export default function AddMemberPage() {
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const location = useLocation()
   const prefill = (location.state as { from_enquiry?: { name?: string; phone?: string; email?: string } } | null)?.from_enquiry
   const [mode, setMode] = useState<'membership' | 'daypass'>('membership')
@@ -1514,6 +1515,7 @@ export default function AddMemberPage() {
                     setRegistrationResult(null)
                     setEnrollPending(false); setEnrollDeviceId(null); setEnrollStartedAt(null)
                     setEnrollStep(0); setEnrollDone(false); setEnrolledDeviceUserId(null)
+                    queryClient.invalidateQueries({ queryKey: ['members'] })
                     navigate('/members')
                   }}
                   className="w-full h-11 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-bold transition-colors">
