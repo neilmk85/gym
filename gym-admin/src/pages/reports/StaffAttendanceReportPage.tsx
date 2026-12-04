@@ -37,6 +37,12 @@ function fmtCurrency(n: number) {
   return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n)
 }
 
+function fmtHours(h: number) {
+  const hrs = Math.floor(h)
+  const mins = Math.round((h - hrs) * 60)
+  return mins > 0 ? `${hrs}h ${mins}m` : `${hrs}h`
+}
+
 function pctColor(pct: number) {
   if (pct >= 90) return 'text-emerald-600'
   if (pct >= 75) return 'text-amber-500'
@@ -169,7 +175,7 @@ export default function StaffAttendanceReportPage() {
         'Working Days':   r.expected_days,
         'Present Days':   r.present_days,
         'Absent Days':    r.absent_days,
-        'Hours Worked':   r.hours_worked,
+        'Hours Worked':   fmtHours(r.hours_worked),
         'Attendance %':   `${r.attendance_pct.toFixed(1)}%`,
         'Base Salary':    r.baseSalary,
         'Earned Salary':  r.earnedSalary || Math.round((r.present_days / Math.max(r.expected_days, 1)) * r.baseSalary),
@@ -399,7 +405,7 @@ export default function StaffAttendanceReportPage() {
                         <td className="px-4 py-3 text-center tabular-nums">
                           <span className="inline-flex items-center justify-center w-8 h-6 rounded text-xs font-medium bg-amber-50 text-amber-700">{row.absent_days}</span>
                         </td>
-                        <td className="px-4 py-3 text-center text-slate-500 tabular-nums">{row.hours_worked.toFixed(1)}h</td>
+                        <td className="px-4 py-3 text-center text-slate-500 tabular-nums">{fmtHours(row.hours_worked)}</td>
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-2">
                             <div className="flex-1 h-1 rounded-full bg-slate-100 overflow-hidden min-w-[40px]">
@@ -435,7 +441,7 @@ export default function StaffAttendanceReportPage() {
                     <td className="px-4 py-3 text-center font-semibold text-slate-600 tabular-nums">{enriched.reduce((s,r) => s + r.expected_days, 0)}</td>
                     <td className="px-4 py-3 text-center font-bold text-emerald-700 tabular-nums">{totalPresent}</td>
                     <td className="px-4 py-3 text-center font-semibold text-amber-600 tabular-nums">{totalAbsent}</td>
-                    <td className="px-4 py-3 text-center font-semibold text-slate-600 tabular-nums">{enriched.reduce((s,r) => s + r.hours_worked, 0).toFixed(1)}h</td>
+                    <td className="px-4 py-3 text-center font-semibold text-slate-600 tabular-nums">{fmtHours(enriched.reduce((s,r) => s + r.hours_worked, 0))}</td>
                     <td className="px-4 py-3 font-bold text-slate-700">{avgPct}% avg</td>
                     <td className="px-4 py-3 text-right font-semibold text-slate-600 tabular-nums text-xs">{fmtCurrency(totalBase)}</td>
                     <td className="px-4 py-3 text-right font-bold text-blue-600 tabular-nums text-xs">{fmtCurrency(totalEarned)}</td>
