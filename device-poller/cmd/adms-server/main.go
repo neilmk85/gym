@@ -292,8 +292,9 @@ func handleGetRequest(w http.ResponseWriter, r *http.Request) {
 				name = "Member"
 			}
 			log.Printf("[%s] ENROLL phase1 create user PIN=%s name=%q", sn, enroll.DeviceUserID, name)
-			// C:DATA UPD USERINFO Tab\tPIN\tName\tPassword\tCard\tRole\t
-			fmt.Fprintf(w, "C:DATA UPD USERINFO\tTab\t%s\t%s\t\t\t0\t\r\n", enroll.DeviceUserID, name)
+			// Multi-line format: command line, then header line, then data line.
+			// Single-line tab format returned -1002 on this device firmware.
+			fmt.Fprintf(w, "C:DATA UPD USERINFO\r\nTab\tPIN\tName\tPassword\tCard\tRole\t\r\n%s\t%s\t\t\t0\t\r\n", enroll.DeviceUserID, name)
 		case "enroll_fp":
 			log.Printf("[%s] ENROLL phase2 ENROLL_FP PIN=%s FP=0 OPTIONS=0 (enroll mode)", sn, enroll.DeviceUserID)
 			// OPTIONS=0 = enroll mode (device prompts for 3 finger placements in different positions).

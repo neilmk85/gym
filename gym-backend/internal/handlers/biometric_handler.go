@@ -268,18 +268,22 @@ func (h *BiometricHandler) RequestEnroll(w http.ResponseWriter, r *http.Request)
 }
 
 // GET /api/v1/biometric/enroll-requested  (no auth — ADMS internal)
-// Sends C:ENROLL_FP directly — the device creates the user slot and prompts
-// the member to scan 3 times in different positions.
+// Two-phase: first returns a "create_user" command to push the user slot to the device,
+// then after 5s returns "enroll_fp" to start fingerprint capture.
 func (h *BiometricHandler) EnrollRequested(w http.ResponseWriter, r *http.Request) {
 	enrollMu.Lock()
 	req := pendingEnrollVal
 	var phase string
 	if req != nil {
-		if req.EnrollSentAt.IsZero() {
-			// Send enrollment command immediately on first poll.
+		if req.UserInfoSentAt.IsZero() {
+			// Phase 1: create the user slot on the device.
+			req.UserInfoSentAt = time.Now()
+			phase = "create_user"
+		} else if req.EnrollSentAt.IsZero() && time.Since(req.UserInfoSentAt) >= 5*time.Second {
+			// Phase 2: user slot pushed, now trigger fingerprint enrollment.
 			req.EnrollSentAt = time.Now()
 			phase = "enroll_fp"
-		} else if time.Since(req.EnrollSentAt) >= 60*time.Second {
+		} else if !req.EnrollSentAt.IsZero() && time.Since(req.EnrollSentAt) >= 60*time.Second {
 			// Retry enroll_fp if no result after 60s.
 			req.EnrollSentAt = time.Now()
 			phase = "enroll_fp"
@@ -353,8 +357,14 @@ func (h *BiometricHandler) EnrollStatus(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if pending != nil {
+		status := "pending"
+		if !pending.EnrollSentAt.IsZero() {
+			status = "enroll_sent"
+		} else if !pending.UserInfoSentAt.IsZero() {
+			status = "user_created"
+		}
 		response.JSON(w, r, http.StatusOK, map[string]any{
-			"status":         "pending",
+			"status":         status,
 			"device_user_id": pending.DeviceUserID,
 		})
 		return
