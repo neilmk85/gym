@@ -119,7 +119,7 @@ func enroll(deviceAddr, devicePass string, req *vpsapi.EnrollRequest) bool {
 	// Step 2: trigger fingerprint enrollment — device shows UI
 	// The member scans 3 times (the device handles the 3-scan sequence internally)
 	log.Printf("[enroll] triggering enrollment — member should place finger on device")
-	if err := client.EnrollFP(uid, 0, 25); err != nil {
+	if err := client.EnrollFP(uid, 0, 60); err != nil {
 		log.Printf("[enroll] EnrollFP failed: %v", err)
 		return false
 	}
