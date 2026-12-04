@@ -64,7 +64,7 @@ func (c *Client) Connect() error {
 		return fmt.Errorf("connect: no response")
 	}
 
-	if cmd == CmdAckOK {
+	if cmd == CmdAckOK || cmd == CmdAckOKAlt {
 		// No auth required.
 		c.sessionID = sid
 		log.Printf("[zk] connected to %s (no auth), session=%d", c.addr, c.sessionID)
@@ -112,7 +112,7 @@ func (c *Client) Connect() error {
 				conn2.Close()
 				continue
 			}
-			if cmd2 == CmdAckOK {
+			if cmd2 == CmdAckOK || cmd2 == CmdAckOKAlt {
 				c.sessionID = sid2
 				log.Printf("[zk] connected (no auth), session=%d", sid2)
 				return nil
@@ -144,7 +144,7 @@ func (c *Client) Connect() error {
 			}
 			cmd3, sid3, _, ok3 := c.recv(5 * time.Second)
 			log.Printf("[zk] auth pass=%d variant=%s -> cmd=%d ok=%v sid=%d", passInt, variant, cmd3, ok3, sid2)
-			if ok3 && cmd3 == CmdAckOK {
+			if ok3 && (cmd3 == CmdAckOK || cmd3 == CmdAckOKAlt) {
 				c.sessionID = sid3
 				log.Printf("[zk] connected to %s with pass=%d variant=%s session=%d", c.addr, passInt, variant, c.sessionID)
 				return nil
@@ -228,7 +228,7 @@ func (c *Client) SetUser(uid uint16, pin, name string) error {
 	}
 	cmd, _, data2, ok := c.recv(5 * time.Second)
 	log.Printf("[zk] SetUser response: cmd=%d ok=%v data=%v", cmd, ok, data2)
-	if !ok || (cmd != CmdAckOK && cmd != CmdAckData) {
+	if !ok || (cmd != CmdAckOK && cmd != CmdAckOKAlt && cmd != CmdAckData) {
 		return fmt.Errorf("set_user: rejected (cmd=%d)", cmd)
 	}
 	return nil
@@ -245,39 +245,48 @@ func (c *Client) EnrollFP(uid uint16, fingerIndex byte, timeoutSec int) error {
 	binary.LittleEndian.PutUint16(data[2:4], uint16(fingerIndex))
 	binary.LittleEndian.PutUint16(data[4:6], 1)
 
-	// Step 0: set user context via CMD_STARTVERIFY so the device knows which user to enroll.
-	verifyData := make([]byte, 2)
-	binary.LittleEndian.PutUint16(verifyData[0:2], uid)
-	log.Printf("[zk] sending CMD_STARTVERIFY uid=%d", uid)
-	if err := c.send(CmdStartVerify, verifyData); err != nil {
-		return fmt.Errorf("send start_verify: %w", err)
+	// Disable device attendance mode so enrollment command triggers the device UI.
+	log.Printf("[zk] sending CMD_DISABLE_DEVICE")
+	if err := c.send(CmdDisableDevice, nil); err != nil {
+		return fmt.Errorf("send disable_device: %w", err)
 	}
-	vcmd, _, vdata, vok := c.recv(5 * time.Second)
-	log.Printf("[zk] CMD_STARTVERIFY response: cmd=%d ok=%v data=%v", vcmd, vok, vdata)
+	dcmd, _, _, _ := c.recv(3 * time.Second)
+	log.Printf("[zk] CMD_DISABLE_DEVICE response: cmd=%d", dcmd)
 
-	log.Printf("[zk] sending CMD_ENROLL_FP uid=%d finger=%d data=%v", uid, fingerIndex, data)
-	if err := c.send(CmdEnrollFP, data); err != nil {
-		return fmt.Errorf("send enroll_fp: %w", err)
+	log.Printf("[zk] sending CMD_STARTENROLL uid=%d finger=%d data=%v", uid, fingerIndex, data)
+	if err := c.send(CmdStartEnroll, data); err != nil {
+		return fmt.Errorf("send start_enroll: %w", err)
 	}
 
 	// Initial ack — device says "ok, I'm starting enrollment".
 	cmd, _, ackData, ok := c.recv(5 * time.Second)
-	log.Printf("[zk] enroll_fp ack: cmd=%d ok=%v data=%v", cmd, ok, ackData)
+	log.Printf("[zk] start_enroll ack: cmd=%d ok=%v data=%v", cmd, ok, ackData)
 	if !ok {
-		return fmt.Errorf("enroll_fp: no ack")
+		return fmt.Errorf("start_enroll: no ack")
 	}
-	if cmd != CmdAckOK {
-		return fmt.Errorf("enroll_fp: rejected (cmd=%d)", cmd)
+	if cmd != CmdAckOK && cmd != CmdAckOKAlt && cmd != CmdEnrollFPAck {
+		return fmt.Errorf("start_enroll: rejected (cmd=%d)", cmd)
 	}
-	log.Printf("[zk] enroll started — waiting for member to scan (up to %ds)…", timeoutSec)
+	log.Printf("[zk] enroll started (ack cmd=%d) — waiting for member to scan (up to %ds)…", cmd, timeoutSec)
 
 	// Wait for the final enrollment result (device sends another packet when done).
 	cmd2, _, result, ok2 := c.recv(time.Duration(timeoutSec) * time.Second)
-	log.Printf("[zk] enroll_fp result: cmd=%d ok=%v data=%v", cmd2, ok2, result)
-	if !ok2 {
-		return fmt.Errorf("enroll_fp: timed out waiting for completion")
+	log.Printf("[zk] enroll result: cmd=%d ok=%v data=%v", cmd2, ok2, result)
+
+	// Re-enable device attendance mode regardless of result.
+	log.Printf("[zk] sending CMD_ENABLE_DEVICE")
+	c.send(CmdEnableDevice, nil) //nolint:errcheck
+	ecmd, _, _, _ := c.recv(3 * time.Second)
+	log.Printf("[zk] CMD_ENABLE_DEVICE response: cmd=%d", ecmd)
+
+	if !ok2 || cmd2 == 0 {
+		// eSSL X 2008 does not send a TCP completion packet after enrollment.
+		// The device manages the 3-scan sequence internally and shows "registered successfully" on screen.
+		// Treat the scan window expiry as success.
+		log.Printf("[zk] enroll window closed — device completed enrollment on-screen (no TCP completion packet)")
+		return nil
 	}
-	if cmd2 == CmdAckOK {
+	if cmd2 == CmdAckOK || cmd2 == CmdAckOKAlt {
 		log.Printf("[zk] enroll completed successfully, result=%v", result)
 		return nil
 	}

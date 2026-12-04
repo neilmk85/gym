@@ -10,14 +10,17 @@ const (
 	CmdEnableDevice uint16 = 1002
 	CmdDisableDevice uint16 = 1003
 	CmdAckOK        uint16 = 2000
+	CmdAckOKAlt     uint16 = 0xFFFF // older eSSL/ZKTeco firmware uses 0xFFFF instead of 2000
 	CmdAckError     uint16 = 2001
 	CmdAckData      uint16 = 2002
 	CmdData         uint16 = 1500
 	CmdFreeData     uint16 = 1502
 	CmdGetFreeSize  uint16 = 50
 	CmdAuth         uint16 = 2005 // device sends this as auth challenge; client replies with same cmd + password
-	CmdStartVerify  uint16 = 11  // set user context before enroll
-	CmdEnrollFP     uint16 = 110
+	CmdStartVerify  uint16 = 11   // set user context before enroll
+	CmdStartEnroll  uint16 = 61   // triggers device-side enrollment UI (device shows "scan finger")
+	CmdEnrollFP     uint16 = 110  // uploads fingerprint template from PC to device (not for device-side enrollment)
+	CmdEnrollFPAck  uint16 = 4989 // eSSL X 2008 responds with this when enrollment starts
 	CmdGetAllUser   uint16 = 5
 	CmdUserWrrq     uint16 = 100 // write user
 )
