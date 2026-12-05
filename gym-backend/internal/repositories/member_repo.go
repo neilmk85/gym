@@ -27,6 +27,7 @@ type MemberRepository interface {
 	UpdateDeviceUserID(memberID uint, deviceUserID *string) error
 	FindAllWithDeviceUserID() ([]*models.Member, error)
 	FindByDeviceUserID(deviceUserID string) (*models.Member, error)
+	GetMaxNumericDeviceUserID() (uint32, error)
 }
 
 type memberRepository struct {
@@ -229,6 +230,15 @@ func (r *memberRepository) FindAllWithDeviceUserID() ([]*models.Member, error) {
 	var members []*models.Member
 	err := r.db.Where("device_user_id IS NOT NULL").Find(&members).Error
 	return members, err
+}
+
+// GetMaxNumericDeviceUserID returns the highest purely-numeric device_user_id in the DB.
+func (r *memberRepository) GetMaxNumericDeviceUserID() (uint32, error) {
+	var maxID uint32
+	err := r.db.Raw(
+		"SELECT COALESCE(MAX(CAST(device_user_id AS UNSIGNED)), 0) FROM members WHERE device_user_id IS NOT NULL AND device_user_id REGEXP '^[0-9]+$'",
+	).Scan(&maxID).Error
+	return maxID, err
 }
 
 // FindByDeviceUserID returns the member linked to a biometric device user ID.

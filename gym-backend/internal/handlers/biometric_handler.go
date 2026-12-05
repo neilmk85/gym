@@ -98,27 +98,16 @@ func (h *BiometricHandler) SetExpiredScanCallback(fn func(member *models.Member)
 // InitEnrollCounter sets enrollIDCounter to one above the highest device_user_id
 // currently in the database, so IDs are never reused after a backend restart.
 func (h *BiometricHandler) InitEnrollCounter() {
-	members, err := h.memberRepo.FindAllWithDeviceUserID()
-	if err != nil || len(members) == 0 {
+	maxID, err := h.memberRepo.GetMaxNumericDeviceUserID()
+	if err != nil {
+		h.logger.Warn("InitEnrollCounter: DB query failed", "err", err)
 		return
 	}
-	var maxID uint32
-	for _, m := range members {
-		if m.DeviceUserID == nil {
-			continue
-		}
-		v, err := parseUint32DeviceID(*m.DeviceUserID)
-		if err != nil {
-			continue
-		}
-		if v > maxID {
-			maxID = v
-		}
-	}
+	h.logger.Info("InitEnrollCounter", "max_device_user_id_in_db", maxID, "current_counter", atomic.LoadUint32(&enrollIDCounter))
 	if maxID > atomic.LoadUint32(&enrollIDCounter) {
 		atomic.StoreUint32(&enrollIDCounter, maxID)
-		h.logger.Info("enroll counter initialised", "next_id", maxID+1)
 	}
+	h.logger.Info("enroll counter ready", "next_id", atomic.LoadUint32(&enrollIDCounter)+1)
 }
 
 func parseUint32DeviceID(s string) (uint32, error) {
