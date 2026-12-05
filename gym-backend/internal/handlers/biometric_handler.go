@@ -32,9 +32,9 @@ var (
 	scanRequestedMu sync.Mutex
 	scanRequested   bool
 
-	// Enrollment state — start at 60000 so restarts never reuse the 50xxx IDs
-	// already enrolled on the device.
-	enrollIDCounter  uint32 = 60000
+	// Enrollment state — start at 50026 (current device max); InitEnrollCounter
+	// will raise this to max(DB) on startup so IDs are never reused after a restart.
+	enrollIDCounter  uint32 = 50026
 	enrollMu         sync.Mutex
 	pendingEnrollVal *enrollReq
 	lastEnrollResult *enrollRes
@@ -115,14 +115,10 @@ func (h *BiometricHandler) InitEnrollCounter() {
 			maxID = v
 		}
 	}
-	const minCounter uint32 = 60000
-	if maxID < minCounter {
-		maxID = minCounter
-	}
 	if maxID > atomic.LoadUint32(&enrollIDCounter) {
 		atomic.StoreUint32(&enrollIDCounter, maxID)
+		h.logger.Info("enroll counter initialised", "next_id", maxID+1)
 	}
-	h.logger.Info("enroll counter initialised", "next_id", atomic.LoadUint32(&enrollIDCounter)+1)
 }
 
 func parseUint32DeviceID(s string) (uint32, error) {
