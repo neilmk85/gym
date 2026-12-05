@@ -4,7 +4,7 @@
 // Run:
 //   gym-local-agent.exe -device 192.168.1.100:4370 -vps https://stayfit.tvaksa.com -email admin@... -pass ...
 //
-// The agent polls the VPS every 5 seconds for pending enrollment requests.
+// The agent polls the VPS every 1 second for pending enrollment requests.
 // When one arrives it:
 //   1. Connects to the device via ZKLib (TCP port 4370)
 //   2. Creates the user record on the device
@@ -31,7 +31,7 @@ func main() {
 	vpsURL     := flag.String("vps", "https://stayfit.tvaksa.com", "VPS base URL")
 	email      := flag.String("email", "", "Admin email for VPS login")
 	password   := flag.String("pass", "", "Admin password for VPS login")
-	pollSec    := flag.Int("poll", 5, "Poll interval in seconds")
+	pollSec    := flag.Int("poll", 1, "Poll interval in seconds")
 	flag.Parse()
 
 	if *deviceAddr == "" || *email == "" || *password == "" {
@@ -114,7 +114,7 @@ func enroll(deviceAddr, devicePass string, req *vpsapi.EnrollRequest) bool {
 	log.Printf("[enroll] user created on device uid=%d", uid)
 
 	// Small delay so the device processes the user record before enrollment
-	time.Sleep(1 * time.Second)
+	time.Sleep(300 * time.Millisecond)
 
 	// Step 2: trigger fingerprint enrollment — device shows UI.
 	// Wait up to 60s for the member to complete 3 scans.
