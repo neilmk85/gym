@@ -557,6 +557,29 @@ func (h *BiometricHandler) CancelEnroll(w http.ResponseWriter, r *http.Request) 
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// POST /api/v1/biometric/confirm-enroll  (auth required)
+// Admin clicks "Member finished scanning" once the device shows success.
+// Immediately marks the enrollment done without waiting for the agent's 30s timeout.
+// The agent sees IsEnrollActive=false on its next 3s poll and closes the scan window.
+func (h *BiometricHandler) ConfirmEnrollDone(w http.ResponseWriter, r *http.Request) {
+	enrollMu.Lock()
+	pending := pendingEnrollVal
+	if pending != nil {
+		pendingEnrollVal = nil // agent will see active=false → closes scan window
+		lastEnrollResult = &enrollRes{
+			DeviceUserID: pending.DeviceUserID,
+			Success:      true,
+			CompletedAt:  time.Now(),
+		}
+	}
+	enrollMu.Unlock()
+
+	if pending != nil {
+		go h.persistEnroll(pending.SubjectType, pending.SubjectID, pending.DeviceUserID)
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 // GET /api/v1/biometric/enroll-active  (auth required)
 // Local agent polls this during its scan window to detect early cancellation.
 // Returns the device_user_id that is still active, or active=false if cancelled.

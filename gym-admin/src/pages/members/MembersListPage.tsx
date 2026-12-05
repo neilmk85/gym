@@ -1654,7 +1654,7 @@ export default function MembersListPage() {
 
             {/* Enrollment in progress */}
             {enrollPending && (
-              <div className="mb-4 rounded-lg bg-violet-50 dark:bg-violet-900/20 border border-violet-200 dark:border-violet-800 px-4 py-4 space-y-2">
+              <div className="mb-4 rounded-lg bg-violet-50 dark:bg-violet-900/20 border border-violet-200 dark:border-violet-800 px-4 py-4 space-y-3">
                 <div className="flex items-center gap-2">
                   <span className="relative flex h-2 w-2 shrink-0">
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-violet-400 opacity-75" />
@@ -1665,9 +1665,24 @@ export default function MembersListPage() {
                   </p>
                 </div>
                 {enrollDeviceId && (
-                  <p className="text-xs text-violet-600 dark:text-violet-400 pl-4">
-                    The machine will ask for the finger <strong>3 times</strong> in different positions. Device ID: <span className="font-mono">{enrollDeviceId}</span>
-                  </p>
+                  <>
+                    <p className="text-xs text-violet-600 dark:text-violet-400 pl-4">
+                      The machine will ask for the finger <strong>3 times</strong> in different positions. Device ID: <span className="font-mono">{enrollDeviceId}</span>
+                    </p>
+                    <button
+                      onClick={async () => {
+                        try {
+                          await membersApi.confirmEnrollDone()
+                        } catch {
+                          // ignore — the polling useEffect will catch the done status
+                        }
+                      }}
+                      className="w-full flex items-center justify-center gap-2 py-2 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-sm font-medium transition-colors"
+                    >
+                      <CheckCircle2 className="h-4 w-4" />
+                      Member has finished scanning — Confirm
+                    </button>
+                  </>
                 )}
               </div>
             )}

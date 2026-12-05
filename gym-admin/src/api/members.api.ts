@@ -112,6 +112,9 @@ export const membersApi = {
   cancelEnroll: () =>
     apiFetch<void>('/biometric/cancel-enroll', { method: 'POST', body: '{}' }),
 
+  confirmEnrollDone: () =>
+    apiFetch<void>('/biometric/confirm-enroll', { method: 'POST', body: '{}' }),
+
   deleteDeviceUser: (deviceUserId: string) =>
     apiFetch<void>('/biometric/delete-device-user', {
       method: 'POST',
