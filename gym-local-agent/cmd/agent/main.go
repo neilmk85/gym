@@ -58,14 +58,33 @@ func main() {
 	ticker := time.NewTicker(time.Duration(*pollSec) * time.Second)
 	defer ticker.Stop()
 
+	consecutiveErrors := 0
 	for range ticker.C {
-		if err := poll(api, *deviceAddr, *devicePass); err != nil {
-			log.Printf("poll error: %v", err)
-			// Token may have expired — re-login once
-			if err2 := api.Login(); err2 != nil {
-				log.Printf("re-login failed: %v", err2)
+		func() {
+			defer func() {
+				if r := recover(); r != nil {
+					log.Printf("poll panic recovered: %v", r)
+				}
+			}()
+			if err := poll(api, *deviceAddr, *devicePass); err != nil {
+				consecutiveErrors++
+				log.Printf("poll error (%d): %v", consecutiveErrors, err)
+				// Re-login with backoff
+				backoff := time.Duration(consecutiveErrors) * 2 * time.Second
+				if backoff > 30*time.Second {
+					backoff = 30 * time.Second
+				}
+				time.Sleep(backoff)
+				if err2 := api.Login(); err2 != nil {
+					log.Printf("re-login failed: %v", err2)
+				} else {
+					log.Printf("re-login OK")
+					consecutiveErrors = 0
+				}
+			} else {
+				consecutiveErrors = 0
 			}
-		}
+		}()
 	}
 }
 
