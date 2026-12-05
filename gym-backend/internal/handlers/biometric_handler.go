@@ -21,6 +21,15 @@ type lastScanEntry struct {
 	ScannedAt    time.Time `json:"scanned_at"`
 }
 
+// memberScanMu serialises concurrent persistScan calls for the same member,
+// preventing race conditions when the device sends bursts of rapid scans.
+var memberScanMu sync.Map // key: member ID (uint), value: *sync.Mutex
+
+func getMemberScanMu(memberID uint) *sync.Mutex {
+	v, _ := memberScanMu.LoadOrStore(memberID, &sync.Mutex{})
+	return v.(*sync.Mutex)
+}
+
 var (
 	lastScanMu  sync.RWMutex
 	lastScanVal *lastScanEntry
@@ -173,6 +182,12 @@ func (h *BiometricHandler) persistScan(deviceUserID string) {
 		h.logger.Warn("biometric scan: member not found", "device_user_id", deviceUserID)
 		return
 	}
+
+	// Serialise concurrent scans for the same member so rapid bursts from the
+	// device don't create duplicate open check-ins via a race on FindOpenCheckIn.
+	mu := getMemberScanMu(member.ID)
+	mu.Lock()
+	defer mu.Unlock()
 
 	// Skip if membership is expired or cancelled; log the attempt for Super Admin.
 	if member.MembershipStatus == models.MemberStatusExpired ||
