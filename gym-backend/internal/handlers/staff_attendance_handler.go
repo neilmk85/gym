@@ -63,15 +63,16 @@ func countMonSat(from, to time.Time) int {
 	return count
 }
 
-// calcShiftAwareHours sums time worked across separate shift sessions in a day.
-// Consecutive punches more than 2 hours apart are treated as different sessions
-// (e.g. morning shift 6-10 AM and evening shift 5-9:30 PM), so each session
-// contributes independently rather than counting the idle gap between shifts.
+// calcShiftAwareHours computes total time worked from raw biometric punch timestamps.
+// Punches are sorted and treated as alternating in/out pairs: punch[0]→punch[1],
+// punch[2]→punch[3], etc. An odd trailing punch (session still open) is ignored.
+// This correctly handles trainers who exit and re-enter multiple times in a day,
+// including sessions longer than 2 hours that the old gap-based approach would
+// incorrectly split.
 func calcShiftAwareHours(times []time.Time) float64 {
 	if len(times) < 2 {
 		return 0
 	}
-	// Sort ascending.
 	sorted := make([]time.Time, len(times))
 	copy(sorted, times)
 	for i := 1; i < len(sorted); i++ {
@@ -79,19 +80,10 @@ func calcShiftAwareHours(times []time.Time) float64 {
 			sorted[j], sorted[j-1] = sorted[j-1], sorted[j]
 		}
 	}
-	const sessionGap = 2.0 // hours — gap larger than this starts a new session
 	total := 0.0
-	sessionStart := sorted[0]
-	sessionLast := sorted[0]
-	for i := 1; i < len(sorted); i++ {
-		gap := sorted[i].Sub(sessionLast).Hours()
-		if gap > sessionGap {
-			total += sessionLast.Sub(sessionStart).Hours()
-			sessionStart = sorted[i]
-		}
-		sessionLast = sorted[i]
+	for i := 0; i+1 < len(sorted); i += 2 {
+		total += sorted[i+1].Sub(sorted[i]).Hours()
 	}
-	total += sessionLast.Sub(sessionStart).Hours()
 	return total
 }
 
