@@ -115,10 +115,14 @@ func (h *BiometricHandler) InitEnrollCounter() {
 			maxID = v
 		}
 	}
-	if maxID >= 50000 {
-		atomic.StoreUint32(&enrollIDCounter, maxID)
-		h.logger.Info("enroll counter initialised", "next_id", maxID+1)
+	const minCounter uint32 = 60000
+	if maxID < minCounter {
+		maxID = minCounter
 	}
+	if maxID > atomic.LoadUint32(&enrollIDCounter) {
+		atomic.StoreUint32(&enrollIDCounter, maxID)
+	}
+	h.logger.Info("enroll counter initialised", "next_id", atomic.LoadUint32(&enrollIDCounter)+1)
 }
 
 func parseUint32DeviceID(s string) (uint32, error) {
