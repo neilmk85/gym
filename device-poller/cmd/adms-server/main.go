@@ -296,10 +296,9 @@ func handleGetRequest(w http.ResponseWriter, r *http.Request) {
 			// Single-line tab format returned -1002 on this device firmware.
 			fmt.Fprintf(w, "C:DATA UPD USERINFO\r\nTab\tPIN\tName\tPassword\tCard\tRole\t\r\n%s\t%s\t\t\t0\t\r\n", enroll.DeviceUserID, name)
 		case "enroll_fp":
-			log.Printf("[%s] ENROLL phase2 ENROLL_FP PIN=%s FP=0 OPTIONS=0 (enroll mode)", sn, enroll.DeviceUserID)
-			// OPTIONS=0 = enroll mode (device prompts for 3 finger placements in different positions).
-			// OPTIONS=1 was wrong — it triggers verify/backup mode causing "please try again".
-			fmt.Fprintf(w, "C:ENROLL_FP:PIN=%s&FP=0&OPTIONS=0\r\n", enroll.DeviceUserID)
+			log.Printf("[%s] ENROLL phase2 ENROLL_FP PIN=%s FP=0 OPTIONS=1 (enroll mode)", sn, enroll.DeviceUserID)
+			// OPTIONS=1 = enroll new fingerprint. OPTIONS=0 triggered verify mode on this device.
+			fmt.Fprintf(w, "C:ENROLL_FP:PIN=%s&FP=0&OPTIONS=1\r\n", enroll.DeviceUserID)
 		}
 		return
 	}
@@ -490,10 +489,16 @@ func processAttLog(sn, stamp, body string, w http.ResponseWriter) {
 		}
 
 		// Notify backend of this scan for scan-to-link auto-detect.
-		mu.Lock()
-		scanName := deviceUserNames[userID]
-		mu.Unlock()
-		go notifyScan(userID, scanName)
+		// Only notify for valid numeric userIDs — the device occasionally sends
+		// binary ATTLOG frames that produce garbage in the first field.
+		if isValidDeviceUserID(userID) {
+			mu.Lock()
+			scanName := deviceUserNames[userID]
+			mu.Unlock()
+			go notifyScan(userID, scanName)
+		} else {
+			log.Printf("[%s] skipping scan notify: non-numeric device_user_id %q", sn, userID)
+		}
 
 		// Check if this device user is a trainer — record punch and skip member flow.
 		if trainerID, isTrainer := trainerMapping[userID]; isTrainer {
@@ -555,6 +560,21 @@ func processAttLog(sn, stamp, body string, w http.ResponseWriter) {
 }
 
 // ─── StayFit API ──────────────────────────────────────────────────────────────
+
+// isValidDeviceUserID returns true for non-empty all-digit strings.
+// The eSSL X 2008 occasionally sends binary ATTLOG frames; this guards against
+// garbage bytes being stored as device_user_id.
+func isValidDeviceUserID(s string) bool {
+	if s == "" {
+		return false
+	}
+	for _, c := range s {
+		if c < '0' || c > '9' {
+			return false
+		}
+	}
+	return true
+}
 
 func notifyScan(deviceUserID, name string) {
 	body, _ := json.Marshal(map[string]string{
