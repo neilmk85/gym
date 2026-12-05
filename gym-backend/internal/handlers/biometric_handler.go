@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -91,6 +92,37 @@ func NewBiometricHandler(
 // SetExpiredScanCallback registers a function called whenever an expired member scans.
 func (h *BiometricHandler) SetExpiredScanCallback(fn func(member *models.Member)) {
 	h.onExpiredScan = fn
+}
+
+// InitEnrollCounter sets enrollIDCounter to one above the highest device_user_id
+// currently in the database, so IDs are never reused after a backend restart.
+func (h *BiometricHandler) InitEnrollCounter() {
+	members, err := h.memberRepo.FindAllWithDeviceUserID()
+	if err != nil || len(members) == 0 {
+		return
+	}
+	var maxID uint32
+	for _, m := range members {
+		if m.DeviceUserID == nil {
+			continue
+		}
+		v, err := parseUint32DeviceID(*m.DeviceUserID)
+		if err != nil {
+			continue
+		}
+		if v > maxID {
+			maxID = v
+		}
+	}
+	if maxID >= 50000 {
+		atomic.StoreUint32(&enrollIDCounter, maxID)
+		h.logger.Info("enroll counter initialised", "next_id", maxID+1)
+	}
+}
+
+func parseUint32DeviceID(s string) (uint32, error) {
+	v, err := strconv.ParseUint(s, 10, 32)
+	return uint32(v), err
 }
 
 // POST /api/v1/biometric/device-heartbeat  (no auth — ADMS internal)

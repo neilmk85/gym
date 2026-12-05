@@ -127,6 +127,7 @@ func New(
 	gymSettingsH    := handlers.NewGymSettingsHandler(gymSettingRepo, expiredScanRepo, memberRepo, logger)
 
 	// Wire expired-scan callback and start background auto-unlink goroutine.
+	biometricH.InitEnrollCounter()
 	biometricH.SetExpiredScanCallback(gymSettingsH.LogExpiredScan)
 	go gymSettingsH.RunAutoUnlinkExpired(biometricH)
 
