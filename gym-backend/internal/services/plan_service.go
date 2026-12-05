@@ -57,7 +57,10 @@ type UpdatePlanRequest struct {
 	OfferValidUntil        *string  `json:"offer_valid_until"`
 	OriginalPrice          *float64 `json:"original_price"`
 	BillingPeriodDays      int      `json:"billing_period_days"`
+	FreeMonths             *int     `json:"free_months"`
 	PriceAmount            *float64 `json:"price_amount"`
+	RenewalPrice           *float64 `json:"renewal_price"`
+	MaxDiscountPercent     *float64 `json:"max_discount_percent"`
 	Currency               string   `json:"currency"`
 	MaxClassesPerMonth     *int     `json:"max_classes_per_month"`
 	MaxPTSessionsPerMonth  *int     `json:"max_pt_sessions_per_month"`
@@ -247,6 +250,15 @@ func (s *planService) Update(id uint, req UpdatePlanRequest, actorID uint, ipAdd
 	}
 	if req.PriceAmount != nil {
 		plan.PriceAmount = *req.PriceAmount
+	}
+	if req.RenewalPrice != nil {
+		plan.RenewalPrice = *req.RenewalPrice
+	}
+	if req.MaxDiscountPercent != nil {
+		plan.MaxDiscountPercent = *req.MaxDiscountPercent
+	}
+	if req.FreeMonths != nil {
+		plan.FreeMonths = *req.FreeMonths
 	}
 	if req.Currency != "" {
 		plan.Currency = req.Currency
