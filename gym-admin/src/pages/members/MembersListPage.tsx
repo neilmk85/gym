@@ -736,6 +736,17 @@ export default function MembersListPage() {
     }
   }
 
+  const closeLinkDeviceModal = () => {
+    if (enrollPending) membersApi.cancelEnroll().catch(() => {})
+    setLinkDeviceOpen(false)
+    setMemberToLink(null)
+    setEnrollPending(false)
+    setEnrollDeviceId(null)
+    setEnrollStep(0)
+    setEnrollStartedAt(null)
+    setUnlinkConfirmOpen(false)
+  }
+
   // Handlers
   const openCreateDrawer = () => {
     setDrawerMode('create')
@@ -1629,7 +1640,7 @@ export default function MembersListPage() {
 
       {/* Link Device Modal */}
       {linkDeviceOpen && memberToLink && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={() => { setLinkDeviceOpen(false); setMemberToLink(null); setEnrollPending(false); setEnrollDeviceId(null); setEnrollStep(0); setEnrollStartedAt(null); setUnlinkConfirmOpen(false) }}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={closeLinkDeviceModal}>
           <div className="bg-background rounded-xl shadow-2xl p-6 w-full max-w-sm mx-4" onClick={e => e.stopPropagation()}>
             <div className="flex items-center gap-3 mb-4">
               <div className="p-2 rounded-full bg-teal-100 dark:bg-teal-900/30">
@@ -1738,7 +1749,7 @@ export default function MembersListPage() {
             )}
 
             <div className="flex gap-2">
-              <Button variant="outline" className="flex-1" onClick={() => { setLinkDeviceOpen(false); setMemberToLink(null); setEnrollPending(false); setEnrollDeviceId(null); setEnrollStep(0); setEnrollStartedAt(null); setUnlinkConfirmOpen(false) }}>
+              <Button variant="outline" className="flex-1" onClick={closeLinkDeviceModal}>
                 Cancel
               </Button>
               {memberToLink.device_user_id && !unlinkConfirmOpen && (

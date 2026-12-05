@@ -531,6 +531,36 @@ func (h *BiometricHandler) LocalEnrollPending(w http.ResponseWriter, r *http.Req
 	})
 }
 
+// POST /api/v1/biometric/cancel-enroll  (auth required)
+// Frontend calls this when the admin closes the modal mid-enrollment,
+// so the local agent can bail out of its scan window early.
+func (h *BiometricHandler) CancelEnroll(w http.ResponseWriter, r *http.Request) {
+	enrollMu.Lock()
+	pendingEnrollVal = nil
+	lastEnrollResult = nil
+	enrollMu.Unlock()
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// GET /api/v1/biometric/enroll-active  (auth required)
+// Local agent polls this during its scan window to detect early cancellation.
+// Returns the device_user_id that is still active, or active=false if cancelled.
+func (h *BiometricHandler) EnrollActive(w http.ResponseWriter, r *http.Request) {
+	enrollMu.Lock()
+	req := pendingEnrollVal
+	enrollMu.Unlock()
+
+	w.Header().Set("Content-Type", "application/json")
+	if req == nil {
+		w.Write([]byte(`{"active":false}`))
+		return
+	}
+	json.NewEncoder(w).Encode(map[string]any{
+		"active":         true,
+		"device_user_id": req.DeviceUserID,
+	})
+}
+
 func (h *BiometricHandler) persistEnroll(subjectType string, subjectID uint, deviceUserID string) {
 	switch subjectType {
 	case "member":

@@ -94,6 +94,30 @@ func (c *Client) PollEnroll() (*EnrollRequest, error) {
 	}, nil
 }
 
+// IsEnrollActive returns true if the given device_user_id is still the active
+// pending enrollment on the backend. Returns false if it was cancelled.
+func (c *Client) IsEnrollActive(deviceUserID string) bool {
+	req, err := http.NewRequest("GET", c.baseURL+"/api/v1/biometric/enroll-active", nil)
+	if err != nil {
+		return true // assume still active on error
+	}
+	req.Header.Set("Authorization", "Bearer "+c.token)
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return true
+	}
+	defer resp.Body.Close()
+	var result struct {
+		Active       bool   `json:"active"`
+		DeviceUserID string `json:"device_user_id"`
+	}
+	data, _ := io.ReadAll(resp.Body)
+	if err := json.Unmarshal(data, &result); err != nil {
+		return true
+	}
+	return result.Active && result.DeviceUserID == deviceUserID
+}
+
 // ReportComplete notifies the VPS that enrollment finished.
 func (c *Client) ReportComplete(deviceUserID string, success bool) error {
 	body, _ := json.Marshal(map[string]any{

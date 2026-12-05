@@ -98,14 +98,14 @@ func poll(api *vpsapi.Client, deviceAddr, devicePass string) error {
 	}
 
 	log.Printf("Enrollment request received: device_user_id=%s name=%q", req.DeviceUserID, req.SubjectName)
-	success := enroll(deviceAddr, devicePass, req)
+	success := enroll(api, deviceAddr, devicePass, req)
 	if err := api.ReportComplete(req.DeviceUserID, success); err != nil {
 		log.Printf("ReportComplete error: %v", err)
 	}
 	return nil
 }
 
-func enroll(deviceAddr, devicePass string, req *vpsapi.EnrollRequest) bool {
+func enroll(api *vpsapi.Client, deviceAddr, devicePass string, req *vpsapi.EnrollRequest) bool {
 	client := zk.NewClient(deviceAddr, devicePass)
 	if err := client.Connect(); err != nil {
 		log.Printf("[enroll] connect failed: %v", err)
@@ -136,14 +136,26 @@ func enroll(deviceAddr, devicePass string, req *vpsapi.EnrollRequest) bool {
 	time.Sleep(300 * time.Millisecond)
 
 	// Step 2: trigger fingerprint enrollment — device shows UI.
-	// Wait up to 60s for the member to complete 3 scans.
-	// eSSL X 2008 does not send a TCP completion packet; timeout is treated as success.
+	// cancelCh is closed if the admin cancels the modal, ending the scan window early.
+	cancelCh := make(chan struct{})
+	go func() {
+		ticker := time.NewTicker(3 * time.Second)
+		defer ticker.Stop()
+		for range ticker.C {
+			if !api.IsEnrollActive(req.DeviceUserID) {
+				log.Printf("[enroll] enroll cancelled by admin — ending scan window early")
+				close(cancelCh)
+				return
+			}
+		}
+	}()
+
 	log.Printf("[enroll] triggering enrollment — member should place finger on device")
-	if err := client.EnrollFP(uid, 0, 30); err != nil {
+	if err := client.EnrollFP(uid, 0, 30, cancelCh); err != nil {
 		log.Printf("[enroll] EnrollFP failed: %v", err)
 		return false
 	}
 
-	log.Printf("[enroll] enrollment completed successfully for uid=%d", uid)
+	log.Printf("[enroll] enrollment completed for uid=%d", uid)
 	return true
 }

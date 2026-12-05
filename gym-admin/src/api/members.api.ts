@@ -109,6 +109,9 @@ export const membersApi = {
   getEnrollStatus: () =>
     apiFetch<{ status: 'none' | 'pending' | 'done'; success?: boolean; device_user_id?: string }>('/biometric/enroll-status'),
 
+  cancelEnroll: () =>
+    apiFetch<void>('/biometric/cancel-enroll', { method: 'POST', body: '{}' }),
+
   deleteDeviceUser: (deviceUserId: string) =>
     apiFetch<void>('/biometric/delete-device-user', {
       method: 'POST',

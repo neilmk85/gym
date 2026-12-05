@@ -236,10 +236,10 @@ func (c *Client) SetUser(uid uint16, pin, name string) error {
 
 // EnrollFP triggers fingerprint enrollment on the device for the given UID.
 // The device shows its 3-scan enrollment UI and manages the scan sequence internally.
-// This function waits up to timeoutSec for the enrollment window to close.
+// cancelCh: if closed early, the scan window ends immediately (admin cancelled).
 // The eSSL X 2008 does not send a TCP completion packet after enrollment,
 // so a timeout is treated as success (enrollment completed on-screen).
-func (c *Client) EnrollFP(uid uint16, fingerIndex byte, timeoutSec int) error {
+func (c *Client) EnrollFP(uid uint16, fingerIndex byte, timeoutSec int, cancelCh <-chan struct{}) error {
 	data := make([]byte, 6)
 	binary.LittleEndian.PutUint16(data[0:2], uid)
 	binary.LittleEndian.PutUint16(data[2:4], uint16(fingerIndex))
@@ -265,14 +265,14 @@ func (c *Client) EnrollFP(uid uint16, fingerIndex byte, timeoutSec int) error {
 	if cmd != CmdAckOK && cmd != CmdAckOKAlt && cmd != CmdEnrollFPAck {
 		return fmt.Errorf("start_enroll: rejected (cmd=%d)", cmd)
 	}
-	log.Printf("[zk] enroll started (ack cmd=%d) — waiting %ds for member to scan…", cmd, timeoutSec)
+	log.Printf("[zk] enroll started (ack cmd=%d) — waiting up to %ds for member to scan…", cmd, timeoutSec)
 
-	// Always sleep the full window. The device sends a quick CmdAckOK packet
-	// right after the enrollment ack (before any finger is placed), so using
-	// recv() here returns prematurely. The eSSL X 2008 manages the 3-scan
-	// sequence entirely on-screen with no meaningful TCP completion signal.
-	time.Sleep(time.Duration(timeoutSec) * time.Second)
-	log.Printf("[zk] enroll window closed")
+	select {
+	case <-time.After(time.Duration(timeoutSec) * time.Second):
+		log.Printf("[zk] enroll window closed (timeout)")
+	case <-cancelCh:
+		log.Printf("[zk] enroll window closed (cancelled by admin)")
+	}
 
 	log.Printf("[zk] sending CMD_ENABLE_DEVICE")
 	c.send(CmdEnableDevice, nil) //nolint:errcheck
