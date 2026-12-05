@@ -32,8 +32,9 @@ var (
 	scanRequestedMu sync.Mutex
 	scanRequested   bool
 
-	// Enrollment state
-	enrollIDCounter  uint32 = 50000
+	// Enrollment state — start at 60000 so restarts never reuse the 50xxx IDs
+	// already enrolled on the device.
+	enrollIDCounter  uint32 = 60000
 	enrollMu         sync.Mutex
 	pendingEnrollVal *enrollReq
 	lastEnrollResult *enrollRes
