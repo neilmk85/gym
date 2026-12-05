@@ -695,6 +695,8 @@ export default function MembersListPage() {
   useEffect(() => {
     if (!enrollPending || !enrollStatus) return
     if (enrollStatus.status === 'done') {
+      // Guard against stale cached results from a previous enrollment session.
+      if (enrollDeviceId && enrollStatus.device_user_id !== enrollDeviceId) return
       if (enrollStatus.success && enrollStatus.device_user_id && memberToLink) {
         setEnrollPending(false)
         setLinkDeviceInput(enrollStatus.device_user_id)
@@ -707,7 +709,7 @@ export default function MembersListPage() {
     }
     // "user_created" = device slot ready, waiting for member to scan at device
     // Keep enrollPending=true so we keep polling; UI shows device-menu instructions
-  }, [enrollStatus, enrollPending, memberToLink])
+  }, [enrollStatus, enrollPending, memberToLink, enrollDeviceId])
 
   // Advance enrollment step display based on elapsed time (device does 3 scans ~5s apart)
   useEffect(() => {
