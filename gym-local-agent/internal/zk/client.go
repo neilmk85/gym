@@ -257,10 +257,10 @@ func (c *Client) EnrollFP(uid uint16, fingerIndex byte, timeoutSec int) error {
 		return fmt.Errorf("send start_enroll: %w", err)
 	}
 
-	cmd, _, ackData, ok := c.recv(5 * time.Second)
+	cmd, _, ackData, ok := c.recv(15 * time.Second)
 	log.Printf("[zk] start_enroll ack: cmd=%d ok=%v data=%v", cmd, ok, ackData)
 	if !ok {
-		return fmt.Errorf("start_enroll: no ack")
+		return fmt.Errorf("start_enroll: no ack (device did not respond within 15s)")
 	}
 	if cmd != CmdAckOK && cmd != CmdAckOKAlt && cmd != CmdEnrollFPAck {
 		return fmt.Errorf("start_enroll: rejected (cmd=%d)", cmd)
