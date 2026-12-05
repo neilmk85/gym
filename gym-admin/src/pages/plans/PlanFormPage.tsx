@@ -23,7 +23,7 @@ const planSchema = z.object({
   facility_id: z.coerce.number().min(1, 'Facility is required'),
   name: z.string().min(1, 'Name is required').max(100),
   description: z.string().max(500).optional().default(''),
-  type: z.enum(['basic', 'premium', 'vip', 'custom']),
+  type: z.enum(['basic', 'premium', 'vip', 'custom', '']).optional().default(''),
   member_category: z.enum(['individual', 'couple', 'group']).default('individual'),
   gender: z.enum(['any', 'male', 'female']).default('any'),
   min_members: z.coerce.number().int().min(1).default(1),
@@ -287,8 +287,9 @@ export default function PlanFormPage() {
                 )}
               </div>
               <div className="space-y-1.5">
-                <Label>Plan Type <span className="text-destructive">*</span></Label>
+                <Label>Plan Type</Label>
                 <select className="w-full border rounded-md px-3 py-2 text-sm bg-background" {...activeForm.register('type')}>
+                  <option value="">— None —</option>
                   <option value="basic">Basic</option>
                   <option value="premium">Premium</option>
                   <option value="vip">VIP</option>
