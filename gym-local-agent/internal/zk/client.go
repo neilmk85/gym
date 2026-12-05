@@ -44,6 +44,11 @@ func (c *Client) nextReply() uint16 {
 // ZKTeco/eSSL devices ship with one of these; we try all so the agent works without manual config.
 var commonPasswords = []uint32{0, 123456, 12345, 1234, 888888, 999999, 111111, 666666}
 
+// cachedAuthPass/Variant remember the first successful auth so subsequent Connect() calls
+// skip the failed-candidate loop, saving 2-5 seconds per enrollment.
+var cachedAuthPass    uint32
+var cachedAuthVariant string // "plain" | "xor-challenge" | "xor-session" | "" (not yet cached)
+
 // Connect establishes a TCP connection and authenticates.
 func (c *Client) Connect() error {
 	conn, err := net.DialTimeout("tcp", c.addr, 5*time.Second)
@@ -86,6 +91,82 @@ func (c *Client) Connect() error {
 			candidates = append([]uint32{p}, commonPasswords...)
 		}
 	}
+	// If a previous Connect() found the working credentials, prepend them so we
+	// succeed on the first attempt instead of retrying all candidates.
+	if cachedAuthVariant != "" {
+		candidates = append([]uint32{cachedAuthPass}, candidates...)
+	}
+
+	tryAuth := func(passInt uint32, variant string) (connected bool) {
+		c.conn.Close()
+		conn2, err2 := net.DialTimeout("tcp", c.addr, 5*time.Second)
+		if err2 != nil {
+			return false
+		}
+		c.conn = conn2
+		c.replyID = 0
+		c.sessionID = 0
+
+		if err2 := c.send(CmdConnect, nil); err2 != nil {
+			conn2.Close()
+			return false
+		}
+		cmd2, sid2, cd2, ok2 := c.recv(5 * time.Second)
+		if !ok2 {
+			conn2.Close()
+			return false
+		}
+		if cmd2 == CmdAckOK || cmd2 == CmdAckOKAlt {
+			c.sessionID = sid2
+			log.Printf("[zk] connected (no auth), session=%d", sid2)
+			return true
+		}
+		if cmd2 != CmdAuth {
+			conn2.Close()
+			return false
+		}
+		c.sessionID = sid2
+
+		payload := make([]byte, 4)
+		binary.LittleEndian.PutUint32(payload, passInt)
+		switch variant {
+		case "xor-challenge":
+			for i := 0; i < 4 && i < len(cd2); i++ {
+				payload[i] ^= cd2[i]
+			}
+		case "xor-session":
+			sidBytes := make([]byte, 4)
+			binary.LittleEndian.PutUint32(sidBytes, uint32(sid2))
+			for i := 0; i < 4; i++ {
+				payload[i] ^= sidBytes[i]
+			}
+		}
+
+		if err2 := c.send(CmdAuth, payload); err2 != nil {
+			conn2.Close()
+			return false
+		}
+		cmd3, sid3, _, ok3 := c.recv(5 * time.Second)
+		log.Printf("[zk] auth pass=%d variant=%s -> cmd=%d ok=%v sid=%d", passInt, variant, cmd3, ok3, sid2)
+		if ok3 && (cmd3 == CmdAckOK || cmd3 == CmdAckOKAlt) {
+			c.sessionID = sid3
+			cachedAuthPass = passInt
+			cachedAuthVariant = variant
+			log.Printf("[zk] connected to %s with pass=%d variant=%s session=%d (cached)", c.addr, passInt, variant, c.sessionID)
+			return true
+		}
+		conn2.Close()
+		return false
+	}
+
+	// Try cached credentials first (single attempt), then full candidate loop.
+	if cachedAuthVariant != "" {
+		if tryAuth(cachedAuthPass, cachedAuthVariant) {
+			return nil
+		}
+		log.Printf("[zk] cached auth failed, falling back to full scan")
+		cachedAuthVariant = ""
+	}
 
 	for _, passInt := range candidates {
 		// Three variants to try per password:
@@ -93,63 +174,9 @@ func (c *Client) Connect() error {
 		// 2. XOR with challenge data bytes
 		// 3. XOR with session_id (some eSSL firmware uses this)
 		for _, variant := range []string{"plain", "xor-challenge", "xor-session"} {
-			// Reconnect for each attempt.
-			c.conn.Close()
-			conn2, err2 := net.DialTimeout("tcp", c.addr, 5*time.Second)
-			if err2 != nil {
-				return fmt.Errorf("dial retry: %w", err2)
-			}
-			c.conn = conn2
-			c.replyID = 0
-			c.sessionID = 0
-
-			if err2 := c.send(CmdConnect, nil); err2 != nil {
-				conn2.Close()
-				continue
-			}
-			cmd2, sid2, cd2, ok2 := c.recv(5 * time.Second)
-			if !ok2 {
-				conn2.Close()
-				continue
-			}
-			if cmd2 == CmdAckOK || cmd2 == CmdAckOKAlt {
-				c.sessionID = sid2
-				log.Printf("[zk] connected (no auth), session=%d", sid2)
+			if tryAuth(passInt, variant) {
 				return nil
 			}
-			if cmd2 != CmdAuth {
-				conn2.Close()
-				continue
-			}
-			c.sessionID = sid2
-
-			payload := make([]byte, 4)
-			binary.LittleEndian.PutUint32(payload, passInt)
-			switch variant {
-			case "xor-challenge":
-				for i := 0; i < 4 && i < len(cd2); i++ {
-					payload[i] ^= cd2[i]
-				}
-			case "xor-session":
-				sidBytes := make([]byte, 4)
-				binary.LittleEndian.PutUint32(sidBytes, uint32(sid2))
-				for i := 0; i < 4; i++ {
-					payload[i] ^= sidBytes[i]
-				}
-			}
-
-			if err2 := c.send(CmdAuth, payload); err2 != nil {
-				conn2.Close()
-				continue
-			}
-			cmd3, sid3, _, ok3 := c.recv(5 * time.Second)
-			log.Printf("[zk] auth pass=%d variant=%s -> cmd=%d ok=%v sid=%d", passInt, variant, cmd3, ok3, sid2)
-			if ok3 && (cmd3 == CmdAckOK || cmd3 == CmdAckOKAlt) {
-				c.sessionID = sid3
-				log.Printf("[zk] connected to %s with pass=%d variant=%s session=%d", c.addr, passInt, variant, c.sessionID)
-				return nil
-			}
-			conn2.Close()
 		}
 	}
 
@@ -257,10 +284,10 @@ func (c *Client) EnrollFP(uid uint16, fingerIndex byte, timeoutSec int, cancelCh
 		return fmt.Errorf("send start_enroll: %w", err)
 	}
 
-	cmd, _, ackData, ok := c.recv(15 * time.Second)
+	cmd, _, ackData, ok := c.recv(5 * time.Second)
 	log.Printf("[zk] start_enroll ack: cmd=%d ok=%v data=%v", cmd, ok, ackData)
 	if !ok {
-		return fmt.Errorf("start_enroll: no ack (device did not respond within 15s)")
+		return fmt.Errorf("start_enroll: no ack (device did not respond within 5s)")
 	}
 	if cmd != CmdAckOK && cmd != CmdAckOKAlt && cmd != CmdEnrollFPAck {
 		return fmt.Errorf("start_enroll: rejected (cmd=%d)", cmd)

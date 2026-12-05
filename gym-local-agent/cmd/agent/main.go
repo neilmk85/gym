@@ -69,10 +69,10 @@ func main() {
 			if err := poll(api, *deviceAddr, *devicePass); err != nil {
 				consecutiveErrors++
 				log.Printf("poll error (%d): %v", consecutiveErrors, err)
-				// Re-login with backoff
+				// Re-login with backoff (capped low so enrollment pickup stays responsive)
 				backoff := time.Duration(consecutiveErrors) * 2 * time.Second
-				if backoff > 30*time.Second {
-					backoff = 30 * time.Second
+				if backoff > 5*time.Second {
+					backoff = 5 * time.Second
 				}
 				time.Sleep(backoff)
 				if err2 := api.Login(); err2 != nil {
