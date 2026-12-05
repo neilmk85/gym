@@ -217,6 +217,8 @@ func (s *subscriptionService) Create(req CreateSubscriptionRequest, actorID uint
 	if req.ManualDiscountAmount < 0 {
 		return nil, apperrors.ErrValidation("discount cannot be negative")
 	}
+	// MaxDiscountPercent == 0 means no cap (unlimited discount allowed).
+	// A positive value enforces the cap.
 	if plan.MaxDiscountPercent > 0 {
 		maxAllowed := plan.PriceAmount * plan.MaxDiscountPercent / 100
 		if req.ManualDiscountAmount > maxAllowed {
@@ -225,8 +227,6 @@ func (s *subscriptionService) Create(req CreateSubscriptionRequest, actorID uint
 					req.ManualDiscountAmount, maxAllowed, plan.MaxDiscountPercent),
 			)
 		}
-	} else if plan.MaxDiscountPercent == 0 && req.ManualDiscountAmount > 0 {
-		return nil, apperrors.ErrValidation("no discount is allowed on this plan")
 	}
 
 	// Apply promo code if provided.
