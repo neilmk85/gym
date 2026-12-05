@@ -290,17 +290,20 @@ func (h *BiometricHandler) RequestEnroll(w http.ResponseWriter, r *http.Request)
 }
 
 // GET /api/v1/biometric/enroll-requested  (no auth — ADMS internal)
-// Sends C:ENROLL_FP:OPTIONS=1 directly — OPTIONS=1 = new enrollment mode on this device.
-// C:DATA UPD USERINFO returns -1002 on this device firmware so user creation is skipped.
+// Two-phase: first create_user (C:DATA UPD USERINFO), then 3s later enroll_fp (C:ENROLL_FP).
+// Creating the user slot first ensures C:ENROLL_FP works for brand-new members.
 func (h *BiometricHandler) EnrollRequested(w http.ResponseWriter, r *http.Request) {
 	enrollMu.Lock()
 	req := pendingEnrollVal
 	var phase string
-	if req != nil {
-		if req.EnrollSentAt.IsZero() {
+	if req != nil && !req.LocalAgentClaimed {
+		if req.UserInfoSentAt.IsZero() {
+			req.UserInfoSentAt = time.Now()
+			phase = "create_user"
+		} else if req.EnrollSentAt.IsZero() && time.Since(req.UserInfoSentAt) >= 3*time.Second {
 			req.EnrollSentAt = time.Now()
 			phase = "enroll_fp"
-		} else if time.Since(req.EnrollSentAt) >= 60*time.Second {
+		} else if !req.EnrollSentAt.IsZero() && time.Since(req.EnrollSentAt) >= 60*time.Second {
 			req.EnrollSentAt = time.Now()
 			phase = "enroll_fp"
 		}
@@ -313,7 +316,7 @@ func (h *BiometricHandler) EnrollRequested(w http.ResponseWriter, r *http.Reques
 	enrollMu.Unlock()
 
 	w.Header().Set("Content-Type", "application/json")
-	if snap == nil || phase == "" || snap.LocalAgentClaimed {
+	if snap == nil || phase == "" {
 		w.Write([]byte(`{"requested":false}`))
 		return
 	}
