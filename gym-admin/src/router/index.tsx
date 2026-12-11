@@ -124,12 +124,17 @@ const ChurnAnalysisPage        = lazy(() => import('@/pages/analytics/ChurnAnaly
 const EnquiryFunnelPage        = lazy(() => import('@/pages/analytics/EnquiryFunnelPage'))
 const DuplicateMembersPage     = lazy(() => import('@/pages/analytics/DuplicateMembersPage'))
 
+const PublicInvoicePage = lazy(() => import('@/pages/billing/PublicInvoicePage'))
+
 const wrap = (el: React.ReactNode) => (
   <Suspense fallback={<LoadingSpinner fullPage />}>{el}</Suspense>
 )
 
 export const router = createBrowserRouter([
   { path: '/', element: <Navigate to="/dashboard" replace /> },
+
+  // Public invoice viewer — no auth required (sent via WhatsApp)
+  { path: '/invoice/:invoiceNumber', element: wrap(<PublicInvoicePage />) },
   { path: '/subscriptions', element: <Navigate to="/memberships" replace /> },
   { path: '/subscriptions/new', element: <Navigate to="/memberships/new" replace /> },
 

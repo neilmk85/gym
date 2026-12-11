@@ -108,6 +108,23 @@ func (h *BillingHandler) UpdateTaxRate(w http.ResponseWriter, r *http.Request) {
 	response.JSON(w, r, http.StatusOK, rate)
 }
 
+// ── Public Invoice ────────────────────────────────────────────────────────────
+
+// GET /public/invoice/{number} — no auth, for WhatsApp links
+func (h *BillingHandler) GetPublicInvoice(w http.ResponseWriter, r *http.Request) {
+	number := r.PathValue("number")
+	if number == "" {
+		response.Error(w, r, apperrors.ErrValidation("invoice number is required"))
+		return
+	}
+	inv, err := h.billingSvc.GetInvoiceByNumber(number)
+	if err != nil {
+		response.Error(w, r, err)
+		return
+	}
+	response.JSON(w, r, http.StatusOK, inv)
+}
+
 // ── Invoices ──────────────────────────────────────────────────────────────────
 
 // POST /api/v1/billing/invoices

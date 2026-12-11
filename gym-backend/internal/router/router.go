@@ -162,6 +162,9 @@ func New(
 	// ── Health ────────────────────────────────────────────────────────────────
 	mux.Handle("GET /health", chain(http.HandlerFunc(healthH.Health), globalMW...))
 
+	// ── Public invoice viewer (no auth required, for WhatsApp links) ──────────
+	mux.Handle("GET /public/invoice/{number}", chain(http.HandlerFunc(billingH.GetPublicInvoice), globalMW...))
+
 	// ── Auth (public) ─────────────────────────────────────────────────────────
 	mux.Handle("POST /api/v1/auth/signup",              chain(http.HandlerFunc(authH.Signup), globalMW...))
 	mux.Handle("POST /api/v1/auth/verify-email",        chain(http.HandlerFunc(authH.VerifyEmail), globalMW...))

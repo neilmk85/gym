@@ -88,6 +88,7 @@ type BillingService interface {
 	// Invoices
 	CreateInvoice(req CreateInvoiceRequest, actorID uint) (*models.Invoice, error)
 	GetInvoice(id uint) (*models.Invoice, error)
+	GetInvoiceByNumber(number string) (*models.Invoice, error)
 	ListInvoices(facilityID uint, page, limit int) ([]*models.Invoice, int64, error)
 	ListInvoicesByMember(memberID uint, page, limit int) ([]*models.Invoice, int64, error)
 	CancelInvoice(id uint, reason string, actorID uint) error
@@ -349,6 +350,17 @@ func (s *billingService) CreateInvoice(req CreateInvoiceRequest, actorID uint) (
 
 func (s *billingService) GetInvoice(id uint) (*models.Invoice, error) {
 	inv, err := s.invoiceRepo.FindByID(id)
+	if err != nil {
+		return nil, apperrors.ErrInternal
+	}
+	if inv == nil {
+		return nil, apperrors.New(http.StatusNotFound, "INV_001", "Invoice not found", "")
+	}
+	return inv, nil
+}
+
+func (s *billingService) GetInvoiceByNumber(number string) (*models.Invoice, error) {
+	inv, err := s.invoiceRepo.FindByNumber(number)
 	if err != nil {
 		return nil, apperrors.ErrInternal
 	}
