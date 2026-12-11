@@ -30,7 +30,7 @@ func newPaymentSvc(t *testing.T) (
 	notifSvc    := &testhelpers.MockNotifService{}
 	logger      := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelError}))
 
-	svc := services.NewPaymentService(paymentRepo, memberRepo, subRepo, auditRepo, notifSvc, logger)
+	svc := services.NewPaymentService(paymentRepo, memberRepo, subRepo, auditRepo, notifSvc, services.NewWhatsAppService("", "", "", logger), logger)
 
 	// Seed member (ID=1) and active subscription (ID=1).
 	memberRepo.Members[1] = testhelpers.ActiveMember(1, 10, nil)

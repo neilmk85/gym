@@ -17,6 +17,13 @@ type Config struct {
 	RateLimit RateLimitConfig
 	CORS      CORSConfig
 	SMTP      SMTPConfig
+	WhatsApp  WhatsAppConfig
+}
+
+type WhatsAppConfig struct {
+	PhoneNumberID string
+	AccessToken   string
+	BaseURL       string // public site URL for invoice links
 }
 
 type SMTPConfig struct {
@@ -133,6 +140,11 @@ func Load() (*Config, error) {
 	// SMTP_FROM has a default so it can never be empty via getEnv.
 	// If SMTP_HOST is set without explicit credentials that is intentional
 	// (some relays allow unauthenticated localhost delivery).
+
+	// ── WhatsApp ──────────────────────────────────────────────────────────────
+	cfg.WhatsApp.PhoneNumberID = getEnv("WHATSAPP_PHONE_NUMBER_ID", "")
+	cfg.WhatsApp.AccessToken   = getEnv("WHATSAPP_ACCESS_TOKEN", "")
+	cfg.WhatsApp.BaseURL       = getEnv("WHATSAPP_BASE_URL", "https://stayfit.tvaksa.com")
 
 	return cfg, nil
 }

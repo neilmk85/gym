@@ -46,6 +46,7 @@ type paymentService struct {
 	subRepo     repositories.SubscriptionRepository
 	auditRepo   repositories.AuditLogRepository
 	notifSvc    NotificationService
+	whatsappSvc WhatsAppService
 	logger      *slog.Logger
 }
 
@@ -55,6 +56,7 @@ func NewPaymentService(
 	subRepo repositories.SubscriptionRepository,
 	auditRepo repositories.AuditLogRepository,
 	notifSvc NotificationService,
+	whatsappSvc WhatsAppService,
 	logger *slog.Logger,
 ) PaymentService {
 	return &paymentService{
@@ -63,6 +65,7 @@ func NewPaymentService(
 		subRepo:     subRepo,
 		auditRepo:   auditRepo,
 		notifSvc:    notifSvc,
+		whatsappSvc: whatsappSvc,
 		logger:      logger,
 	}
 }
@@ -146,6 +149,11 @@ func (s *paymentService) Record(req RecordPaymentRequest, actorID uint, ipAddres
 	// Notify member of payment received.
 	go s.notifSvc.Dispatch(PaymentReceivedEvent(member.User.ID, payment.ID, payment.Amount, payment.Currency))
 
+	// Send WhatsApp message if payment is linked to a subscription.
+	if req.SubscriptionID != nil {
+		go s.sendWhatsAppPaymentNotification(member, *req.SubscriptionID, payment.Amount)
+	}
+
 	// Reload with associations.
 	created, err := s.paymentRepo.FindByID(payment.ID)
 	if err != nil || created == nil {
@@ -210,6 +218,37 @@ func (s *paymentService) Refund(paymentID uint, req RefundPaymentRequest, actorI
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
+
+func (s *paymentService) sendWhatsAppPaymentNotification(member *models.Member, subID uint, amount float64) {
+	phone := member.User.Phone
+	if phone == "" {
+		return
+	}
+
+	sub, err := s.subRepo.FindByID(subID)
+	if err != nil || sub == nil {
+		return
+	}
+
+	planName := sub.Plan.Name
+	if planName == "" {
+		planName = "Membership"
+	}
+	memberName := member.User.FirstName
+	if member.User.LastName != "" {
+		memberName += " " + member.User.LastName
+	}
+
+	// Count member's total subscriptions to distinguish new vs renewal.
+	_, total, _ := s.subRepo.ListByMember(member.ID, utils.PageRequest{Page: 1, PerPage: 1})
+	isNew := total <= 1
+
+	if isNew {
+		s.whatsappSvc.SendNewMembership(phone, memberName, planName, amount, sub.EndDate, "")
+	} else {
+		s.whatsappSvc.SendRenewal(phone, memberName, planName, amount, sub.EndDate, "")
+	}
+}
 
 func isValidPaymentMethod(m string) bool {
 	switch m {
