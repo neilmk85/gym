@@ -10,14 +10,20 @@ import (
 )
 
 const (
-	waTplNewMembership = "new_membership_welcome"
-	waTplRenewal       = "membership_renewed"
-	waAPIURL           = "https://graph.facebook.com/v21.0/%s/messages"
+	waTplNewMembership      = "new_membership_welcome"
+	waTplRenewal            = "membership_renewed"
+	waTplRenewalReminder    = "membership_renewal_reminder"
+	waTplBalanceReminder    = "payment_balance_reminder"
+	waAPIURL                = "https://graph.facebook.com/v21.0/%s/messages"
 )
 
 type WhatsAppService interface {
 	SendNewMembership(phone, memberName, planName string, amount float64, expiryDate time.Time, invoiceURL string)
 	SendRenewal(phone, memberName, planName string, amount float64, expiryDate time.Time, invoiceURL string)
+	// SendRenewalReminder sends a 7-day expiry warning to a member.
+	SendRenewalReminder(phone, memberName, planName string, renewalAmount float64, expiryDate time.Time)
+	// SendBalanceReminder sends a balance-due reminder when a payment is partial.
+	SendBalanceReminder(phone, memberName, planName string, balanceDue float64, dueDate time.Time)
 }
 
 type whatsAppService struct {
@@ -50,27 +56,74 @@ func (s *whatsAppService) SendRenewal(phone, memberName, planName string, amount
 	s.send(phone, waTplRenewal, memberName, planName, amount, expiryDate, invoiceURL)
 }
 
+func (s *whatsAppService) SendRenewalReminder(phone, memberName, planName string, renewalAmount float64, expiryDate time.Time) {
+	if s.phoneNumberID == "" || s.accessToken == "" {
+		return
+	}
+	// Template body: Hello {{1}}! Your {{2}} membership at StayFit Health Club is expiring on {{3}}.
+	// Renew now to avoid interruption. Amount due: ₹{{4}}. We look forward to seeing you!
+	// Variables: name, plan, expiry date, amount
+	s.sendWithVars(phone, waTplRenewalReminder, []string{
+		memberName,
+		planName,
+		expiryDate.Format("02 Jan 2006"),
+		fmt.Sprintf("%.0f", renewalAmount),
+	})
+}
+
+func (s *whatsAppService) SendBalanceReminder(phone, memberName, planName string, balanceDue float64, dueDate time.Time) {
+	if s.phoneNumberID == "" || s.accessToken == "" {
+		return
+	}
+	// Template body: Hello {{1}}! You have an outstanding balance of ₹{{2}} for your {{3}} membership
+	// at StayFit Health Club. Kindly clear the dues before {{4}} to avoid any interruption. Thank you!
+	// Variables: name, balance amount, plan, due date
+	s.sendWithVars(phone, waTplBalanceReminder, []string{
+		memberName,
+		fmt.Sprintf("%.0f", balanceDue),
+		planName,
+		dueDate.Format("02 Jan 2006"),
+	})
+}
+
 func (s *whatsAppService) send(phone, templateName, memberName, planName string, amount float64, expiryDate time.Time, invoiceURL string) {
-	// Normalize phone: strip non-digits, ensure starts with country code
+	amountStr := fmt.Sprintf("%.0f", amount)
+	expiryStr := expiryDate.Format("02 Jan 2006")
+	vars := []string{memberName, planName, amountStr, expiryStr}
+
+	components := buildBodyComponents(vars)
+	if invoiceURL != "" {
+		components = append(components, map[string]any{
+			"type":     "button",
+			"sub_type": "url",
+			"index":    "0",
+			"parameters": []any{
+				map[string]string{"type": "text", "text": invoiceURL},
+			},
+		})
+	}
+	s.dispatch(phone, templateName, components)
+}
+
+func (s *whatsAppService) sendWithVars(phone, templateName string, vars []string) {
+	s.dispatch(phone, templateName, buildBodyComponents(vars))
+}
+
+func (s *whatsAppService) dispatch(phone, templateName string, components []any) {
 	normalized := normalizePhone(phone)
 	if normalized == "" {
 		s.logger.Warn("whatsapp: skipping send, invalid phone", "phone", phone)
 		return
 	}
 
-	amountStr := fmt.Sprintf("%.0f", amount)
-	expiryStr := expiryDate.Format("02 Jan 2006")
-
 	payload := map[string]any{
 		"messaging_product": "whatsapp",
 		"to":                normalized,
 		"type":              "template",
 		"template": map[string]any{
-			"name": templateName,
-			"language": map[string]string{
-				"code": "en_US",
-			},
-			"components": buildComponents(memberName, planName, amountStr, expiryStr, invoiceURL),
+			"name":       templateName,
+			"language":   map[string]string{"code": "en_US"},
+			"components": components,
 		},
 	}
 
@@ -103,31 +156,17 @@ func (s *whatsAppService) send(phone, templateName, memberName, planName string,
 	s.logger.Info("whatsapp: message sent", "template", templateName, "to", normalized)
 }
 
-func buildComponents(memberName, planName, amount, expiry, invoiceURL string) []any {
-	components := []any{
+func buildBodyComponents(vars []string) []any {
+	params := make([]any, len(vars))
+	for i, v := range vars {
+		params[i] = map[string]string{"type": "text", "text": v}
+	}
+	return []any{
 		map[string]any{
-			"type": "body",
-			"parameters": []any{
-				map[string]string{"type": "text", "text": memberName},
-				map[string]string{"type": "text", "text": planName},
-				map[string]string{"type": "text", "text": amount},
-				map[string]string{"type": "text", "text": expiry},
-			},
+			"type":       "body",
+			"parameters": params,
 		},
 	}
-
-	if invoiceURL != "" {
-		components = append(components, map[string]any{
-			"type":     "button",
-			"sub_type": "url",
-			"index":    "0",
-			"parameters": []any{
-				map[string]string{"type": "text", "text": invoiceURL},
-			},
-		})
-	}
-
-	return components
 }
 
 func normalizePhone(phone string) string {

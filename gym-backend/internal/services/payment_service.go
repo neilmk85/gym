@@ -239,6 +239,16 @@ func (s *paymentService) sendWhatsAppPaymentNotification(member *models.Member, 
 		memberName += " " + member.User.LastName
 	}
 
+	// Check for outstanding balance (partial payment).
+	totalPaid, _ := s.paymentRepo.SumBySubscription(subID)
+	planPrice := sub.Plan.PriceAmount
+	if planPrice > 0 && totalPaid < planPrice-0.01 {
+		// Partial payment — send balance reminder instead of welcome/renewal.
+		balanceDue := planPrice - totalPaid
+		s.whatsappSvc.SendBalanceReminder(phone, memberName, planName, balanceDue, sub.EndDate)
+		return
+	}
+
 	// Count member's total subscriptions to distinguish new vs renewal.
 	_, total, _ := s.subRepo.ListByMember(member.ID, utils.PageRequest{Page: 1, PerPage: 1})
 	isNew := total <= 1

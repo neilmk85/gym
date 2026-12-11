@@ -18,6 +18,7 @@ type SubscriptionRepository interface {
 	List(req utils.PageRequest) ([]*models.Subscription, int64, error)
 	Update(sub *models.Subscription) error
 	FindExpiringBefore(date time.Time) ([]*models.Subscription, error)
+	FindExpiringInDays(days int) ([]*models.Subscription, error)
 	FindExpiredActive(now time.Time) ([]*models.Subscription, error)
 	FindAutoRenewDueSoon(from, to time.Time) ([]*models.Subscription, error)
 	FindPausedDue(now time.Time) ([]*models.Subscription, error)
@@ -140,6 +141,19 @@ func (r *subscriptionRepository) FindExpiringBefore(date time.Time) ([]*models.S
 	var subs []*models.Subscription
 	err := r.db.Preload("Plan").
 		Where("status = 'active' AND end_date <= ? AND auto_renew = true", date).
+		Find(&subs).Error
+	return subs, err
+}
+
+// FindExpiringInDays returns active subscriptions expiring exactly `days` days from today,
+// preloading Plan and Member.User so WhatsApp reminders can be sent.
+func (r *subscriptionRepository) FindExpiringInDays(days int) ([]*models.Subscription, error) {
+	var subs []*models.Subscription
+	from := time.Now().AddDate(0, 0, days)
+	from = time.Date(from.Year(), from.Month(), from.Day(), 0, 0, 0, 0, from.Location())
+	to := from.AddDate(0, 0, 1)
+	err := r.db.Preload("Plan").Preload("Member.User").
+		Where("status = 'active' AND end_date >= ? AND end_date < ?", from, to).
 		Find(&subs).Error
 	return subs, err
 }
