@@ -134,6 +134,7 @@ type InvoiceRepository interface {
 	Create(inv *models.Invoice, lines []models.InvoiceLine) error
 	FindByID(id uint) (*models.Invoice, error)
 	FindByNumber(number string) (*models.Invoice, error)
+	FindLatestBySubscription(subscriptionID uint) (*models.Invoice, error)
 	ListByMember(memberID uint, page, limit int) ([]*models.Invoice, int64, error)
 	List(facilityID uint, page, limit int) ([]*models.Invoice, int64, error)
 	Cancel(id uint, reason string, actorID uint) error
@@ -172,6 +173,16 @@ func (r *invoiceRepository) FindByID(id uint) (*models.Invoice, error) {
 func (r *invoiceRepository) FindByNumber(number string) (*models.Invoice, error) {
 	var inv models.Invoice
 	err := r.db.Preload("Lines").Where("invoice_number = ?", number).First(&inv).Error
+	if err == gorm.ErrRecordNotFound {
+		return nil, nil
+	}
+	return &inv, err
+}
+
+func (r *invoiceRepository) FindLatestBySubscription(subscriptionID uint) (*models.Invoice, error) {
+	var inv models.Invoice
+	err := r.db.Where("subscription_id = ?", subscriptionID).
+		Order("created_at desc").First(&inv).Error
 	if err == gorm.ErrRecordNotFound {
 		return nil, nil
 	}

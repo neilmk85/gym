@@ -44,6 +44,7 @@ type paymentService struct {
 	paymentRepo repositories.PaymentRepository
 	memberRepo  repositories.MemberRepository
 	subRepo     repositories.SubscriptionRepository
+	invoiceRepo repositories.InvoiceRepository
 	auditRepo   repositories.AuditLogRepository
 	notifSvc    NotificationService
 	whatsappSvc WhatsAppService
@@ -54,6 +55,7 @@ func NewPaymentService(
 	paymentRepo repositories.PaymentRepository,
 	memberRepo repositories.MemberRepository,
 	subRepo repositories.SubscriptionRepository,
+	invoiceRepo repositories.InvoiceRepository,
 	auditRepo repositories.AuditLogRepository,
 	notifSvc NotificationService,
 	whatsappSvc WhatsAppService,
@@ -63,6 +65,7 @@ func NewPaymentService(
 		paymentRepo: paymentRepo,
 		memberRepo:  memberRepo,
 		subRepo:     subRepo,
+		invoiceRepo: invoiceRepo,
 		auditRepo:   auditRepo,
 		notifSvc:    notifSvc,
 		whatsappSvc: whatsappSvc,
@@ -249,14 +252,22 @@ func (s *paymentService) sendWhatsAppPaymentNotification(member *models.Member, 
 		return
 	}
 
+	// Look up the latest invoice for this subscription to include the link.
+	invoiceURL := ""
+	if s.invoiceRepo != nil {
+		if inv, err := s.invoiceRepo.FindLatestBySubscription(subID); err == nil && inv != nil {
+			invoiceURL = inv.InvoiceNumber
+		}
+	}
+
 	// Count member's total subscriptions to distinguish new vs renewal.
 	_, total, _ := s.subRepo.ListByMember(member.ID, utils.PageRequest{Page: 1, PerPage: 1})
 	isNew := total <= 1
 
 	if isNew {
-		s.whatsappSvc.SendNewMembership(phone, memberName, planName, amount, sub.EndDate, "")
+		s.whatsappSvc.SendNewMembership(phone, memberName, planName, amount, sub.EndDate, invoiceURL)
 	} else {
-		s.whatsappSvc.SendRenewal(phone, memberName, planName, amount, sub.EndDate, "")
+		s.whatsappSvc.SendRenewal(phone, memberName, planName, amount, sub.EndDate, invoiceURL)
 	}
 }
 

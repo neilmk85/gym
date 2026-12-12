@@ -132,7 +132,7 @@ func main() {
 	planSvc       := services.NewPlanService(planRepo, auditRepo, logger)
 	transferRepo  := repositories.NewTransferRepository(db)
 	subSvc        := services.NewSubscriptionServiceFull(subRepo, memberRepo, planRepo, promoRepo, auditRepo, freezeRepo, ledgerRepo, transferRepo, logger)
-	paymentSvc    := services.NewPaymentService(paymentRepo, memberRepo, subRepo, auditRepo, notifSvc, whatsappSvc, logger)
+	paymentSvc    := services.NewPaymentService(paymentRepo, memberRepo, subRepo, invoiceRepo, auditRepo, notifSvc, whatsappSvc, logger)
 	attendanceSvc := services.NewAttendanceService(attendanceRepo, memberRepo, facilityRepo, cfg.JWT, logger)
 	trainerSvc    := services.NewTrainerService(trainerRepo, userRepo, auditRepo, classRepo, authSvc, logger)
 	classSvc      := services.NewClassService(classRepo, trainerRepo, bookingRepo, memberRepo, auditRepo, notifSvc, logger)
