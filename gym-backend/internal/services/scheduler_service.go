@@ -7,20 +7,23 @@ import (
 	"gym-backend/internal/repositories"
 )
 
-// SchedulerService runs periodic background jobs (renewal reminders, etc.).
+// SchedulerService runs periodic background jobs (renewal reminders, birthday wishes, etc.).
 type SchedulerService struct {
 	subRepo     repositories.SubscriptionRepository
+	memberRepo  repositories.MemberRepository
 	whatsappSvc WhatsAppService
 	logger      *slog.Logger
 }
 
 func NewSchedulerService(
 	subRepo repositories.SubscriptionRepository,
+	memberRepo repositories.MemberRepository,
 	whatsappSvc WhatsAppService,
 	logger *slog.Logger,
 ) *SchedulerService {
 	return &SchedulerService{
 		subRepo:     subRepo,
+		memberRepo:  memberRepo,
 		whatsappSvc: whatsappSvc,
 		logger:      logger,
 	}
@@ -29,6 +32,7 @@ func NewSchedulerService(
 // Start launches all background jobs. Call once at server startup.
 func (s *SchedulerService) Start() {
 	go s.runDaily(s.sendRenewalReminders, "renewal-reminders")
+	go s.runDaily(s.sendBirthdayWishes, "birthday-wishes")
 }
 
 // runDaily runs the given job once per day, starting at the next midnight.
@@ -39,6 +43,27 @@ func (s *SchedulerService) runDaily(job func(), name string) {
 		time.Sleep(time.Until(next))
 		s.logger.Info("scheduler: running job", "job", name)
 		job()
+	}
+}
+
+// sendBirthdayWishes sends birthday WhatsApp messages to all active members whose birthday is today.
+func (s *SchedulerService) sendBirthdayWishes() {
+	members, err := s.memberRepo.FindMembersWithBirthdayToday()
+	if err != nil {
+		s.logger.Error("scheduler: failed to fetch birthday members", "err", err)
+		return
+	}
+	for _, m := range members {
+		phone := m.User.Phone
+		if phone == "" {
+			continue
+		}
+		memberName := m.User.FirstName
+		if m.User.LastName != "" {
+			memberName += " " + m.User.LastName
+		}
+		s.whatsappSvc.SendBirthdayWish(phone, memberName)
+		s.logger.Info("scheduler: birthday wish sent", "member_id", m.ID)
 	}
 }
 

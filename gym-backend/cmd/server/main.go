@@ -172,6 +172,9 @@ func main() {
 	rawDB, _ := db.DB()
 	rpRepo   := repositories.NewRolePermissionRepo(rawDB)
 
+	// Start background scheduler (renewal reminders, birthday wishes, etc.).
+	services.NewSchedulerService(subRepo, memberRepo, whatsappSvc, logger).Start()
+
 	// Seed default templates (no-op if data already exists).
 	if err := dietTemplateSvc.SeedDefaults(); err != nil {
 		slog.Warn("diet template seed failed", "err", err)

@@ -14,6 +14,7 @@ const (
 	waTplRenewal            = "membership_renewed"
 	waTplRenewalReminder    = "membership_renewal_reminder"
 	waTplBalanceReminder    = "payment_balance_reminder"
+	waTplBirthdayWish       = "member_birthday_wishes"
 	waAPIURL                = "https://graph.facebook.com/v21.0/%s/messages"
 )
 
@@ -24,6 +25,8 @@ type WhatsAppService interface {
 	SendRenewalReminder(phone, memberName, planName string, renewalAmount float64, expiryDate time.Time)
 	// SendBalanceReminder sends a balance-due reminder when a payment is partial.
 	SendBalanceReminder(phone, memberName, planName string, balanceDue float64, dueDate time.Time)
+	// SendBirthdayWish sends a birthday greeting to a member.
+	SendBirthdayWish(phone, memberName string)
 }
 
 type whatsAppService struct {
@@ -69,6 +72,15 @@ func (s *whatsAppService) SendRenewalReminder(phone, memberName, planName string
 		expiryDate.Format("02 Jan 2006"),
 		fmt.Sprintf("%.0f", renewalAmount),
 	})
+}
+
+func (s *whatsAppService) SendBirthdayWish(phone, memberName string) {
+	if s.phoneNumberID == "" || s.accessToken == "" {
+		return
+	}
+	// Template body: Hello {{1}}! Wishing you a very Happy Birthday from all of us
+	// at StayFit Health Club. Keep crushing your fitness goals and have a wonderful day!
+	s.sendWithVars(phone, waTplBirthdayWish, []string{memberName})
 }
 
 func (s *whatsAppService) SendBalanceReminder(phone, memberName, planName string, balanceDue float64, dueDate time.Time) {
