@@ -89,6 +89,15 @@ func main() {
 }
 
 func poll(api *vpsapi.Client, deviceAddr, devicePass string) error {
+	// Check for door-open request first (fast, no enrollment window needed).
+	if pending, err := api.PollOpenDoor(); err != nil {
+		return err
+	} else if pending {
+		log.Printf("Door-open request received — unlocking")
+		openDoor(deviceAddr, devicePass)
+		return nil
+	}
+
 	req, err := api.PollEnroll()
 	if err != nil {
 		return err
@@ -103,6 +112,20 @@ func poll(api *vpsapi.Client, deviceAddr, devicePass string) error {
 		log.Printf("ReportComplete error: %v", err)
 	}
 	return nil
+}
+
+func openDoor(deviceAddr, devicePass string) {
+	client := zk.NewClient(deviceAddr, devicePass)
+	if err := client.Connect(); err != nil {
+		log.Printf("[open-door] connect failed: %v", err)
+		return
+	}
+	defer client.Disconnect()
+	if err := client.UnlockDoor(5); err != nil {
+		log.Printf("[open-door] UnlockDoor failed: %v", err)
+		return
+	}
+	log.Printf("[open-door] door unlocked for 5s")
 }
 
 func enroll(api *vpsapi.Client, deviceAddr, devicePass string, req *vpsapi.EnrollRequest) bool {

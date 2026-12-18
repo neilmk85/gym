@@ -502,11 +502,12 @@ function ExpandedRow({ sub }: { sub: Subscription }) {
               <p className="text-xs text-muted-foreground line-through">{formatCurrency(s.original_amount, s.currency)}</p>
             ) : null}
           </div>
-          <div>
-            <p className="text-xs uppercase tracking-wide text-muted-foreground font-light mb-1">Renewal</p>
-            <p className="font-medium">{s.auto_renew ? 'Auto-renew ON' : 'Auto-renew OFF'}</p>
-            {s.next_renewal_date && <p className="text-xs text-muted-foreground">{formatDate(s.next_renewal_date)}</p>}
-          </div>
+          {s.next_renewal_date && (
+            <div>
+              <p className="text-xs uppercase tracking-wide text-muted-foreground font-light mb-1">Next Renewal</p>
+              <p className="text-xs text-muted-foreground">{formatDate(s.next_renewal_date)}</p>
+            </div>
+          )}
           {((s.free_months_added ?? 0) > 0 || (s.free_days_added ?? 0) > 0) && (
             <div>
               <p className="text-xs uppercase tracking-wide text-muted-foreground font-light mb-1">Free Time</p>
@@ -568,13 +569,11 @@ interface DetailDrawerProps {
   onRenew: () => void
   onExtend: () => void
   onTransfer: () => void
-  onToggleAutoRenew: () => void
-  autoRenewPending: boolean
 }
 
 function SubscriptionDetailDrawer({
   sub, canManage, onClose,
-  onPause, onResume, onCancel, onUpgrade, onRenew, onExtend, onTransfer, onToggleAutoRenew, autoRenewPending,
+  onPause, onResume, onCancel, onUpgrade, onRenew, onExtend, onTransfer,
 }: DetailDrawerProps) {
   const isActive    = sub.status === 'active'
   const isPaused    = sub.status === 'paused'
@@ -753,24 +752,6 @@ function SubscriptionDetailDrawer({
                       <span className="text-xs text-emerald-600 font-medium">−{formatCurrency(sub.discount_amount ?? 0)}</span>
                     )}
                   </span>
-                }
-              />
-              <InfoRow
-                icon={<Repeat className="h-3.5 w-3.5" />}
-                label="Auto-Renew"
-                value={
-                  isActive && canManage ? (
-                    <button onClick={onToggleAutoRenew} disabled={autoRenewPending}
-                      className={`text-xs font-bold px-2.5 py-0.5 rounded-full border transition-colors ${
-                        sub.auto_renew
-                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
-                          : 'bg-gray-100 text-gray-500 border-gray-200 hover:bg-gray-200'
-                      }`}>
-                      {sub.auto_renew ? 'ON' : 'OFF'}
-                    </button>
-                  ) : (
-                    <Badge variant={sub.auto_renew ? 'success' : 'outline'}>{sub.auto_renew ? 'Enabled' : 'Disabled'}</Badge>
-                  )
                 }
               />
               {sub.next_renewal_date && (
@@ -1007,15 +988,6 @@ export default function SubscriptionsListPage() {
     onError: (err: Error) => toast.error(err.message || 'Failed to resume'),
   })
 
-  const autoRenewMutation = useMutation({
-    mutationFn: ({ id, val }: { id: number; val: boolean }) => subscriptionsApi.setAutoRenew(id, val),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['subscriptions'] })
-      toast.success('Auto-renew updated')
-    },
-    onError: (err: Error) => toast.error(err.message || 'Failed to update'),
-  })
-
   // renewMutation kept for future direct API use; renew button now navigates to renewal page
   const renewMutation = { isPending: false }
 
@@ -1053,7 +1025,6 @@ export default function SubscriptionsListPage() {
           'Start Date': sub.start_date.slice(0, 10),
           'End Date': sub.end_date.slice(0, 10),
           'Days Left': sub.status === 'cancelled' ? '—' : days,
-          'Auto-Renew': sub.auto_renew ? 'Yes' : 'No',
         }
       })
 
@@ -1270,7 +1241,6 @@ export default function SubscriptionsListPage() {
                     <th className="text-left px-4 py-3 font-light text-sidebar-foreground text-xs uppercase tracking-wide">Start</th>
                     <th className="text-left px-4 py-3 font-light text-sidebar-foreground text-xs uppercase tracking-wide">End</th>
                     <th className="text-left px-4 py-3 font-light text-sidebar-foreground text-xs uppercase tracking-wide">Days Left</th>
-                    <th className="text-left px-4 py-3 font-light text-sidebar-foreground text-xs uppercase tracking-wide">Auto-Renew</th>
                     {canManage && (
                       <th className="text-left px-4 py-3 font-light text-sidebar-foreground text-xs uppercase tracking-wide">Actions</th>
                     )}
@@ -1335,24 +1305,6 @@ export default function SubscriptionsListPage() {
                               </span>
                             )}
                           </td>
-                          <td className="px-4 py-3" onClick={e => e.stopPropagation()}>
-                            {canManage && isActive ? (
-                              <button
-                                onClick={() => autoRenewMutation.mutate({ id: sub.id, val: !sub.auto_renew })}
-                                disabled={autoRenewMutation.isPending}
-                                className="cursor-pointer"
-                                title="Click to toggle"
-                              >
-                                <Badge variant={sub.auto_renew ? 'success' : 'outline'}>
-                                  {sub.auto_renew ? 'ON' : 'OFF'}
-                                </Badge>
-                              </button>
-                            ) : (
-                              <Badge variant={sub.auto_renew ? 'success' : 'outline'}>
-                                {sub.auto_renew ? 'ON' : 'OFF'}
-                              </Badge>
-                            )}
-                          </td>
                           {canManage && (
                             <td className="px-4 py-3" onClick={e => e.stopPropagation()}>
                               <div className="flex items-center gap-1">
@@ -1364,12 +1316,14 @@ export default function SubscriptionsListPage() {
                                     try {
                                       const payments = await paymentsApi.listByMember(sub.member_id, { per_page: 100 })
                                       const items = (payments as any)?.items ?? (payments as any)?.data ?? []
-                                      const match = items.find((p: any) => p.subscription_id === sub.id)
+                                      // Match by subscription_id (loose equality handles number/string mismatch)
+                                      const match = items.find((p: any) => p.subscription_id != null && Number(p.subscription_id) === Number(sub.id))
+                                        ?? items[0] // fall back to most recent payment
                                       if (match) {
                                         const full = await paymentsApi.getById(match.id)
                                         setInvoicePayment(full as Payment)
                                       } else {
-                                        toast.error('No payment found for this subscription')
+                                        toast.error('No payment found for this member')
                                       }
                                     } catch { toast.error('Failed to load invoice') }
                                   }}
@@ -1492,8 +1446,6 @@ export default function SubscriptionsListPage() {
             onRenew={() => { closeDrawer(); navigate(`/memberships/renew?subId=${selectedSub?.id}`) }}
             onExtend={() => { closeDrawer(); openDrawer('extend', selectedSub) }}
             onTransfer={() => { closeDrawer(); navigate('/memberships/transfer') }}
-            onToggleAutoRenew={() => autoRenewMutation.mutate({ id: selectedSub.id, val: !selectedSub.auto_renew })}
-            autoRenewPending={autoRenewMutation.isPending}
           />
         )}
       </FormDrawer>

@@ -460,7 +460,7 @@ export default function AddMemberPage() {
         setApiStep('subscription')
 
         const subBase: Record<string, unknown> = {
-          plan_id: selectedPlanId, auto_renew: true,
+          plan_id: selectedPlanId,
           start_date: startDate || undefined,
           manual_discount_amount: discountAmount > 0 ? discountAmount : undefined,
         }

@@ -19,7 +19,7 @@ import { authApi } from '@/api/auth.api'
 import { facilitiesApi } from '@/api/facilities.api'
 import { useAuthStore } from '@/store/auth.store'
 import { useUIStore } from '@/store/ui.store'
-import { ApiError } from '@/api/client'
+import { ApiError, apiFetch } from '@/api/client'
 import { cn } from '@/lib/utils'
 import {
   User,
@@ -35,6 +35,7 @@ import {
   Building2,
   Eye,
   EyeOff,
+  DoorOpen,
 } from 'lucide-react'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -622,10 +623,38 @@ function BiometricSettingsTab() {
     onError: () => toast.error('Failed to save setting'),
   })
 
+  const openDoorMutation = useMutation({
+    mutationFn: () => apiFetch('/biometric/open-door', { method: 'POST' }),
+    onSuccess: () => toast.success('Door open signal sent — door will unlock in ~1 second'),
+    onError: () => toast.error('Failed to send door open signal'),
+  })
+
   const autoUnlink = settings?.auto_unlink_expired ?? false
 
   return (
     <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base flex items-center gap-2">
+            <DoorOpen className="h-4 w-4 text-primary" />
+            Open Door
+          </CardTitle>
+          <CardDescription>
+            Remotely unlock the gym door via the biometric device relay. The door will unlock for 5 seconds. Requires the local agent to be running on the gym PC.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Button
+            onClick={() => openDoorMutation.mutate()}
+            disabled={openDoorMutation.isPending}
+            className="gap-2"
+          >
+            <DoorOpen className="h-4 w-4" />
+            {openDoorMutation.isPending ? 'Sending…' : 'Open Door'}
+          </Button>
+        </CardContent>
+      </Card>
+
       <Card>
         <CardHeader>
           <CardTitle className="text-base flex items-center gap-2">

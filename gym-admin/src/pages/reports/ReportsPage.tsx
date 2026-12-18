@@ -1338,10 +1338,9 @@ function PlansSummary() {
 
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
         <KpiCard label="Active Subscriptions" value={s?.active ?? 0}             icon={<UserCheck className="h-5 w-5 text-emerald-600" />}    color="bg-emerald-50" loading={isLoading} />
         <KpiCard label="Expiring in 7 Days"   value={s?.expiring_in_7_days ?? 0} icon={<AlertTriangle className="h-5 w-5 text-amber-600" />}  color="bg-amber-50"   loading={isLoading} />
-        <KpiCard label="Auto-Renew Enabled"   value={s?.auto_renew_count ?? 0}   icon={<RefreshCw className="h-5 w-5 text-sky-600" />}        color="bg-sky-50"     loading={isLoading} />
         <KpiCard label="Expired"              value={s?.expired ?? 0}            icon={<UserX className="h-5 w-5 text-red-600" />}            color="bg-red-50"     loading={isLoading} />
       </div>
 
@@ -1422,7 +1421,7 @@ function PlansTransactions() {
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead><tr>
-                <Th>Member</Th><Th>Plan</Th><Th>Start</Th><Th>End</Th><Th>Status</Th><Th>Auto-Renew</Th>
+                <Th>Member</Th><Th>Plan</Th><Th>Start</Th><Th>End</Th><Th>Status</Th>
               </tr></thead>
               <tbody className="divide-y">
                 {subscriptions.map((sub) => (
@@ -1432,14 +1431,6 @@ function PlansTransactions() {
                     <Td className="text-muted-foreground whitespace-nowrap">{formatDate(sub.start_date)}</Td>
                     <Td className="text-muted-foreground whitespace-nowrap">{formatDate(sub.end_date)}</Td>
                     <Td><StatusBadge status={sub.status} /></Td>
-                    <Td>
-                      <span className={cn(
-                        'text-xs font-semibold px-2 py-0.5 rounded-full',
-                        sub.auto_renew ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-500',
-                      )}>
-                        {sub.auto_renew ? 'Yes' : 'No'}
-                      </span>
-                    </Td>
                   </tr>
                 ))}
               </tbody>

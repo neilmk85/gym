@@ -145,7 +145,6 @@ export default function MembershipRenewalPage() {
         start_date: startDate,
         manual_discount_amount: discountAmount,
         promo_code: promoCode || undefined,
-        auto_renew: activePlan!.auto_renew,
       })
 
       const promises: Promise<unknown>[] = []

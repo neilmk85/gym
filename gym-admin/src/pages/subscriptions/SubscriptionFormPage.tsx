@@ -21,7 +21,6 @@ const schema = z.object({
   start_date: z.string().min(1, 'Start date required'),
   manual_discount_amount: z.coerce.number().min(0, 'Cannot be negative').default(0),
   promo_code: z.string().optional(),
-  auto_renew: z.boolean().default(false),
   extra_months: z.coerce.number().int().min(0).default(0),
   extra_days: z.coerce.number().int().min(0).default(0),
 })
@@ -38,7 +37,6 @@ export default function SubscriptionFormPage() {
     defaultValues: {
       start_date: new Date().toISOString().split('T')[0],
       manual_discount_amount: 0,
-      auto_renew: false,
       extra_months: 0,
       extra_days: 0,
     },
@@ -180,14 +178,6 @@ export default function SubscriptionFormPage() {
                 <Input type="number" min="0" {...register('extra_days')} placeholder="0" />
               </div>
             </div>
-
-            <Controller control={control} name="auto_renew" render={({ field }) => (
-              <label className="flex items-center gap-3 cursor-pointer select-none py-1">
-                <input type="checkbox" checked={field.value} onChange={e => field.onChange(e.target.checked)}
-                  className="h-4 w-4 rounded border-gray-300 accent-primary cursor-pointer" />
-                <span className="text-sm">Auto Renew</span>
-              </label>
-            )} />
 
             <div className="flex justify-end gap-2 pt-2">
               <Button type="button" variant="outline" onClick={() => navigate('/memberships')}>Cancel</Button>

@@ -155,12 +155,6 @@ export default function SubscriptionDetailPage() {
   })
   const memberPayments: Payment[] = (memberPaymentsRaw as any)?.items ?? (memberPaymentsRaw as any)?.data ?? (Array.isArray(memberPaymentsRaw) ? memberPaymentsRaw : [])
 
-  const autoRenewMutation = useMutation({
-    mutationFn: (val: boolean) => subscriptionsApi.setAutoRenew(subId, val),
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['subscription', subId] }); toast.success('Auto-renew updated') },
-    onError: () => toast.error('Failed to update'),
-  })
-
   const resumeMutation = useMutation({
     mutationFn: () => subscriptionsApi.resume(subId),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['subscription', subId] }); toast.success('Membership resumed'); setResumeOpen(false) },
@@ -346,28 +340,6 @@ export default function SubscriptionDetailPage() {
                     <span className="text-xs text-emerald-600 font-medium">−{fmt(sub.discount_amount)}</span>
                   )}
                 </span>
-              }
-            />
-            <InfoRow
-              icon={<Repeat className="h-3.5 w-3.5" />}
-              label="Auto-Renew"
-              value={
-                isActive && canManage ? (
-                  <button
-                    onClick={() => autoRenewMutation.mutate(!sub.auto_renew)}
-                    disabled={autoRenewMutation.isPending}
-                    className={`text-xs font-bold px-2.5 py-0.5 rounded-full border transition-colors ${
-                      sub.auto_renew
-                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
-                        : 'bg-gray-100 text-gray-500 border-gray-200 hover:bg-gray-200'
-                    }`}>
-                    {sub.auto_renew ? 'ON' : 'OFF'}
-                  </button>
-                ) : (
-                  <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${
-                    sub.auto_renew ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-gray-100 text-gray-500 border-gray-200'
-                  }`}>{sub.auto_renew ? 'ON' : 'OFF'}</span>
-                )
               }
             />
             {sub.next_renewal_date && (

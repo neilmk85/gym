@@ -125,6 +125,7 @@ const EnquiryFunnelPage        = lazy(() => import('@/pages/analytics/EnquiryFun
 const DuplicateMembersPage     = lazy(() => import('@/pages/analytics/DuplicateMembersPage'))
 
 const PublicInvoicePage = lazy(() => import('@/pages/billing/PublicInvoicePage'))
+const QRKioskPage      = lazy(() => import('@/pages/attendance/QRKioskPage'))
 
 const wrap = (el: React.ReactNode) => (
   <Suspense fallback={<LoadingSpinner fullPage />}>{el}</Suspense>
@@ -135,6 +136,9 @@ export const router = createBrowserRouter([
 
   // Public invoice viewer — no auth required (sent via WhatsApp)
   { path: '/invoice/:invoiceNumber', element: wrap(<PublicInvoicePage />) },
+
+  // QR check-in kiosk — no auth required (runs on tablet at reception)
+  { path: '/qr-kiosk', element: wrap(<QRKioskPage />) },
   { path: '/subscriptions', element: <Navigate to="/memberships" replace /> },
   { path: '/subscriptions/new', element: <Navigate to="/memberships/new" replace /> },
 

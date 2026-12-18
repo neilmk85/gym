@@ -48,11 +48,6 @@ export const subscriptionsApi = {
       body: JSON.stringify({ extra_months: extraMonths, extra_days: extraDays, reason: reason ?? '' }),
     }),
 
-  setAutoRenew: (id: number, autoRenew: boolean) =>
-    apiFetch<Subscription>(`/subscriptions/${id}/auto-renew`, {
-      method: 'PATCH',
-      body: JSON.stringify({ auto_renew: autoRenew }),
-    }),
 
   renew: (id: number) =>
     apiFetch<Subscription>(`/subscriptions/${id}/renew`, { method: 'POST' }),

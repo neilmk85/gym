@@ -18,7 +18,7 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@
 import { Textarea } from '@/components/ui/textarea'
 import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog'
 import { useAuthStore } from '@/store/auth.store'
 import { membersApi } from '@/api/members.api'
 import { trainersApi } from '@/api/trainers.api'
@@ -45,6 +45,7 @@ import {
 import { InvoiceModal } from '@/components/shared/InvoiceModal'
 import type { Payment } from '@/types/payment.types'
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceLine } from 'recharts'
+import { QRCodeSVG } from 'qrcode.react'
 
 const RELATIONSHIPS = [
   'Spouse', 'Parent', 'Child', 'Sibling', 'Relative',
@@ -1123,6 +1124,25 @@ export default function MemberDetailPage() {
               <div className="flex items-center gap-2 mt-1.5 flex-wrap">
                 {m?.member_code && (
                   <span className="text-xs text-gray-500 font-medium bg-gray-100 px-2 py-0.5 rounded-md">ID {m.member_code}</span>
+                )}
+                {m?.member_code && (
+                  <Dialog>
+                    <DialogTrigger asChild>
+                      <button className="text-xs text-blue-600 hover:text-blue-700 bg-blue-50 hover:bg-blue-100 px-2 py-0.5 rounded-md transition-colors">
+                        QR
+                      </button>
+                    </DialogTrigger>
+                    <DialogContent className="max-w-xs text-center">
+                      <DialogHeader>
+                        <DialogTitle>Member QR Code</DialogTitle>
+                        <DialogDescription>{m.member_code} · {fullName}</DialogDescription>
+                      </DialogHeader>
+                      <div className="flex justify-center py-4">
+                        <QRCodeSVG value={m.member_code} size={200} level="M" />
+                      </div>
+                      <p className="text-xs text-muted-foreground">Member scans this at the reception kiosk to check in</p>
+                    </DialogContent>
+                  </Dialog>
                 )}
                 {m?.membership_status && (
                   <span
@@ -2492,7 +2512,6 @@ export default function MemberDetailPage() {
                   { label: 'Status',     value: (activeSub as { status?: string })?.status ? <StatusBadge status={(activeSub as { status?: string }).status!} /> : '—' },
                   { label: 'Start Date', value: (activeSub as { start_date?: string })?.start_date ? formatDate((activeSub as { start_date?: string }).start_date!) : '—' },
                   { label: 'End Date',   value: (activeSub as { end_date?: string })?.end_date   ? formatDate((activeSub as { end_date?: string }).end_date!)   : '—' },
-                  { label: 'Auto-Renew', value: (activeSub as { auto_renew?: boolean })?.auto_renew ? <span className="text-emerald-600 font-medium">Enabled</span> : <span className="text-gray-400">Disabled</span> },
                   ...((activeSub as { plan?: { price_amount?: number } })?.plan?.price_amount !== undefined
                     ? [{ label: 'Price', value: formatCurrency((activeSub as { plan: { price_amount: number } }).plan.price_amount) }]
                     : [])
@@ -2618,7 +2637,6 @@ export default function MemberDetailPage() {
                     <th className="text-left px-4 py-2.5 text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">Start Date</th>
                     <th className="text-left px-4 py-2.5 text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">End Date</th>
                     <th className="text-left px-4 py-2.5 text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">Amount</th>
-                    <th className="text-left px-4 py-2.5 text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">Auto-Renew</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/40">
@@ -2643,11 +2661,6 @@ export default function MemberDetailPage() {
                           : (s as any).plan?.price_amount != null
                           ? formatCurrency((s as any).plan.price_amount)
                           : '—'}
-                      </td>
-                      <td className="px-4 py-3">
-                        {(s as any).auto_renew
-                          ? <span className="text-[11px] font-medium text-emerald-600">ON</span>
-                          : <span className="text-[11px] text-muted-foreground">OFF</span>}
                       </td>
                     </tr>
                   ))}

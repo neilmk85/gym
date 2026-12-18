@@ -322,13 +322,43 @@ export default function MonthlyReportPage() {
 
   const { data: membersRaw, isLoading: membersLoading } = useQuery({
     queryKey: ['monthly-members'],
-    queryFn: () => membersApi.list({ per_page: 500 }),
+    queryFn: async () => {
+      const first = await membersApi.list({ per_page: 100, page: 1, status: 'active' }) as any
+      const total: number = first?.meta?.total ?? first?.members?.length ?? 0
+      const pages = Math.ceil(total / 100)
+      if (pages <= 1) return first
+      const rest = await Promise.all(
+        Array.from({ length: pages - 1 }, (_, i) =>
+          membersApi.list({ per_page: 100, page: i + 2, status: 'active' })
+        )
+      )
+      const allMembers = [
+        ...(first?.members ?? []),
+        ...rest.flatMap((r: any) => r?.members ?? []),
+      ]
+      return { ...first, members: allMembers }
+    },
     staleTime: 60_000,
   })
 
   const { data: attRaw, isLoading: attLoading } = useQuery({
     queryKey: ['monthly-attendance', year, month],
-    queryFn: () => attendanceApi.list({ from, to, per_page: 3000 }),
+    queryFn: async () => {
+      const first = await attendanceApi.list({ from, to, per_page: 100, page: 1 }) as any
+      const total: number = first?.meta?.total ?? 0
+      const pages = Math.ceil(total / 100)
+      if (pages <= 1) return first
+      const rest = await Promise.all(
+        Array.from({ length: pages - 1 }, (_, i) =>
+          attendanceApi.list({ from, to, per_page: 100, page: i + 2 })
+        )
+      )
+      const allAttendance = [
+        ...(first?.attendance ?? first?.items ?? []),
+        ...rest.flatMap((r: any) => r?.attendance ?? r?.items ?? []),
+      ]
+      return { ...first, attendance: allAttendance }
+    },
   })
 
   const { data: bookingsRaw, isLoading: bookingsLoading } = useQuery({
@@ -392,16 +422,17 @@ export default function MonthlyReportPage() {
   // ── Search filter ────────────────────────────────────────────────────────────
 
   const filtered = useMemo(() => {
-    if (!search.trim()) return rows
-    const q = search.toLowerCase()
-    return rows.filter(r => {
+    const base = !search.trim() ? rows : rows.filter(r => {
       const name = `${r.member.user.first_name} ${r.member.user.last_name}`.toLowerCase()
+      const q = search.toLowerCase()
       return (
         name.includes(q) ||
         r.member.user.email.toLowerCase().includes(q) ||
         (r.member.member_code ?? '').toLowerCase().includes(q)
       )
     })
+    // Sort: members with attendance first, then alphabetically
+    return [...base].sort((a, b) => b.presentDays.size - a.presentDays.size)
   }, [rows, search])
 
   return (

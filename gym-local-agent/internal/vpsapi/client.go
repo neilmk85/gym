@@ -118,6 +118,29 @@ func (c *Client) IsEnrollActive(deviceUserID string) bool {
 	return result.Active && result.DeviceUserID == deviceUserID
 }
 
+// PollOpenDoor checks if there is a pending door-open request from the admin.
+func (c *Client) PollOpenDoor() (bool, error) {
+	req, err := http.NewRequest("GET", c.baseURL+"/api/v1/biometric/open-door-pending", nil)
+	if err != nil {
+		return false, err
+	}
+	req.Header.Set("Authorization", "Bearer "+c.token)
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return false, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == 401 {
+		return false, fmt.Errorf("token expired")
+	}
+	var result struct {
+		Pending bool `json:"pending"`
+	}
+	data, _ := io.ReadAll(resp.Body)
+	json.Unmarshal(data, &result) //nolint:errcheck
+	return result.Pending, nil
+}
+
 // ReportComplete notifies the VPS that enrollment finished.
 func (c *Client) ReportComplete(deviceUserID string, success bool) error {
 	body, _ := json.Marshal(map[string]any{

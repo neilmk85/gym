@@ -222,6 +222,8 @@ func New(
 	mux.Handle("POST /api/v1/biometric/cancel-enroll",        chain(http.HandlerFunc(biometricH.CancelEnroll), authMW...))
 	mux.Handle("POST /api/v1/biometric/confirm-enroll",       chain(http.HandlerFunc(biometricH.ConfirmEnrollDone), authMW...))
 	mux.Handle("GET /api/v1/biometric/enroll-active",         chain(http.HandlerFunc(biometricH.EnrollActive), authMW...))
+	mux.Handle("POST /api/v1/biometric/open-door",         chain(http.HandlerFunc(biometricH.RequestOpenDoor), authMW...))
+	mux.Handle("GET /api/v1/biometric/open-door-pending",  chain(http.HandlerFunc(biometricH.OpenDoorPending), authMW...))
 	mux.Handle("POST /api/v1/biometric/delete-device-user",   chain(http.HandlerFunc(biometricH.QueueDeleteDeviceUser), authMW...))
 	mux.Handle("POST /api/v1/biometric/sync-device-user",         chain(http.HandlerFunc(biometricH.QueueSyncDeviceUser), globalMW...))
 	mux.Handle("GET /api/v1/biometric/sync-device-user-requested", chain(http.HandlerFunc(biometricH.SyncDeviceUserRequested), globalMW...))
@@ -310,6 +312,9 @@ func New(
 	// QR code generation — members get their own, staff get any member's.
 	mux.Handle("GET /api/v1/members/{id}/qr-code",
 		chain(http.HandlerFunc(attendanceH.GenerateQRCode), authMW...))
+	// QR kiosk check-in — unauthenticated, used by the reception tablet kiosk
+	mux.Handle("POST /api/v1/attendance/qr-kiosk-checkin",
+		chain(http.HandlerFunc(attendanceH.QRKioskCheckIn), globalMW...))
 
 	// Check-in / check-out — any authenticated user.
 	mux.Handle("POST /api/v1/attendance/check-in",

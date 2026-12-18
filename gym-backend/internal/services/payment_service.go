@@ -48,6 +48,7 @@ type paymentService struct {
 	auditRepo   repositories.AuditLogRepository
 	notifSvc    NotificationService
 	whatsappSvc WhatsAppService
+	emailSvc    EmailService
 	logger      *slog.Logger
 }
 
@@ -59,6 +60,7 @@ func NewPaymentService(
 	auditRepo repositories.AuditLogRepository,
 	notifSvc NotificationService,
 	whatsappSvc WhatsAppService,
+	emailSvc EmailService,
 	logger *slog.Logger,
 ) PaymentService {
 	return &paymentService{
@@ -69,6 +71,7 @@ func NewPaymentService(
 		auditRepo:   auditRepo,
 		notifSvc:    notifSvc,
 		whatsappSvc: whatsappSvc,
+		emailSvc:    emailSvc,
 		logger:      logger,
 	}
 }
@@ -155,6 +158,7 @@ func (s *paymentService) Record(req RecordPaymentRequest, actorID uint, ipAddres
 	// Send WhatsApp message if payment is linked to a subscription.
 	if req.SubscriptionID != nil {
 		go s.sendWhatsAppPaymentNotification(member, *req.SubscriptionID, payment.Amount)
+		go s.sendEmailPaymentReceipt(member, *req.SubscriptionID, payment.Amount)
 	}
 
 	// Reload with associations.
@@ -268,6 +272,30 @@ func (s *paymentService) sendWhatsAppPaymentNotification(member *models.Member, 
 		s.whatsappSvc.SendNewMembership(phone, memberName, planName, amount, sub.EndDate, invoiceURL)
 	} else {
 		s.whatsappSvc.SendRenewal(phone, memberName, planName, amount, sub.EndDate, invoiceURL)
+	}
+}
+
+func (s *paymentService) sendEmailPaymentReceipt(member *models.Member, subID uint, amount float64) {
+	email := member.User.Email
+	if email == "" {
+		return
+	}
+	sub, err := s.subRepo.FindByID(subID)
+	if err != nil || sub == nil {
+		return
+	}
+	planName := sub.Plan.Name
+	if planName == "" {
+		planName = "Membership"
+	}
+	invoiceURL := ""
+	if s.invoiceRepo != nil {
+		if inv, err := s.invoiceRepo.FindLatestBySubscription(subID); err == nil && inv != nil {
+			invoiceURL = inv.InvoiceNumber
+		}
+	}
+	if err := s.emailSvc.SendPaymentReceipt(email, member.User.FirstName, member.MemberCode, planName, amount, invoiceURL); err != nil {
+		s.logger.Error("send email receipt failed", "member_id", member.ID, "err", err)
 	}
 }
 

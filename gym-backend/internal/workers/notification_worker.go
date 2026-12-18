@@ -24,6 +24,7 @@ type NotificationWorker struct {
 	classRepo   repositories.ClassRepository
 	bookingRepo repositories.BookingRepository
 	notifSvc    services.NotificationService
+	emailSvc    services.EmailService
 	logger      *slog.Logger
 	interval    time.Duration
 }
@@ -34,6 +35,7 @@ func NewNotificationWorker(
 	classRepo repositories.ClassRepository,
 	bookingRepo repositories.BookingRepository,
 	notifSvc services.NotificationService,
+	emailSvc services.EmailService,
 	logger *slog.Logger,
 ) *NotificationWorker {
 	return &NotificationWorker{
@@ -42,6 +44,7 @@ func NewNotificationWorker(
 		classRepo:   classRepo,
 		bookingRepo: bookingRepo,
 		notifSvc:    notifSvc,
+		emailSvc:    emailSvc,
 		logger:      logger,
 		interval:    1 * time.Hour,
 	}
@@ -108,6 +111,17 @@ func (w *NotificationWorker) notifyExpiryBatch(from, to time.Time, daysLeft int)
 		if err := w.notifSvc.Dispatch(ev); err != nil {
 			w.logger.Error("notif worker: dispatch expiry failed", "sub_id", sub.ID, "err", err)
 		}
+		// Also send email if member has an email address
+		if email := member.User.Email; email != "" && daysLeft > 0 {
+			planName := ""
+			if sub.Plan.Name != "" {
+				planName = sub.Plan.Name
+			}
+			expiryDate := sub.EndDate.Format("2 Jan 2006")
+			if err := w.emailSvc.SendExpiryReminder(email, member.User.FirstName, member.MemberCode, planName, daysLeft, expiryDate); err != nil {
+				w.logger.Error("notif worker: email expiry reminder failed", "sub_id", sub.ID, "err", err)
+			}
+		}
 	}
 }
 
@@ -165,6 +179,11 @@ func (w *NotificationWorker) processBirthdayReminders() {
 				"member_id", member.ID, "err", err)
 		} else {
 			w.logger.Info("notif worker: birthday sent", "member_id", member.ID, "name", firstName)
+		}
+		if email := member.User.Email; email != "" {
+			if err := w.emailSvc.SendBirthdayWish(email, firstName); err != nil {
+				w.logger.Error("notif worker: email birthday failed", "member_id", member.ID, "err", err)
+			}
 		}
 	}
 }

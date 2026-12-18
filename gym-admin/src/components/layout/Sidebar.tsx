@@ -58,6 +58,13 @@ const NAV_GROUPS: NavGroup[] = [
     roles: ['owner', 'reception', 'manager'],
     items: [
       { label: 'All Members',  href: '/members',    icon: <Users className="h-4 w-4" />,        roles: ['owner', 'reception', 'manager'] },
+    ],
+  },
+  {
+    label: 'CRM',
+    icon: <ClipboardList className="h-4 w-4" />,
+    roles: ['owner', 'reception', 'manager'],
+    items: [
       { label: 'Enquiries',    href: '/enquiries',  icon: <MessageSquare className="h-4 w-4" />, roles: ['owner', 'reception', 'manager'] },
       { label: 'Trial Visits', href: '/crm/trials', icon: <Ticket className="h-4 w-4" />,        roles: ['owner', 'reception', 'manager'] },
     ],
@@ -103,44 +110,6 @@ const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    label: 'Coaching',
-    icon: <MessageSquare className="h-4 w-4" />,
-    roles: ['superadmin'],
-    items: [
-      { label: 'Exercise Library',    href: '/coaching/exercises', icon: <Dumbbell className="h-4 w-4" />,      roles: ['superadmin'] },
-      { label: 'Workout Assignments', href: '/coaching/workouts',  icon: <ClipboardList className="h-4 w-4" />, roles: ['superadmin'] },
-      { label: 'Diet Assignments',    href: '/coaching/diet',      icon: <Salad className="h-4 w-4" />,         roles: ['superadmin'] },
-      { label: 'Workout Logs',        href: '/coaching/logs',      icon: <ScrollText className="h-4 w-4" />,    roles: ['superadmin'] },
-      { label: 'Trainer Feedback',    href: '/coaching/feedback',  icon: <MessageSquare className="h-4 w-4" />, roles: ['superadmin'] },
-    ],
-  },
-  {
-    label: 'Retention',
-    icon: <TrendingDown className="h-4 w-4" />,
-    roles: ['superadmin'],
-    items: [
-      { label: 'Workspace',         href: '/retention/workspace',    icon: <Shield className="h-4 w-4" />,       roles: ['superadmin'] },
-      { label: 'Body Measurements', href: '/retention/measurements', icon: <ClipboardList className="h-4 w-4" />, roles: ['superadmin'] },
-      { label: 'Progress Photos',   href: '/retention/photos',       icon: <BookOpen className="h-4 w-4" />,     roles: ['superadmin'] },
-    ],
-  },
-  {
-    label: 'Compliance',
-    icon: <ScrollText className="h-4 w-4" />,
-    roles: ['superadmin'],
-    items: [
-      { label: 'Waivers & PAR-Q', href: '/waivers', icon: <Shield className="h-4 w-4" />, roles: ['superadmin'] },
-    ],
-  },
-  {
-    label: 'Loyalty',
-    icon: <Star className="h-4 w-4" />,
-    roles: ['owner', 'reception', 'manager'],
-    items: [
-      { label: 'Loyalty & Referrals', href: '/loyalty', icon: <Star className="h-4 w-4" />, roles: ['superadmin'] },
-    ],
-  },
-  {
     label: 'Staff',
     icon: <Users className="h-4 w-4" />,
     roles: ['owner', 'reception', 'manager'],
@@ -153,47 +122,26 @@ const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    label: 'Branches',
-    icon: <GitBranch className="h-4 w-4" />,
-    roles: ['superadmin'],
-    items: [
-      { label: 'Manage Branches', href: '/branches', icon: <Building2 className="h-4 w-4" />, roles: ['superadmin'] },
-    ],
-  },
-  {
-    label: 'Lockers',
-    icon: <KeyRound className="h-4 w-4" />,
-    roles: ['owner', 'reception', 'manager'],
-    items: [
-      { label: 'Locker Management', href: '/lockers', icon: <KeyRound className="h-4 w-4" />, roles: ['superadmin'] },
-    ],
-  },
-  {
-    label: 'Content',
-    icon: <BookOpen className="h-4 w-4" />,
-    roles: ['superadmin'],
-    items: [
-      { label: 'Diet Templates',     href: '/diet-templates',     icon: <Salad className="h-4 w-4" />,          roles: ['superadmin'] },
-      { label: 'Food Database',      href: '/foods',              icon: <UtensilsCrossed className="h-4 w-4" />, roles: ['superadmin'] },
-      { label: 'Training Templates', href: '/training-templates', icon: <Trophy className="h-4 w-4" />,         roles: ['superadmin'] },
-    ],
-  },
-  {
     label: 'Reports',
     icon: <BarChart3 className="h-4 w-4" />,
-    roles: ['owner', 'reception', 'manager'],
+    roles: ['owner', 'reception', 'manager', 'superadmin'],
     items: [
-      { label: 'Overview',             href: '/reports',               icon: <BarChart3 className="h-4 w-4" />,    roles: ['owner', 'reception', 'manager'] },
-      { label: 'Members Attendance',     href: '/reports/monthly',       icon: <CalendarDays className="h-4 w-4" />, roles: ['owner', 'reception', 'manager'] },
-      { label: 'GST Report',           href: '/reports/gst',           icon: <Receipt className="h-4 w-4" />,      roles: [] },
-      { label: 'Packages & Plans',     href: '/reports/packages',      icon: <Package2 className="h-4 w-4" />,     roles: ['owner', 'reception', 'manager'] },
-      { label: 'Classes Report',       href: '/reports/classes',       icon: <BarChart2 className="h-4 w-4" />,    roles: ['owner', 'reception', 'manager'] },
-      { label: 'Memberships Report',   href: '/reports/memberships',   icon: <CreditCard className="h-4 w-4" />,   roles: ['owner', 'reception', 'manager'] },
-      { label: 'PT Report',            href: '/reports/pt',            icon: <Dumbbell className="h-4 w-4" />,     roles: ['owner', 'reception', 'manager'] },
-      { label: 'Revenue Report',       href: '/reports/revenue',       icon: <TrendingDown className="h-4 w-4" />, roles: ['owner', 'reception', 'manager'] },
-      { label: 'Staff Attendance',         href: '/reports/attendance',       icon: <ClipboardList className="h-4 w-4" />, roles: ['owner'], permission: 'reports.attendance' },
-      { label: 'Staff Attendance Report',  href: '/reports/staff-attendance', icon: <CalendarDays className="h-4 w-4" />, roles: ['owner', 'manager'] },
-      { label: 'Members Report',           href: '/reports/members',          icon: <Users className="h-4 w-4" />,        roles: ['owner', 'reception', 'manager'] },
+      { label: 'Overview',              href: '/reports',                    icon: <BarChart3 className="h-4 w-4" />,     roles: ['owner', 'reception', 'manager'] },
+      { label: 'Revenue Report',        href: '/reports/revenue',            icon: <TrendingDown className="h-4 w-4" />,  roles: ['owner', 'reception', 'manager'] },
+      { label: 'Memberships Report',    href: '/reports/memberships',        icon: <CreditCard className="h-4 w-4" />,    roles: ['owner', 'reception', 'manager'] },
+      { label: 'Members Report',        href: '/reports/members',            icon: <Users className="h-4 w-4" />,         roles: ['owner', 'reception', 'manager'] },
+      { label: 'Members Attendance',    href: '/reports/monthly',            icon: <CalendarDays className="h-4 w-4" />,  roles: ['owner', 'reception', 'manager'] },
+      { label: 'Staff Attendance',      href: '/reports/staff-attendance',   icon: <CalendarDays className="h-4 w-4" />,  roles: ['owner', 'manager'] },
+      { label: 'Packages & Plans',      href: '/reports/packages',           icon: <Package2 className="h-4 w-4" />,      roles: ['owner', 'reception', 'manager'] },
+      { label: 'Classes Report',        href: '/reports/classes',            icon: <BarChart2 className="h-4 w-4" />,     roles: ['owner', 'reception', 'manager'] },
+      { label: 'PT Report',             href: '/reports/pt',                 icon: <Dumbbell className="h-4 w-4" />,      roles: ['owner', 'reception', 'manager'] },
+      { label: 'GST Report',            href: '/reports/gst',                icon: <Receipt className="h-4 w-4" />,       roles: [] },
+      { label: 'Attendance Dashboard',  href: '/analytics/attendance',       icon: <Activity className="h-4 w-4" />,      roles: ['superadmin'] },
+      { label: 'Revenue Dashboard',     href: '/analytics/revenue',          icon: <TrendingUp className="h-4 w-4" />,    roles: ['superadmin'] },
+      { label: 'Fee Dues',              href: '/analytics/fee-dues',         icon: <AlertTriangle className="h-4 w-4" />, roles: ['superadmin'] },
+      { label: 'Churn Analysis',        href: '/analytics/churn',            icon: <TrendingDown className="h-4 w-4" />,  roles: ['superadmin'] },
+      { label: 'Enquiry Funnel',        href: '/analytics/enquiry-funnel',   icon: <Filter className="h-4 w-4" />,        roles: ['superadmin'] },
+      { label: 'Duplicate Members',     href: '/analytics/duplicates',       icon: <Copy className="h-4 w-4" />,          roles: ['superadmin'] },
     ],
   },
   {
@@ -205,22 +153,12 @@ const NAV_GROUPS: NavGroup[] = [
       { label: 'Membership Plans', href: '/membership-plans', icon: <CreditCard className="h-4 w-4" />, roles: ['owner'] },
       { label: 'Facilities',    href: '/facilities',    icon: <Building2 className="h-4 w-4" />,  roles: ['owner', 'reception', 'manager'] },
       { label: 'Notifications', href: '/notifications', icon: <Bell className="h-4 w-4" />,       roles: ['owner', 'reception', 'manager', 'trainer'] },
-      { label: 'Audit Logs',    href: '/audit-logs',    icon: <ScrollText className="h-4 w-4" />, roles: ['superadmin'] },
-      { label: 'Tax Settings',  href: '/billing/tax-settings', icon: <Settings className="h-4 w-4" />, roles: ['owner'] },
-      { label: 'My Account',     href: '/settings',      icon: <Settings className="h-4 w-4" />,   roles: ['owner', 'reception', 'manager', 'trainer'] },
-    ],
-  },
-  {
-    label: 'Analytics',
-    icon: <LineChart className="h-4 w-4" />,
-    roles: ['superadmin'],
-    items: [
-      { label: 'Attendance Dashboard', href: '/analytics/attendance',     icon: <Activity className="h-4 w-4" />,      roles: ['superadmin'] },
-      { label: 'Revenue Dashboard',    href: '/analytics/revenue',        icon: <TrendingUp className="h-4 w-4" />,    roles: ['superadmin'] },
-      { label: 'Fee Dues',             href: '/analytics/fee-dues',       icon: <AlertTriangle className="h-4 w-4" />, roles: ['superadmin'] },
-      { label: 'Churn Analysis',       href: '/analytics/churn',          icon: <TrendingDown className="h-4 w-4" />,  roles: ['superadmin'] },
-      { label: 'Enquiry Funnel',       href: '/analytics/enquiry-funnel', icon: <Filter className="h-4 w-4" />,        roles: ['superadmin'] },
-      { label: 'Duplicate Members',    href: '/analytics/duplicates',     icon: <Copy className="h-4 w-4" />,          roles: ['superadmin'] },
+      { label: 'Loyalty & Referrals', href: '/loyalty',   icon: <Star className="h-4 w-4" />,       roles: ['superadmin'] },
+      { label: 'Lockers',        href: '/lockers',        icon: <KeyRound className="h-4 w-4" />,   roles: ['owner', 'reception', 'manager'] },
+      { label: 'Branches',       href: '/branches',       icon: <GitBranch className="h-4 w-4" />,  roles: ['superadmin'] },
+      { label: 'Audit Logs',     href: '/audit-logs',     icon: <ScrollText className="h-4 w-4" />, roles: ['superadmin'] },
+      { label: 'Tax Settings',   href: '/billing/tax-settings', icon: <Settings className="h-4 w-4" />, roles: ['owner'] },
+      { label: 'My Account',     href: '/settings',       icon: <Settings className="h-4 w-4" />,   roles: ['owner', 'reception', 'manager', 'trainer'] },
     ],
   },
   {
@@ -357,10 +295,10 @@ export function Sidebar() {
       />
 
       {/* Logo + collapse toggle */}
-      <div className="flex items-center h-16 px-4 border-b border-cyan-50 bg-white">
+      <div className="flex items-center h-20 px-4 border-b border-cyan-50 bg-white">
         {!sidebarCollapsed && (
-          <div className="flex items-center min-w-0 flex-1">
-            <img src={stayfitLogo} alt="StayFit Health Club" className="h-9 w-auto object-contain" />
+          <div className="flex items-center justify-center min-w-0 flex-1">
+            <img src={stayfitLogo} alt="StayFit Health Club" className="h-14 w-auto object-contain rounded" />
           </div>
         )}
         {sidebarCollapsed && (

@@ -140,7 +140,7 @@ func (r *subscriptionRepository) Update(sub *models.Subscription) error {
 func (r *subscriptionRepository) FindExpiringBefore(date time.Time) ([]*models.Subscription, error) {
 	var subs []*models.Subscription
 	err := r.db.Preload("Plan").
-		Where("status = 'active' AND end_date <= ? AND auto_renew = true", date).
+		Where("status = 'active' AND end_date <= ?", date).
 		Find(&subs).Error
 	return subs, err
 }
@@ -160,7 +160,7 @@ func (r *subscriptionRepository) FindExpiringInDays(days int) ([]*models.Subscri
 
 func (r *subscriptionRepository) FindExpiredActive(now time.Time) ([]*models.Subscription, error) {
 	var subs []*models.Subscription
-	err := r.db.Where("status = 'active' AND end_date < ? AND auto_renew = false", now).
+	err := r.db.Where("status = 'active' AND end_date < ?", now).
 		Find(&subs).Error
 	return subs, err
 }

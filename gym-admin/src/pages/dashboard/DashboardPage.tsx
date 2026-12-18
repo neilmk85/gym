@@ -620,12 +620,6 @@ export default function DashboardPage() {
                   color: 'text-red-500 bg-red-50 dark:bg-red-900/20',
                 },
                 {
-                  label: 'Auto-renew Subs',
-                  value: subs?.auto_renew_count ?? '—',
-                  icon: <Star className="h-4 w-4" />,
-                  color: 'text-emerald-500 bg-emerald-50 dark:bg-emerald-900/20',
-                },
-                {
                   label: 'Unique Visitors',
                   value: attendance?.unique_members ?? '—',
                   icon: <UserPlus className="h-4 w-4" />,

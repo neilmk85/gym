@@ -13,7 +13,7 @@ import { downloadXlsx } from '@/lib/xlsx-export'
 import {
   CreditCard, ChevronLeft, ChevronRight,
   CheckCircle2, XCircle, PauseCircle, Clock,
-  Users, TrendingUp, AlertTriangle, RefreshCw, Download,
+  Users, TrendingUp, AlertTriangle, Download,
 } from 'lucide-react'
 
 const PER_PAGE = 25
@@ -131,9 +131,6 @@ export default function MembershipsReportPage() {
                     <Clock className="w-3.5 h-3.5" /> {summary.expired} expired
                   </div>
                 )}
-                <div className="flex items-center gap-1.5 bg-teal-50 border border-teal-200 rounded-full px-3 py-1 text-xs font-medium text-[#0096b4]">
-                  <RefreshCw className="w-3.5 h-3.5" /> {summary.auto_renew_count} auto-renew
-                </div>
                 {expiringSoon > 0 && (
                   <div className="flex items-center gap-1.5 bg-amber-50 border border-amber-200 rounded-full px-3 py-1 text-xs font-medium text-amber-700">
                     <AlertTriangle className="w-3.5 h-3.5" /> {expiringSoon} expiring ≤7 days
@@ -232,11 +229,11 @@ export default function MembershipsReportPage() {
             <Button size="sm" variant="outline" disabled={subs.length === 0}
               onClick={() => {
                 const rows: (string | number)[][] = [
-                  ['Member', 'Plan', 'Start Date', 'End Date', 'Days Left', 'Auto-Renew', 'Status'],
+                  ['Member', 'Plan', 'Start Date', 'End Date', 'Days Left', 'Status'],
                   ...subs.map(s => {
                     const dl = daysLeft(s.end_date)
                     const planName = planMap.get(s.plan_id)?.name ?? s.plan?.name ?? `Plan #${s.plan_id}`
-                    return [memberName(s), planName, formatDate(s.start_date), formatDate(s.end_date), dl, s.auto_renew ? 'Yes' : 'No', s.status]
+                    return [memberName(s), planName, formatDate(s.start_date), formatDate(s.end_date), dl, s.status]
                   }),
                 ]
                 downloadXlsx('memberships-report.xlsx', 'Memberships', rows)
@@ -255,14 +252,13 @@ export default function MembershipsReportPage() {
                 <th className="text-left px-4 py-3 font-semibold text-teal-700">Start Date</th>
                 <th className="text-left px-4 py-3 font-semibold text-teal-700">End Date</th>
                 <th className="text-left px-4 py-3 font-semibold text-teal-700">Days Left</th>
-                <th className="text-left px-4 py-3 font-semibold text-teal-700">Auto-Renew</th>
                 <th className="text-left px-4 py-3 font-semibold text-teal-700">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y">
               {isLoading && Array.from({ length: 6 }).map((_, i) => (
                 <tr key={i}>
-                  {[1,2,3,4,5,6,7].map(c => (
+                  {[1,2,3,4,5,6].map(c => (
                     <td key={c} className="px-4 py-3">
                       <div className="h-4 bg-gray-100 rounded animate-pulse w-24" />
                     </td>
@@ -272,7 +268,7 @@ export default function MembershipsReportPage() {
 
               {!isLoading && subs.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="px-4 py-14 text-center">
+                  <td colSpan={6} className="px-4 py-14 text-center">
                     <CreditCard className="w-10 h-10 mx-auto mb-2 text-muted-foreground/30" />
                     <p className="text-muted-foreground text-sm font-medium">No subscriptions found</p>
                     <p className="text-xs text-muted-foreground mt-1">
@@ -318,16 +314,6 @@ export default function MembershipsReportPage() {
                         </span>
                       ) : (
                         <span className="text-muted-foreground">—</span>
-                      )}
-                    </td>
-
-                    <td className="px-4 py-3">
-                      {s.auto_renew ? (
-                        <span className="inline-flex items-center gap-1 text-xs font-medium text-green-700 bg-green-50 border border-green-200 px-2 py-0.5 rounded-full">
-                          <RefreshCw className="w-3 h-3" /> On
-                        </span>
-                      ) : (
-                        <span className="text-xs text-muted-foreground">Off</span>
                       )}
                     </td>
 

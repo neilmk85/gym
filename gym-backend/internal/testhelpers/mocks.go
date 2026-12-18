@@ -320,6 +320,9 @@ func (m *MockMemberRepo) UpdateDeviceUserID(memberID uint, deviceUserID *string)
 func (m *MockMemberRepo) FindAllWithDeviceUserID() ([]*models.Member, error) {
 	return []*models.Member{}, nil
 }
+func (m *MockMemberRepo) FindByMemberCode(memberCode string) (*models.Member, error) {
+	return nil, nil
+}
 
 // ─── PlanRepository ───────────────────────────────────────────────────────────
 

@@ -23,6 +23,7 @@ const (
 	CmdEnrollFPAck  uint16 = 4989 // eSSL X 2008 responds with this when enrollment starts
 	CmdGetAllUser   uint16 = 5
 	CmdUserWrrq     uint16 = 100 // write user
+	CmdUnlock       uint16 = 31  // close door relay for N seconds
 )
 
 // checksum computes ZKTeco's one's-complement 16-bit checksum.

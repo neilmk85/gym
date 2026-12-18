@@ -251,6 +251,25 @@ func (h *AttendanceHandler) BulkStats(w http.ResponseWriter, r *http.Request) {
 	response.JSON(w, r, http.StatusOK, map[string]interface{}{"stats": stats})
 }
 
+// POST /api/v1/attendance/qr-kiosk-checkin  — no auth, used by the kiosk page
+func (h *AttendanceHandler) QRKioskCheckIn(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		MemberCode string `json:"member_code"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.MemberCode == "" {
+		response.Error(w, r, apperrors.ErrValidation("member_code is required"))
+		return
+	}
+
+	result, err := h.attendanceSvc.KioskCheckIn(body.MemberCode)
+	if err != nil {
+		response.Error(w, r, err)
+		return
+	}
+
+	response.JSON(w, r, http.StatusOK, result)
+}
+
 // ─── helper ───────────────────────────────────────────────────────────────────
 
 // getMemberIDFromClaims resolves a member_id for the authenticated member role user.

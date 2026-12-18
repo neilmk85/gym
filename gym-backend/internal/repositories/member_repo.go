@@ -28,6 +28,7 @@ type MemberRepository interface {
 	FindAllWithDeviceUserID() ([]*models.Member, error)
 	FindByDeviceUserID(deviceUserID string) (*models.Member, error)
 	GetMaxNumericDeviceUserID() (uint32, error)
+	FindByMemberCode(memberCode string) (*models.Member, error)
 }
 
 type memberRepository struct {
@@ -239,6 +240,20 @@ func (r *memberRepository) GetMaxNumericDeviceUserID() (uint32, error) {
 		"SELECT COALESCE(MAX(CAST(device_user_id AS UNSIGNED)), 0) FROM members WHERE device_user_id IS NOT NULL AND device_user_id REGEXP '^[0-9]+$'",
 	).Scan(&maxID).Error
 	return maxID, err
+}
+
+// FindByMemberCode returns the member with the given member_code (e.g. "SF-1279").
+func (r *memberRepository) FindByMemberCode(memberCode string) (*models.Member, error) {
+	var m models.Member
+	err := r.db.Preload("User").Preload("Facility").
+		Where("member_code = ?", memberCode).First(&m).Error
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &m, nil
 }
 
 // FindByDeviceUserID returns the member linked to a biometric device user ID.

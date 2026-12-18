@@ -59,6 +59,18 @@ type AttendanceService interface {
 	Stats(memberID uint) (*models.MemberAttendanceStats, error)
 	// BulkStats returns attendance stats for all members in a facility.
 	BulkStats(facilityID uint) ([]*models.MemberAttendanceStats, error)
+	// KioskCheckIn records attendance for a member identified by member_code.
+	// Used by the unauthenticated QR kiosk page.
+	KioskCheckIn(memberCode string) (*KioskCheckInResult, error)
+}
+
+// KioskCheckInResult is returned to the kiosk after a successful check-in.
+type KioskCheckInResult struct {
+	MemberName      string `json:"member_name"`
+	MemberCode      string `json:"member_code"`
+	ProfilePhotoURL string `json:"profile_photo_url,omitempty"`
+	Status          string `json:"status"` // "ok" | "expired" | "not_found"
+	Message         string `json:"message"`
 }
 
 type attendanceService struct {
@@ -388,6 +400,54 @@ func haversineMeters(lat1, lon1, lat2, lon2 float64) float64 {
 }
 
 func ptrUint(v uint) *uint { return &v }
+
+// KioskCheckIn records attendance for a member identified by member_code.
+func (s *attendanceService) KioskCheckIn(memberCode string) (*KioskCheckInResult, error) {
+	member, err := s.memberRepo.FindByMemberCode(memberCode)
+	if err != nil {
+		return nil, apperrors.ErrInternal
+	}
+	if member == nil {
+		return &KioskCheckInResult{Status: "not_found", Message: "Member not found"}, nil
+	}
+
+	name := member.User.FirstName + " " + member.User.LastName
+
+	if member.MembershipStatus == models.MemberStatusExpired ||
+		member.MembershipStatus == models.MemberStatusCancelled {
+		return &KioskCheckInResult{
+			MemberName:      name,
+			MemberCode:      member.MemberCode,
+			ProfilePhotoURL: member.User.ProfilePhotoURL,
+			Status:          "expired",
+			Message:         "Membership expired",
+		}, nil
+	}
+
+	// Prevent duplicate open check-ins silently (kiosk just confirms).
+	open, _ := s.attendanceRepo.FindOpenCheckIn(member.ID)
+	if open == nil {
+		now := time.Now()
+		attendance := &models.Attendance{
+			MemberID:   member.ID,
+			FacilityID: member.FacilityID,
+			CheckInAt:  now,
+			Method:     models.CheckInMethodQR,
+		}
+		if err := s.attendanceRepo.Create(attendance); err != nil {
+			s.logger.Error("kiosk check-in failed", "member_id", member.ID, "err", err)
+			return nil, apperrors.ErrInternal
+		}
+	}
+
+	return &KioskCheckInResult{
+		MemberName:      name,
+		MemberCode:      member.MemberCode,
+		ProfilePhotoURL: member.User.ProfilePhotoURL,
+		Status:          "ok",
+		Message:         "Welcome!",
+	}, nil
+}
 
 // resolveMemberID returns explicitID if non-zero, otherwise looks up the member
 // whose user_id matches actorUserID (for member self-check-in).

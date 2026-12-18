@@ -208,11 +208,6 @@ func (s *subscriptionService) Create(req CreateSubscriptionRequest, actorID uint
 	}
 	endDate := startDate.AddDate(0, 0, plan.BillingPeriodDays)
 
-	autoRenew := plan.AutoRenew
-	if req.AutoRenew != nil {
-		autoRenew = *req.AutoRenew
-	}
-
 	// Validate manual discount against plan percentage cap.
 	if req.ManualDiscountAmount < 0 {
 		return nil, apperrors.ErrValidation("discount cannot be negative")
@@ -248,12 +243,6 @@ func (s *subscriptionService) Create(req CreateSubscriptionRequest, actorID uint
 		finalAmount = 0
 	}
 
-	var nextRenewal *time.Time
-	if autoRenew {
-		nr := endDate
-		nextRenewal = &nr
-	}
-
 	sub := &models.Subscription{
 		MemberID:        req.MemberID,
 		PlanID:          req.PlanID,
@@ -265,8 +254,7 @@ func (s *subscriptionService) Create(req CreateSubscriptionRequest, actorID uint
 		PromoCodeID:     promoCodeID,
 		FinalAmount:     finalAmount,
 		Currency:        plan.Currency,
-		AutoRenew:       autoRenew,
-		NextRenewalDate: nextRenewal,
+		AutoRenew:       false,
 		PartnerMemberID: req.PartnerMemberID,
 		GroupSubID:      req.GroupSubID,
 		GroupLeaderSub:  req.GroupLeaderSub,
@@ -495,11 +483,6 @@ func (s *subscriptionService) Upgrade(subID uint, req UpgradeSubscriptionRequest
 	}
 
 	endDate := now.Truncate(24 * time.Hour).AddDate(0, 0, newPlan.BillingPeriodDays)
-	var nextRenewal *time.Time
-	if newPlan.AutoRenew {
-		nr := endDate
-		nextRenewal = &nr
-	}
 
 	newSub := &models.Subscription{
 		MemberID:       sub.MemberID,
@@ -511,8 +494,7 @@ func (s *subscriptionService) Upgrade(subID uint, req UpgradeSubscriptionRequest
 		DiscountAmount: newPlan.PriceAmount - newAmount,
 		FinalAmount:    newAmount,
 		Currency:       newPlan.Currency,
-		AutoRenew:      newPlan.AutoRenew,
-		NextRenewalDate: nextRenewal,
+		AutoRenew:      false,
 	}
 
 	if err := s.subRepo.Create(newSub); err != nil {
@@ -917,7 +899,7 @@ func (s *subscriptionService) Renew(subID uint, actorID uint) (*models.Subscript
 		OriginalAmount: plan.PriceAmount,
 		FinalAmount:    plan.PriceAmount,
 		Currency:       plan.Currency,
-		AutoRenew:      plan.AutoRenew,
+		AutoRenew:      false,
 	}
 	if err := s.subRepo.Create(newSub); err != nil {
 		return nil, apperrors.ErrInternal

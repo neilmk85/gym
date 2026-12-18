@@ -309,6 +309,22 @@ func (c *Client) EnrollFP(uid uint16, fingerIndex byte, timeoutSec int, cancelCh
 	return nil
 }
 
+// UnlockDoor sends CMD_UNLOCK to close the door relay for the given number of seconds.
+func (c *Client) UnlockDoor(seconds int) error {
+	data := make([]byte, 4)
+	binary.LittleEndian.PutUint32(data, uint32(seconds))
+	log.Printf("[zk] sending CMD_UNLOCK duration=%ds", seconds)
+	if err := c.send(CmdUnlock, data); err != nil {
+		return fmt.Errorf("unlock_door send: %w", err)
+	}
+	cmd, _, _, ok := c.recv(5 * time.Second)
+	log.Printf("[zk] CMD_UNLOCK response: cmd=%d ok=%v", cmd, ok)
+	if !ok || (cmd != CmdAckOK && cmd != CmdAckOKAlt) {
+		return fmt.Errorf("unlock_door: rejected (cmd=%d)", cmd)
+	}
+	return nil
+}
+
 func (c *Client) send(cmd uint16, data []byte) error {
 	pkt := BuildPacket(cmd, c.sessionID, c.nextReply(), data)
 	c.conn.SetWriteDeadline(time.Now().Add(5 * time.Second))

@@ -67,11 +67,7 @@ func (w *RenewalWorker) run() {
 	}
 
 	for _, sub := range subs {
-		if sub.AutoRenew {
-			w.renew(sub)
-		} else {
-			w.expire(sub)
-		}
+		w.expire(sub)
 	}
 
 	// Also expire already-past subscriptions that are still "active".
@@ -90,38 +86,6 @@ func (w *RenewalWorker) run() {
 	}
 }
 
-func (w *RenewalWorker) renew(sub *models.Subscription) {
-	// Extend by the plan's billing period using the current end_date as new start.
-	newStart := sub.EndDate
-	newEnd := newStart.AddDate(0, 0, sub.Plan.BillingPeriodDays)
-
-	sub.StartDate = newStart
-	sub.EndDate = newEnd
-	sub.Status = models.SubStatusActive
-
-	nextRenewal := newEnd
-	sub.NextRenewalDate = &nextRenewal
-
-	// Reset pause counter on renewal.
-	sub.PauseCount = 0
-	sub.PausedAt = nil
-	sub.PausedUntil = nil
-
-	if err := w.subRepo.Update(sub); err != nil {
-		w.logger.Error("renewal worker: renew subscription failed",
-			"subscription_id", sub.ID, "err", err)
-		return
-	}
-
-	w.logger.Info("subscription renewed",
-		"subscription_id", sub.ID,
-		"member_id", sub.MemberID,
-		"new_end", newEnd.Format("2006-01-02"))
-
-	w.audit(sub.MemberID, "subscription.auto_renewed", sub.ID,
-		models.JSONMap{"old_end": sub.EndDate.Format("2006-01-02")},
-		models.JSONMap{"new_end": newEnd.Format("2006-01-02")})
-}
 
 func (w *RenewalWorker) expire(sub *models.Subscription) {
 	if time.Now().Before(sub.EndDate) {

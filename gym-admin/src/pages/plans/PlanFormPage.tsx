@@ -50,7 +50,6 @@ const planSchema = z.object({
   facility_access: z.boolean().default(true),
   gym_floor_access: z.boolean().default(true),
   cardio_section_access: z.boolean().default(true),
-  auto_renew: z.boolean().default(false),
   max_classes_per_month: z.preprocess(
     (v) => (v === '' || v === null || v === undefined ? null : Number(v)),
     z.number().int().min(0).nullable(),
@@ -140,7 +139,6 @@ export default function PlanFormPage() {
       facility_access: true,
       gym_floor_access: true,
       cardio_section_access: true,
-      auto_renew: false,
       max_classes_per_month: null,
       max_pt_sessions_per_month: null,
       grace_period_days: 0,
@@ -179,7 +177,6 @@ export default function PlanFormPage() {
       facility_access: plan.facility_access ?? true,
       gym_floor_access: plan.gym_floor_access ?? true,
       cardio_section_access: plan.cardio_section_access ?? true,
-      auto_renew: plan.auto_renew ?? false,
       max_classes_per_month: plan.max_classes_per_month ?? null,
       max_pt_sessions_per_month: plan.max_pt_sessions_per_month ?? null,
       grace_period_days: plan.grace_period_days ?? 0,
@@ -544,9 +541,6 @@ export default function PlanFormPage() {
                 )} />
                 <Controller control={activeForm.control} name="cardio_section_access" render={({ field }) => (
                   <CheckRow id="cardio_section_access" label="Cardio Section" checked={field.value} onChange={field.onChange} />
-                )} />
-                <Controller control={activeForm.control} name="auto_renew" render={({ field }) => (
-                  <CheckRow id="auto_renew" label="Auto Renew" checked={field.value} onChange={field.onChange} />
                 )} />
               </div>
             </div>
