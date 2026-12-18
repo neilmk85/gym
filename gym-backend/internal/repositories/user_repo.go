@@ -23,6 +23,7 @@ type UserRepository interface {
 	HardDelete(userID uint) error
 	ListStaff(search, role, status string, page, perPage int) ([]*models.User, int64, error)
 	UpdateFields(userID uint, fields map[string]interface{}) error
+	FindByPhone(phone string) (*models.User, error)
 }
 
 type userRepository struct {
@@ -137,6 +138,18 @@ func (r *userRepository) UpdateFields(userID uint, fields map[string]interface{}
 
 func (r *userRepository) HardDelete(userID uint) error {
 	return r.db.Exec("DELETE FROM users WHERE id = ?", userID).Error
+}
+
+func (r *userRepository) FindByPhone(phone string) (*models.User, error) {
+	var user models.User
+	err := r.db.Where("phone = ? AND deleted_at IS NULL", phone).First(&user).Error
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &user, nil
 }
 
 func (r *userRepository) SoftDelete(userID uint, reason string) error {

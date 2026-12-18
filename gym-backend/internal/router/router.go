@@ -126,6 +126,12 @@ func New(
 	expiredScanRepo := repositories.NewExpiredScanRepository(db)
 	gymSettingsH    := handlers.NewGymSettingsHandler(gymSettingRepo, expiredScanRepo, memberRepo, logger)
 
+	// Member portal handler (self-service, phone+OTP login)
+	portalPaymentRepo := repositories.NewPaymentRepository(db)
+	portalOTPRepo     := repositories.NewOTPRepository(db)
+	portalWASvc       := services.NewWhatsAppService(cfg.WhatsApp.PhoneNumberID, cfg.WhatsApp.AccessToken, cfg.WhatsApp.BaseURL, logger)
+	memberPortalH     := handlers.NewMemberPortalHandler(db, userRepo, memberRepo, attendanceRepo, portalPaymentRepo, portalOTPRepo, portalWASvc, cfg.JWT.Secret, logger)
+
 	// Wire expired-scan callback and start background auto-unlink goroutine.
 	biometricH.InitEnrollCounter()
 	biometricH.SetExpiredScanCallback(gymSettingsH.LogExpiredScan)
@@ -985,6 +991,16 @@ func New(
 		chain(http.HandlerFunc(maintenanceH.Update), append(authMW, adminManager)...))
 	mux.Handle("DELETE /api/v1/maintenance/{id}",
 		chain(http.HandlerFunc(maintenanceH.Delete), append(authMW, adminManager)...))
+
+	// ── Member Portal (self-service) ──────────────────────────────────────────
+	// Public endpoints (no auth)
+	mux.Handle("POST /api/v1/member-portal/request-otp", chain(http.HandlerFunc(memberPortalH.RequestOTP), globalMW...))
+	mux.Handle("POST /api/v1/member-portal/verify-otp",  chain(http.HandlerFunc(memberPortalH.VerifyOTP), globalMW...))
+	// Protected: JWT required (role=member)
+	portalAuthMW := append(globalMW, middleware.Authenticate(authSvc), middleware.RequireRoles("member"))
+	mux.Handle("GET /api/v1/member-portal/me",         chain(http.HandlerFunc(memberPortalH.Me), portalAuthMW...))
+	mux.Handle("GET /api/v1/member-portal/attendance", chain(http.HandlerFunc(memberPortalH.Attendance), portalAuthMW...))
+	mux.Handle("GET /api/v1/member-portal/payments",   chain(http.HandlerFunc(memberPortalH.Payments), portalAuthMW...))
 
 	// Serve the Flutter web app for all non-API routes.
 	// Files live in ./web/ relative to the working directory (gym-backend/).

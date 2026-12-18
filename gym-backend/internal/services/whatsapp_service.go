@@ -27,6 +27,8 @@ type WhatsAppService interface {
 	SendBalanceReminder(phone, memberName, planName string, balanceDue float64, dueDate time.Time)
 	// SendBirthdayWish sends a birthday greeting to a member.
 	SendBirthdayWish(phone, memberName string)
+	// SendLoginOTP sends a one-time password for member portal login via WhatsApp text message.
+	SendLoginOTP(phone, memberName, otp string)
 }
 
 type whatsAppService struct {
@@ -72,6 +74,48 @@ func (s *whatsAppService) SendRenewalReminder(phone, memberName, planName string
 		expiryDate.Format("02 Jan 2006"),
 		fmt.Sprintf("%.0f", renewalAmount),
 	})
+}
+
+func (s *whatsAppService) SendLoginOTP(phone, memberName, otp string) {
+	if s.phoneNumberID == "" || s.accessToken == "" {
+		return
+	}
+	normalized := normalizePhone(phone)
+	if normalized == "" {
+		s.logger.Warn("whatsapp: skipping OTP, invalid phone", "phone", phone)
+		return
+	}
+	payload := map[string]any{
+		"messaging_product": "whatsapp",
+		"to":                normalized,
+		"type":              "text",
+		"text": map[string]string{
+			"body": fmt.Sprintf("Hello %s! Your StayFit member portal login OTP is: *%s*. Valid for 10 minutes. Do not share this code with anyone.", memberName, otp),
+		},
+	}
+	body, _ := json.Marshal(payload)
+	url := fmt.Sprintf(waAPIURL, s.phoneNumberID)
+	req, err := http.NewRequest(http.MethodPost, url, bytes.NewReader(body))
+	if err != nil {
+		s.logger.Error("whatsapp: failed to build OTP request", "err", err)
+		return
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+s.accessToken)
+	client := &http.Client{Timeout: 10 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		s.logger.Error("whatsapp: OTP send failed", "err", err)
+		return
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 300 {
+		var errBody map[string]any
+		_ = json.NewDecoder(resp.Body).Decode(&errBody)
+		s.logger.Error("whatsapp: OTP API error", "status", resp.StatusCode, "body", errBody)
+		return
+	}
+	s.logger.Info("whatsapp: OTP sent", "to", normalized)
 }
 
 func (s *whatsAppService) SendBirthdayWish(phone, memberName string) {

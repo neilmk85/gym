@@ -112,6 +112,15 @@ func (m *MockUserRepo) SoftDelete(userID uint, reason string) error {
 	return nil
 }
 
+func (m *MockUserRepo) FindByPhone(phone string) (*models.User, error) {
+	for _, u := range m.Users {
+		if u.Phone == phone {
+			return u, nil
+		}
+	}
+	return nil, nil
+}
+
 // ─── RefreshTokenRepository ───────────────────────────────────────────────────
 
 type MockTokenRepo struct {
@@ -886,6 +895,21 @@ func (m *MockEmailService) SendPasswordReset(to, firstName, otp string) error {
 
 func (m *MockEmailService) SendPasswordChanged(to, firstName string) error {
 	m.Sent = append(m.Sent, "password_changed")
+	return nil
+}
+
+func (m *MockEmailService) SendPaymentReceipt(to, firstName, memberCode, planName string, amount float64, invoiceURL string) error {
+	m.Sent = append(m.Sent, "payment_receipt")
+	return nil
+}
+
+func (m *MockEmailService) SendExpiryReminder(to, firstName, memberCode, planName string, daysLeft int, expiryDate string) error {
+	m.Sent = append(m.Sent, "expiry_reminder")
+	return nil
+}
+
+func (m *MockEmailService) SendBirthdayWish(to, firstName string) error {
+	m.Sent = append(m.Sent, "birthday_wish")
 	return nil
 }
 
