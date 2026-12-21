@@ -375,12 +375,14 @@ export default function MembershipRenewalPage() {
                     <input
                       type="number"
                       min={0}
-                      max={planPrice}
                       value={discountAmount || ''}
                       onChange={e => setDiscountAmount(Math.max(0, Number(e.target.value)))}
                       placeholder="0"
-                      className="w-full h-9 px-3 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-[#00B4D8]"
+                      className={`w-full h-9 px-3 rounded-lg border bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-[#00B4D8] ${discountAmount > planPrice ? 'border-amber-400 dark:border-amber-500' : 'border-gray-300 dark:border-gray-700'}`}
                     />
+                    {discountAmount > planPrice && (
+                      <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">Discount exceeds plan price — net payable will be ₹0</p>
+                    )}
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-gray-500 mb-1">Promo Code</label>

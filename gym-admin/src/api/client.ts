@@ -8,7 +8,9 @@ export class ApiError extends Error {
   details?: string
 
   constructor(code: string, message: string, status: number, details?: string) {
-    super(message)
+    // Show the specific detail when available (e.g. "discount 49999 exceeds max allowed")
+    // rather than the generic top-level message (e.g. "Validation failed")
+    super(details || message)
     this.name = 'ApiError'
     this.code = code
     this.status = status
