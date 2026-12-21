@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect, useRef } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery, useMutation } from '@tanstack/react-query'
 import { toast } from 'sonner'
@@ -114,6 +114,16 @@ export default function MembershipRenewalPage() {
   const billingDays = activePlan?.billing_period_days ?? 30
   const endDate = addDays(startDate, billingDays)
   const finalAmount = Math.max(0, planPrice - discountAmount)
+
+  // Auto-fill amount paid to net payable whenever it changes (plan/discount switch).
+  // userEditedPay1 tracks whether the user has manually changed the field so we
+  // don't clobber their intentional partial-payment entry.
+  const userEditedPay1 = useRef(false)
+  useEffect(() => {
+    if (!userEditedPay1.current) {
+      setPay1Amount(finalAmount || '')
+    }
+  }, [finalAmount])
 
   const memberName = useMemo(() => {
     const sub = oldSub as (Subscription & { member?: { user?: { first_name?: string; last_name?: string } } }) | undefined
@@ -455,7 +465,7 @@ export default function MembershipRenewalPage() {
                           type="number"
                           min={0}
                           value={pay1Amount}
-                          onChange={e => setPay1Amount(e.target.value === '' ? '' : Number(e.target.value))}
+                          onChange={e => { userEditedPay1.current = true; setPay1Amount(e.target.value === '' ? '' : Number(e.target.value)) }}
                           placeholder={String(finalAmount)}
                           className="w-full h-9 px-3 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-[#00B4D8]"
                         />
@@ -527,7 +537,7 @@ export default function MembershipRenewalPage() {
                             type="number"
                             min={0}
                             value={pay1Amount}
-                            onChange={e => setPay1Amount(e.target.value === '' ? '' : Number(e.target.value))}
+                            onChange={e => { userEditedPay1.current = true; setPay1Amount(e.target.value === '' ? '' : Number(e.target.value)) }}
                             placeholder="0"
                             className="w-full h-9 px-3 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-[#00B4D8]"
                           />
