@@ -136,7 +136,7 @@ func (h *TrainerPunchHandler) GetPunches(w http.ResponseWriter, r *http.Request)
 		if _, ok := dayMap[d]; !ok {
 			dayMap[d] = &DayEntry{Date: d}
 		}
-		entry := PunchEntry{PunchedAt: p.PunchedAt.In(ist).Format(time.RFC3339)}
+		entry := PunchEntry{PunchedAt: effectiveTime(p).In(ist).Format(time.RFC3339)}
 		if !p.ServerReceivedAt.IsZero() {
 			s := p.ServerReceivedAt.In(ist).Format(time.RFC3339)
 			entry.ServerReceivedAt = &s
