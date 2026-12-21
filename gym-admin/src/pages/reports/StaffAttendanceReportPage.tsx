@@ -395,8 +395,9 @@ export default function StaffAttendanceReportPage() {
                       <tr
                         key={row.staff_id}
                         onClick={() => {
-                          const m = new Date(from).getMonth() + 1
-                          const y = new Date(from).getFullYear()
+                          const now = new Date()
+                          const m = now.getMonth() + 1
+                          const y = now.getFullYear()
                           const tid = row.trainer_id ? `&trainer_id=${row.trainer_id}` : ''
                           navigate(`/reports/staff-attendance/${row.staff_id}?month=${m}&year=${y}${tid}`)
                         }}
