@@ -56,6 +56,10 @@ import { KeyboardEvent } from 'react'
 // ─── Zod Schema ──────────────────────────────────────────────────────────────
 
 const editSchema = z.object({
+  first_name: z.string().min(1, 'First name is required'),
+  last_name: z.string().min(1, 'Last name is required'),
+  phone: z.string().optional(),
+  email: z.string().email('Invalid email').optional().or(z.literal('')),
   facility_id: z.coerce.number().min(1, 'Facility is required').optional(),
   bio: z.string().optional(),
   experience_years: z.coerce.number().min(0).max(50).optional(),
@@ -133,6 +137,10 @@ function EditTrainerForm({ trainer, onSuccess }: { trainer: TrainerProfile; onSu
   const { register, control, handleSubmit, formState: { errors } } = useForm<EditFormValues>({
     resolver: zodResolver(editSchema),
     defaultValues: {
+      first_name: trainer.user?.first_name ?? '',
+      last_name: trainer.user?.last_name ?? '',
+      phone: trainer.user?.phone ?? '',
+      email: trainer.user?.email ?? '',
       facility_id: trainer.facility_id,
       bio: trainer.bio ?? '',
       experience_years: trainer.experience_years ?? 0,
@@ -156,6 +164,29 @@ function EditTrainerForm({ trainer, onSuccess }: { trainer: TrainerProfile; onSu
 
   return (
     <form onSubmit={handleSubmit((d) => updateMutation.mutate(d))} className="space-y-4">
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-1.5">
+          <Label>First Name</Label>
+          <Input {...register('first_name')} placeholder="First name" />
+          {errors.first_name && <p className="text-xs text-destructive">{errors.first_name.message}</p>}
+        </div>
+        <div className="space-y-1.5">
+          <Label>Last Name</Label>
+          <Input {...register('last_name')} placeholder="Last name" />
+          {errors.last_name && <p className="text-xs text-destructive">{errors.last_name.message}</p>}
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-1.5">
+          <Label>Phone</Label>
+          <Input {...register('phone')} placeholder="Phone number" />
+        </div>
+        <div className="space-y-1.5">
+          <Label>Email</Label>
+          <Input {...register('email')} placeholder="Email" type="email" />
+          {errors.email && <p className="text-xs text-destructive">{errors.email.message}</p>}
+        </div>
+      </div>
       <div className="space-y-1.5">
         <Label>Facility</Label>
         <Select {...register('facility_id')} className="w-full">
@@ -255,6 +286,16 @@ function fmt12(t: string) {
   const [h, m] = t.split(':').map(Number)
   const ampm = h >= 12 ? 'PM' : 'AM'
   return `${((h % 12) || 12)}:${String(m).padStart(2, '0')} ${ampm}`
+}
+
+function shiftDurationLabel(start: string, end: string) {
+  const [sh, sm] = start.split(':').map(Number)
+  const [eh, em] = end.split(':').map(Number)
+  const mins = (eh * 60 + em) - (sh * 60 + sm)
+  if (mins <= 0) return ''
+  const h = Math.floor(mins / 60)
+  const m = mins % 60
+  return m === 0 ? `${h}h` : `${h}h ${m}m`
 }
 
 function ShiftForm({
@@ -799,11 +840,39 @@ function ScheduleSection({ trainerId, trainer, canManage }: { trainerId: number;
     <>
       <Card>
         <CardHeader className="pb-3">
-          <div className="flex items-center justify-between gap-4">
-            <CardTitle className="text-base flex items-center gap-2">
-              <CalendarClock className="h-4 w-4 text-primary" />
-              Weekly Schedule
-            </CardTitle>
+          <div className="flex items-center justify-between gap-4 flex-wrap">
+            <div className="flex items-center gap-4 flex-wrap">
+              <CardTitle className="text-base flex items-center gap-2">
+                <CalendarClock className="h-4 w-4 text-primary" />
+                Weekly Schedule
+              </CardTitle>
+              {canManage && (
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="text-xs text-muted-foreground flex items-center gap-1 mr-1">
+                    <Moon className="h-3 w-3" /> Off:
+                  </span>
+                  {DAYS_SHORT.map((d, i) => {
+                    const isOff = offDays.includes(i)
+                    return (
+                      <button
+                        key={i}
+                        type="button"
+                        onClick={() => toggleOffDay(i)}
+                        disabled={offDayMutation.isPending}
+                        title={isOff ? `${DAYS[i]}: click to mark as work day` : `${DAYS[i]}: click to mark as day off`}
+                        className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border transition-all ${
+                          isOff
+                            ? 'bg-red-100 border-red-300 text-red-600 hover:bg-red-200'
+                            : 'bg-muted/40 border-border/50 text-muted-foreground hover:border-red-200 hover:text-red-400'
+                        }`}
+                      >
+                        {d}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
             <div className="flex items-center gap-3">
               {!isLoading && shifts.length > 0 && (
                 <div className="flex items-center gap-4 text-xs text-muted-foreground">
@@ -822,45 +891,6 @@ function ScheduleSection({ trainerId, trainer, canManage }: { trainerId: number;
           </div>
         </CardHeader>
         <CardContent className="p-0 pb-4">
-          {/* Weekly Off Days row */}
-          {canManage && (
-            <div className="px-4 pt-3 pb-3 border-b border-border/40">
-              <div className="flex items-center gap-3">
-                <span className="text-xs font-semibold text-muted-foreground whitespace-nowrap flex items-center gap-1.5">
-                  <Moon className="h-3.5 w-3.5" /> Weekly Off Days
-                </span>
-                <div className="flex gap-1.5 flex-wrap">
-                  {DAYS_SHORT.map((d, i) => {
-                    const isOff = offDays.includes(i)
-                    const isWeekend = i >= 5
-                    return (
-                      <button
-                        key={i}
-                        type="button"
-                        onClick={() => toggleOffDay(i)}
-                        disabled={offDayMutation.isPending}
-                        title={isOff ? `${DAYS[i]}: click to mark as work day` : `${DAYS[i]}: click to mark as day off`}
-                        className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-all ${
-                          isOff
-                            ? 'bg-red-100 border-red-300 text-red-600 hover:bg-red-200'
-                            : isWeekend
-                              ? 'bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100'
-                              : 'bg-muted/60 border-border/60 text-muted-foreground hover:border-red-300 hover:text-red-500 hover:bg-red-50'
-                        }`}
-                      >
-                        {isOff && <span className="mr-0.5">✕</span>}{d}
-                      </button>
-                    )
-                  })}
-                </div>
-                {offDays.length > 0 && (
-                  <span className="text-xs text-muted-foreground ml-auto">
-                    {offDays.length} day{offDays.length !== 1 ? 's' : ''} off
-                  </span>
-                )}
-              </div>
-            </div>
-          )}
 
           {isLoading ? (
             <div className="px-6 grid grid-cols-7 gap-2 mt-3">
@@ -923,6 +953,9 @@ function ScheduleSection({ trainerId, trainer, canManage }: { trainerId: number;
                               onClick={() => canManage && setEditShift(s)}
                             >
                               <p className="font-semibold text-gray-900 leading-tight whitespace-nowrap text-center">{fmt12(s.start_time)} – {fmt12(s.end_time)}</p>
+                              {shiftDurationLabel(s.start_time, s.end_time) && (
+                                <p className="text-xs text-gray-500 text-center leading-tight">{shiftDurationLabel(s.start_time, s.end_time)}</p>
+                              )}
                               {(s.breaks ?? []).length > 0 && (
                                 <div className="mt-1 flex flex-wrap gap-0.5">
                                   {s.breaks.map((b, i) => (
@@ -1590,6 +1623,9 @@ export default function TrainerDetailPage() {
         />
       </div>
 
+      {/* Weekly Schedule */}
+      <ScheduleSection trainerId={trainerId} trainer={trainer} canManage={isAdminOrManager} />
+
       {/* Specializations & Certifications */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <Card>
@@ -1632,9 +1668,6 @@ export default function TrainerDetailPage() {
           </CardContent>
         </Card>
       </div>
-
-      {/* Weekly Schedule */}
-      <ScheduleSection trainerId={trainerId} trainer={trainer} canManage={isAdminOrManager} />
 
       {/* Assigned Classes */}
       <Card>

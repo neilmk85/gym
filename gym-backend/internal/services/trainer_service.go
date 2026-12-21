@@ -50,6 +50,10 @@ type CreateTrainerRequest struct {
 }
 
 type UpdateTrainerRequest struct {
+	FirstName        string   `json:"first_name"`
+	LastName         string   `json:"last_name"`
+	Phone            string   `json:"phone"`
+	Email            string   `json:"email"`
 	FacilityID       *uint    `json:"facility_id"`
 	Bio              string   `json:"bio"`
 	Specializations  []string `json:"specializations"`
@@ -209,6 +213,28 @@ func (s *trainerService) Update(id uint, req UpdateTrainerRequest, actorID uint,
 	t, err := s.trainerRepo.FindByID(id)
 	if err != nil || t == nil {
 		return nil, apperrors.New(http.StatusNotFound, "TRN_002", "Trainer not found", "")
+	}
+
+	// Update user fields (name, phone, email)
+	if req.FirstName != "" || req.LastName != "" || req.Phone != "" || req.Email != "" {
+		if t.UserID != nil {
+			u, err := s.userRepo.FindByID(*t.UserID)
+			if err == nil && u != nil {
+				if req.FirstName != "" {
+					u.FirstName = req.FirstName
+				}
+				if req.LastName != "" {
+					u.LastName = req.LastName
+				}
+				if req.Phone != "" {
+					u.Phone = req.Phone
+				}
+				if req.Email != "" {
+					u.Email = req.Email
+				}
+				_ = s.userRepo.Update(u)
+			}
+		}
 	}
 
 	if req.FacilityID != nil {
