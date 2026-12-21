@@ -104,7 +104,7 @@ export default function PlanFormPage() {
   }
 
   const { data: planData, isLoading } = useQuery({
-    queryKey: [QUERY_KEYS.plans, id],
+    queryKey: [...QUERY_KEYS.plans, id],
     queryFn: () => plansApi.getById(Number(id)),
     enabled: isEdit,
   })
@@ -222,9 +222,9 @@ export default function PlanFormPage() {
     onSettled: (_data: unknown, err: unknown) => {
       savePlanTimeRestriction(Number(id), timeRestriction)
       if (err) {
-        toast.error((err as any)?.response?.data?.error ?? 'Failed to update plan')
+        toast.error((err as Error)?.message ?? 'Failed to update plan')
       } else {
-        qc.invalidateQueries({ queryKey: QUERY_KEYS.plans })
+        qc.invalidateQueries({ queryKey: QUERY_KEYS.plans, exact: false })
         toast.success('Plan updated')
         navigate('/membership-plans')
       }
