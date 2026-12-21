@@ -76,12 +76,8 @@ export default function StaffAttendanceDetailPage() {
   const [isDownloading, setIsDownloading] = useState(false)
 
   const now = new Date()
-  const [month, setMonth] = useState(
-    searchParams.get('month') ? Number(searchParams.get('month')) : now.getMonth() + 1
-  )
-  const [year, setYear] = useState(
-    searchParams.get('year') ? Number(searchParams.get('year')) : now.getFullYear()
-  )
+  const [month, setMonth] = useState(now.getMonth() + 1)
+  const [year, setYear] = useState(now.getFullYear())
 
   const id = Number(staffId)
   const trainerId = searchParams.get('trainer_id') ? Number(searchParams.get('trainer_id')) : null
