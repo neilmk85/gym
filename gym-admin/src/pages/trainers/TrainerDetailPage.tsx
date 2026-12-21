@@ -893,9 +893,12 @@ function ScheduleSection({ trainerId, trainer, canManage }: { trainerId: number;
                           <button
                             onClick={() => setDrawerDay(dayIdx)}
                             className="absolute top-1 right-1 rounded p-0.5 text-sky-500 hover:text-sky-700 hover:bg-sky-100 transition-colors"
-                            title={`Add shift for ${DAYS[dayIdx]}`}
+                            title={dayShifts.length > 0 ? `Edit shifts for ${DAYS[dayIdx]}` : `Add shift for ${DAYS[dayIdx]}`}
                           >
-                            <Plus className="h-3 w-3" />
+                            {dayShifts.length > 0
+                              ? <Pencil className="h-3 w-3" />
+                              : <Plus className="h-3 w-3" />
+                            }
                           </button>
                         )}
                       </div>
@@ -912,15 +915,14 @@ function ScheduleSection({ trainerId, trainer, canManage }: { trainerId: number;
                           {dayShifts.map((s) => (
                             <div
                               key={s.id}
-                              className={`rounded-lg px-2 py-1.5 text-xs border cursor-pointer transition-all group relative ${
+                              className={`rounded-lg px-2 py-1.5 text-xs border cursor-pointer transition-all group relative flex flex-col items-center justify-center ${
                                 s.is_active
-                                  ? 'bg-sky-50 border-sky-200 hover:border-sky-400 hover:bg-sky-100'
-                                  : 'bg-gray-50 border-gray-200 opacity-60 hover:opacity-80'
+                                  ? 'border-sky-200 hover:border-sky-400'
+                                  : 'border-gray-200 opacity-60 hover:opacity-80'
                               }`}
                               onClick={() => canManage && setEditShift(s)}
                             >
-                              <p className="font-semibold text-sky-800 leading-tight">{fmt12(s.start_time)}</p>
-                              <p className="text-sky-600 leading-tight">— {fmt12(s.end_time)}</p>
+                              <p className="font-semibold text-gray-900 leading-tight whitespace-nowrap text-center">{fmt12(s.start_time)} – {fmt12(s.end_time)}</p>
                               {(s.breaks ?? []).length > 0 && (
                                 <div className="mt-1 flex flex-wrap gap-0.5">
                                   {s.breaks.map((b, i) => (
