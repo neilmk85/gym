@@ -59,6 +59,7 @@ const CreditNotesPage          = lazy(() => import('@/pages/billing/CreditNotesP
 const TaxSettingsPage          = lazy(() => import('@/pages/billing/TaxSettingsPage'))
 const MembershipTransferPage   = lazy(() => import('@/pages/memberships/MembershipTransferPage'))
 const MembershipRenewalPage    = lazy(() => import('@/pages/memberships/MembershipRenewalPage'))
+const MembershipUpgradePage    = lazy(() => import('@/pages/memberships/MembershipUpgradePage'))
 const PTPackagesPage           = lazy(() => import('@/pages/pt/PTPackagesPage'))
 const PTSessionsPage           = lazy(() => import('@/pages/pt/PTSessionsPage'))
 const ExerciseLibraryPage      = lazy(() => import('@/pages/coaching/ExerciseLibraryPage'))
@@ -125,7 +126,8 @@ const EnquiryFunnelPage        = lazy(() => import('@/pages/analytics/EnquiryFun
 const DuplicateMembersPage     = lazy(() => import('@/pages/analytics/DuplicateMembersPage'))
 
 const PublicInvoicePage = lazy(() => import('@/pages/billing/PublicInvoicePage'))
-const QRKioskPage      = lazy(() => import('@/pages/attendance/QRKioskPage'))
+const QRKioskPage           = lazy(() => import('@/pages/attendance/QRKioskPage'))
+const BiometricDisplayPage  = lazy(() => import('@/pages/attendance/BiometricDisplayPage'))
 
 const wrap = (el: React.ReactNode) => (
   <Suspense fallback={<LoadingSpinner fullPage />}>{el}</Suspense>
@@ -139,6 +141,8 @@ export const router = createBrowserRouter([
 
   // QR check-in kiosk — no auth required (runs on tablet at reception)
   { path: '/qr-kiosk', element: wrap(<QRKioskPage />) },
+  // Biometric scan display — no auth required (runs on TV/monitor at reception)
+  { path: '/biometric-display', element: wrap(<BiometricDisplayPage />) },
   { path: '/subscriptions', element: <Navigate to="/memberships" replace /> },
   { path: '/subscriptions/new', element: <Navigate to="/memberships/new" replace /> },
 
@@ -216,6 +220,7 @@ export const router = createBrowserRouter([
       { path: '/billing/tax-settings',   element: wrap(<RoleGuard allowedRoles={['owner']}><TaxSettingsPage /></RoleGuard>) },
       { path: '/memberships/transfer',   element: wrap(<RoleGuard allowedRoles={['owner', 'reception', 'manager']}><MembershipTransferPage /></RoleGuard>) },
       { path: '/memberships/renew',      element: wrap(<RoleGuard allowedRoles={['owner', 'reception', 'manager']}><MembershipRenewalPage /></RoleGuard>) },
+      { path: '/memberships/upgrade',    element: wrap(<RoleGuard allowedRoles={['owner', 'reception', 'manager']}><MembershipUpgradePage /></RoleGuard>) },
       { path: '/pt/packages',            element: wrap(<RoleGuard allowedRoles={['owner', 'reception', 'manager']}><PTPackagesPage /></RoleGuard>) },
       { path: '/pt/sessions',            element: wrap(<PTSessionsPage />) },
       // Month 3: Coaching loop

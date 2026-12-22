@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../data/workouts_repository.dart';
 
 class WorkoutsScreen extends ConsumerWidget {
@@ -9,9 +8,7 @@ class WorkoutsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final profile  = ref.watch(memberProfileProvider);
-    final memberId = profile?.id ?? ref.watch(authUserProvider).valueOrNull?.id ?? 0;
-    final planAsync = ref.watch(workoutPlanProvider(memberId));
+    final planAsync = ref.watch(workoutPlanProvider);
 
     return Scaffold(
       backgroundColor: AppColors.background,

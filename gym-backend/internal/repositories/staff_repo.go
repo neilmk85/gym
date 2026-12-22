@@ -16,6 +16,7 @@ type StaffRepository interface {
 	Delete(id uint) error
 	MaxEmployeeSeq() int
 	UpdateDeviceUserID(id uint, deviceUserID *string) error
+	FindByDeviceUserID(deviceUserID string) (*models.Staff, error)
 }
 
 type staffRepository struct{ db *gorm.DB }
@@ -74,6 +75,15 @@ func (r *staffRepository) MaxEmployeeSeq() int {
 	var maxID int
 	r.db.Raw("SELECT COALESCE(MAX(CAST(SUBSTRING(employee_id, 4) AS UNSIGNED)), 0) FROM staffs").Scan(&maxID)
 	return maxID
+}
+
+func (r *staffRepository) FindByDeviceUserID(deviceUserID string) (*models.Staff, error) {
+	var s models.Staff
+	err := r.db.Where("device_user_id = ?", deviceUserID).First(&s).Error
+	if err == gorm.ErrRecordNotFound {
+		return nil, nil
+	}
+	return &s, err
 }
 
 func (r *staffRepository) UpdateDeviceUserID(id uint, deviceUserID *string) error {

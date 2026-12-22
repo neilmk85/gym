@@ -7,10 +7,11 @@ class MainShell extends StatelessWidget {
   final Widget child;
 
   static const _tabs = [
-    _Tab('/home',     Icons.home_outlined,         Icons.home,          'Home'),
-    _Tab('/classes',  Icons.calendar_today_outlined, Icons.calendar_today, 'Classes'),
-    _Tab('/workouts', Icons.fitness_center_outlined, Icons.fitness_center, 'Workouts'),
-    _Tab('/profile',  Icons.person_outline,          Icons.person,        'Profile'),
+    _Tab('/home',     Icons.home_outlined,              Icons.home,              'Home'),
+    _Tab('/fitness',  Icons.fitness_center_outlined,    Icons.fitness_center,    'Fitness'),
+    _Tab('/classes',  Icons.calendar_today_outlined,    Icons.calendar_today,    'Classes'),
+    _Tab('/payments', Icons.receipt_long_outlined,      Icons.receipt_long,      'Payments'),
+    _Tab('/profile',  Icons.person_outline,             Icons.person,            'Profile'),
   ];
 
   int _currentIndex(BuildContext context) {

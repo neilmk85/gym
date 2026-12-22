@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useForm } from 'react-hook-form'
+import { useValidatedForm } from '@/hooks/useValidatedForm'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { toast } from 'sonner'
@@ -74,7 +74,7 @@ export default function FoodFormPage() {
   })
   const food = (data as any)?.food_item
 
-  const { register, handleSubmit, watch, setValue, formState: { errors } } = useForm<FormValues>({
+  const { register, handleSubmit, watch, setValue, formState: { errors } } = useValidatedForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: { category: 'grains', unit: 'g', per_unit: 100, default_qty: 100 },
     values: food ? {

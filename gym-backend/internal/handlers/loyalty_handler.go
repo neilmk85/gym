@@ -6,6 +6,7 @@ import (
 
 	"gym-backend/internal/apperrors"
 	"gym-backend/internal/middleware"
+	"gym-backend/internal/models"
 	"gym-backend/internal/response"
 	"gym-backend/internal/services"
 	"gym-backend/internal/utils"
@@ -138,15 +139,15 @@ func (h *LoyaltyHandler) GetLoyaltyConfig(w http.ResponseWriter, r *http.Request
 // PUT /api/v1/loyalty/config
 func (h *LoyaltyHandler) UpdateLoyaltyConfig(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		PointsOnNewMembership int  `json:"points_on_new_membership"`
-		PointsOnRenewal       int  `json:"points_on_renewal"`
-		PointsOnReferral      int  `json:"points_on_referral"`
-		PointsOnDayPass       int  `json:"points_on_day_pass"`
-		PointsOnPTSession     int  `json:"points_on_pt_session"`
-		PointsPerRupee        int  `json:"points_per_rupee"`
-		MinRedeemPoints       int  `json:"min_redeem_points"`
-		MaxRedeemPerTx        int  `json:"max_redeem_per_tx"`
-		IsActive              bool `json:"is_active"`
+		PointsOnNewMembership int   `json:"points_on_new_membership"`
+		PointsOnRenewal       int   `json:"points_on_renewal"`
+		PointsOnReferral      int   `json:"points_on_referral"`
+		PointsOnDayPass       int   `json:"points_on_day_pass"`
+		PointsOnPTSession     int   `json:"points_on_pt_session"`
+		PointsPerRupee        int   `json:"points_per_rupee"`
+		MinRedeemPoints       int   `json:"min_redeem_points"`
+		MaxRedeemPerTx        int   `json:"max_redeem_per_tx"`
+		IsActive              *bool `json:"is_active"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		response.Error(w, r, apperrors.ErrValidation("invalid JSON body"))
@@ -166,7 +167,8 @@ func (h *LoyaltyHandler) UpdateLoyaltyConfig(w http.ResponseWriter, r *http.Requ
 	existing.PointsPerRupee = body.PointsPerRupee
 	existing.MinRedeemPoints = body.MinRedeemPoints
 	existing.MaxRedeemPerTx = body.MaxRedeemPerTx
-	existing.IsActive = body.IsActive
+	existing.IsActive = body.IsActive != nil && *body.IsActive
+	existing.SwitchedOff = models.ExplicitNo(map[string]*bool{"is_active": body.IsActive})
 	cfg, err := h.svc.UpdateConfig(existing)
 	if err != nil {
 		response.Error(w, r, err)

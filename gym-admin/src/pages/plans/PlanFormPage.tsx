@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useForm, Controller } from 'react-hook-form'
+import { Controller } from 'react-hook-form'
+import { useValidatedForm } from '@/hooks/useValidatedForm'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { toast } from 'sonner'
@@ -18,6 +19,7 @@ import {
   loadPlanTimeRestriction, savePlanTimeRestriction,
   ALL_DAYS, type PlanTimeRestriction,
 } from '@/lib/plan-time-store'
+import { confirmAction } from '@/components/shared/confirmAction'
 
 const planSchema = z.object({
   facility_id: z.coerce.number().min(1, 'Facility is required'),
@@ -110,7 +112,7 @@ export default function PlanFormPage() {
   })
   const plan = planData as any
 
-  const createForm = useForm<PlanFormValues>({
+  const createForm = useValidatedForm<PlanFormValues>({
     resolver: zodResolver(planSchema),
     defaultValues: {
       facility_id: 1,
@@ -148,7 +150,7 @@ export default function PlanFormPage() {
     },
   })
 
-  const editForm = useForm<EditPlanFormValues>({
+  const editForm = useValidatedForm<EditPlanFormValues>({
     resolver: zodResolver(editPlanSchema),
     values: plan ? {
       name: plan.name ?? '',
@@ -340,11 +342,11 @@ export default function PlanFormPage() {
               {(activeForm.watch('member_category') === 'couple' || activeForm.watch('member_category') === 'group') && (
                 <>
                   <div className="space-y-1.5">
-                    <Label>Min Members</Label>
+                    <Label>Min Members <span className="text-destructive">*</span></Label>
                     <Input type="number" min="2" {...activeForm.register('min_members')} placeholder="2" />
                   </div>
                   <div className="space-y-1.5">
-                    <Label>Max Members</Label>
+                    <Label>Max Members <span className="text-destructive">*</span></Label>
                     <Input type="number" min="2" {...activeForm.register('max_members')} placeholder="10" />
                   </div>
                 </>
@@ -667,7 +669,7 @@ export default function PlanFormPage() {
                     type="button"
                     variant="outline"
                     className="text-red-600 border-red-300 hover:bg-red-50"
-                    onClick={() => deactivateMutation.mutate()}
+                    onClick={async () => { if (await confirmAction({ title: `Deactivate "${plan.name}"?`, description: "Existing subscribers won't be affected.", confirmLabel: 'Deactivate' })) deactivateMutation.mutate() }}
                     disabled={deactivateMutation.isPending}
                   >
                     <Ban className="h-4 w-4 mr-1.5" />

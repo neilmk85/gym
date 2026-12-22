@@ -37,6 +37,13 @@ dependencies:
   # Utils
   equatable: ^2.0.5
 
+  # URL launcher (WhatsApp contact)
+  url_launcher: ^6.3.1
+
+  # OAuth
+  google_sign_in: ^6.2.2
+  sign_in_with_apple: ^6.1.3
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

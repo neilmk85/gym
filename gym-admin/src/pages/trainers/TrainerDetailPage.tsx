@@ -1,7 +1,8 @@
 import { useState, useMemo } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { useForm, Controller, useFieldArray } from 'react-hook-form'
+import { Controller, useFieldArray } from 'react-hook-form'
+import { useValidatedForm } from '@/hooks/useValidatedForm'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { toast } from 'sonner'
@@ -18,10 +19,9 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { Select } from '@/components/ui/select'
+import { NativeSelect } from '@/components/ui/native-select'
 import { TimePicker } from '@/components/ui/time-picker'
 import { trainersApi } from '@/api/trainers.api'
-import { facilitiesApi } from '@/api/facilities.api'
 import { QUERY_KEYS } from '@/lib/constants'
 import { formatCurrency, formatDate } from '@/lib/utils'
 import { getTrainerSalary } from '@/lib/service-types'
@@ -50,206 +50,8 @@ import {
   ChevronRight,
   Fingerprint,
   Timer,
+  BarChart2,
 } from 'lucide-react'
-import { KeyboardEvent } from 'react'
-
-// ─── Zod Schema ──────────────────────────────────────────────────────────────
-
-const editSchema = z.object({
-  first_name: z.string().min(1, 'First name is required'),
-  last_name: z.string().min(1, 'Last name is required'),
-  phone: z.string().optional(),
-  email: z.string().email('Invalid email').optional().or(z.literal('')),
-  facility_id: z.coerce.number().min(1, 'Facility is required').optional(),
-  bio: z.string().optional(),
-  experience_years: z.coerce.number().min(0).max(50).optional(),
-  hourly_rate: z.coerce.number().min(0).optional(),
-  max_clients_per_day: z.coerce.number().min(1).max(100).optional(),
-  specializations: z.array(z.string()),
-  certifications: z.array(z.string()),
-})
-type EditFormValues = z.infer<typeof editSchema>
-
-// ─── TagInput ────────────────────────────────────────────────────────────────
-
-function TagInput({
-  value,
-  onChange,
-  placeholder,
-}: {
-  value: string[]
-  onChange: (tags: string[]) => void
-  placeholder?: string
-}) {
-  const [inputVal, setInputVal] = useState('')
-
-  const addTag = () => {
-    const tag = inputVal.trim()
-    if (tag && !value.includes(tag)) onChange([...value, tag])
-    setInputVal('')
-  }
-
-  const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); addTag() }
-    else if (e.key === 'Backspace' && !inputVal && value.length > 0) onChange(value.slice(0, -1))
-  }
-
-  return (
-    <div className="space-y-2">
-      <div className="flex gap-2">
-        <Input
-          value={inputVal}
-          onChange={(e) => setInputVal(e.target.value)}
-          onKeyDown={handleKeyDown}
-          onBlur={addTag}
-          placeholder={placeholder ?? 'Type and press Enter'}
-          className="flex-1"
-        />
-        <Button type="button" variant="outline" size="sm" onClick={addTag}>Add</Button>
-      </div>
-      {value.length > 0 && (
-        <div className="flex flex-wrap gap-1">
-          {value.map((tag) => (
-            <Badge key={tag} variant="secondary" className="text-xs gap-1">
-              {tag}
-              <button type="button" onClick={() => onChange(value.filter((t) => t !== tag))} className="ml-0.5 hover:text-destructive">
-                <X className="h-2.5 w-2.5" />
-              </button>
-            </Badge>
-          ))}
-        </div>
-      )}
-    </div>
-  )
-}
-
-// ─── Edit Form ────────────────────────────────────────────────────────────────
-
-function EditTrainerForm({ trainer, onSuccess }: { trainer: TrainerProfile; onSuccess: () => void }) {
-  const queryClient = useQueryClient()
-
-  const { data: facilitiesData } = useQuery({
-    queryKey: QUERY_KEYS.facilities,
-    queryFn: () => facilitiesApi.list(),
-  })
-  const facilities = facilitiesData?.facilities ?? []
-
-  const { register, control, handleSubmit, formState: { errors } } = useForm<EditFormValues>({
-    resolver: zodResolver(editSchema),
-    defaultValues: {
-      first_name: trainer.user?.first_name ?? '',
-      last_name: trainer.user?.last_name ?? '',
-      phone: trainer.user?.phone ?? '',
-      email: trainer.user?.email ?? '',
-      facility_id: trainer.facility_id,
-      bio: trainer.bio ?? '',
-      experience_years: trainer.experience_years ?? 0,
-      hourly_rate: trainer.hourly_rate ?? 0,
-      max_clients_per_day: trainer.max_clients_per_day ?? 10,
-      specializations: trainer.specializations ?? [],
-      certifications: trainer.certifications ?? [],
-    },
-  })
-
-  const updateMutation = useMutation({
-    mutationFn: (data: EditFormValues) => trainersApi.update(trainer.id, data as Record<string, unknown>),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.trainers })
-      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.trainer(trainer.id) })
-      toast.success('Trainer updated successfully')
-      onSuccess()
-    },
-    onError: (err: Error) => toast.error(err.message ?? 'Failed to update trainer'),
-  })
-
-  return (
-    <form onSubmit={handleSubmit((d) => updateMutation.mutate(d))} className="space-y-4">
-      <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-1.5">
-          <Label>First Name</Label>
-          <Input {...register('first_name')} placeholder="First name" />
-          {errors.first_name && <p className="text-xs text-destructive">{errors.first_name.message}</p>}
-        </div>
-        <div className="space-y-1.5">
-          <Label>Last Name</Label>
-          <Input {...register('last_name')} placeholder="Last name" />
-          {errors.last_name && <p className="text-xs text-destructive">{errors.last_name.message}</p>}
-        </div>
-      </div>
-      <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-1.5">
-          <Label>Phone</Label>
-          <Input {...register('phone')} placeholder="Phone number" />
-        </div>
-        <div className="space-y-1.5">
-          <Label>Email</Label>
-          <Input {...register('email')} placeholder="Email" type="email" />
-          {errors.email && <p className="text-xs text-destructive">{errors.email.message}</p>}
-        </div>
-      </div>
-      <div className="space-y-1.5">
-        <Label>Facility</Label>
-        <Select {...register('facility_id')} className="w-full">
-          <option value="">Select facility…</option>
-          {facilities.map((f) => (
-            <option key={f.id} value={f.id}>{f.name}</option>
-          ))}
-        </Select>
-        {errors.facility_id && <p className="text-xs text-destructive">{errors.facility_id.message}</p>}
-      </div>
-
-      <div className="space-y-1.5">
-        <Label>Bio</Label>
-        <Textarea {...register('bio')} placeholder="Short trainer bio…" rows={4} />
-      </div>
-
-      <div className="grid grid-cols-3 gap-3">
-        <div className="space-y-1.5">
-          <Label>Experience (yrs)</Label>
-          <Input {...register('experience_years')} type="number" min={0} />
-          {errors.experience_years && <p className="text-xs text-destructive">{errors.experience_years.message}</p>}
-        </div>
-        <div className="space-y-1.5">
-          <Label>Salary (₹)</Label>
-          <Input {...register('hourly_rate')} type="number" min={0} step="1" />
-          {errors.hourly_rate && <p className="text-xs text-destructive">{errors.hourly_rate.message}</p>}
-        </div>
-        <div className="space-y-1.5">
-          <Label>Max Clients/Day</Label>
-          <Input {...register('max_clients_per_day')} type="number" min={1} />
-          {errors.max_clients_per_day && <p className="text-xs text-destructive">{errors.max_clients_per_day.message}</p>}
-        </div>
-      </div>
-
-      <div className="space-y-1.5">
-        <Label>Specializations</Label>
-        <Controller
-          control={control}
-          name="specializations"
-          render={({ field }) => (
-            <TagInput value={field.value} onChange={field.onChange} placeholder="e.g. Yoga, CrossFit…" />
-          )}
-        />
-      </div>
-
-      <div className="space-y-1.5">
-        <Label>Certifications</Label>
-        <Controller
-          control={control}
-          name="certifications"
-          render={({ field }) => (
-            <TagInput value={field.value} onChange={field.onChange} placeholder="e.g. ACE CPT, NASM…" />
-          )}
-        />
-      </div>
-
-      <Button type="submit" className="w-full" loading={updateMutation.isPending}>
-        Save Changes
-      </Button>
-    </form>
-  )
-}
-
 // ─── Schedule ────────────────────────────────────────────────────────────────
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
@@ -310,7 +112,7 @@ function ShiftForm({
   onClose: () => void
 }) {
   const queryClient = useQueryClient()
-  const { register, control, handleSubmit, formState: { errors } } = useForm<ShiftFormValues>({
+  const { register, control, handleSubmit, formState: { errors } } = useValidatedForm<ShiftFormValues>({
     resolver: zodResolver(shiftSchema),
     defaultValues: shift
       ? { day_of_week: shift.day_of_week, start_time: shift.start_time, end_time: shift.end_time, notes: shift.notes ?? '', breaks: shift.breaks ?? [] }
@@ -336,9 +138,9 @@ function ShiftForm({
       {shift && (
         <div className="space-y-1.5">
           <Label>Day of Week <span className="text-destructive">*</span></Label>
-          <Select {...register('day_of_week')} className="w-full">
+          <NativeSelect {...register('day_of_week')} className="w-full">
             {DAYS.map((d, i) => <option key={i} value={i}>{d}</option>)}
-          </Select>
+          </NativeSelect>
         </div>
       )}
 
@@ -412,8 +214,8 @@ function ShiftForm({
 function ShiftBlockInput({
   control, register, index, onRemove, canRemove,
 }: {
-  control: ReturnType<typeof useForm<AddShiftsFormValues>>['control']
-  register: ReturnType<typeof useForm<AddShiftsFormValues>>['register']
+  control: ReturnType<typeof useValidatedForm<AddShiftsFormValues>>['control']
+  register: ReturnType<typeof useValidatedForm<AddShiftsFormValues>>['register']
   index: number
   onRemove: () => void
   canRemove: boolean
@@ -482,7 +284,7 @@ function ShiftBlockInput({
 
 function AddShiftsForm({ trainerId, defaultDay, onClose }: { trainerId: number; defaultDay: number; onClose: () => void }) {
   const queryClient = useQueryClient()
-  const { register, control, handleSubmit } = useForm<AddShiftsFormValues>({
+  const { register, control, handleSubmit } = useValidatedForm<AddShiftsFormValues>({
     resolver: zodResolver(addShiftsSchema),
     defaultValues: { shifts: [{ start_time: '09:00', end_time: '18:00', breaks: [] }], notes: '' },
   })
@@ -553,7 +355,7 @@ function BulkShiftForm({ trainerId, onClose }: { trainerId: number; onClose: () 
   const queryClient = useQueryClient()
   const [selectedDays, setSelectedDays] = useState<number[]>([0, 1, 2, 3, 4])
 
-  const { register, control, handleSubmit, formState: { errors } } = useForm<BulkShiftFormValues>({
+  const { register, control, handleSubmit, formState: { errors } } = useValidatedForm<BulkShiftFormValues>({
     resolver: zodResolver(bulkShiftSchema),
     defaultValues: { shifts: [{ start_time: '09:00', end_time: '18:00' }], notes: '' },
   })
@@ -841,50 +643,22 @@ function ScheduleSection({ trainerId, trainer, canManage }: { trainerId: number;
       <Card>
         <CardHeader className="pb-3">
           <div className="flex items-center justify-between gap-4 flex-wrap">
-            <div className="flex items-center gap-4 flex-wrap">
-              <CardTitle className="text-base flex items-center gap-2">
-                <CalendarClock className="h-4 w-4 text-primary" />
-                Weekly Schedule
-              </CardTitle>
-              {canManage && (
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="text-xs text-muted-foreground flex items-center gap-1 mr-1">
-                    <Moon className="h-3 w-3" /> Off:
-                  </span>
-                  {DAYS_SHORT.map((d, i) => {
-                    const isOff = offDays.includes(i)
-                    return (
-                      <button
-                        key={i}
-                        type="button"
-                        onClick={() => toggleOffDay(i)}
-                        disabled={offDayMutation.isPending}
-                        title={isOff ? `${DAYS[i]}: click to mark as work day` : `${DAYS[i]}: click to mark as day off`}
-                        className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border transition-all ${
-                          isOff
-                            ? 'bg-red-100 border-red-300 text-red-600 hover:bg-red-200'
-                            : 'bg-muted/40 border-border/50 text-muted-foreground hover:border-red-200 hover:text-red-400'
-                        }`}
-                      >
-                        {d}
-                      </button>
-                    )
-                  })}
-                </div>
-              )}
-            </div>
+            <CardTitle className="text-base flex items-center gap-2">
+              <CalendarClock className="h-4 w-4 text-primary" />
+              Weekly Schedule
+            </CardTitle>
             <div className="flex items-center gap-3">
               {!isLoading && shifts.length > 0 && (
-                <div className="flex items-center gap-4 text-xs text-muted-foreground">
-                  <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{Math.floor(totalHours / 60)}h {totalHours % 60}m / week</span>
-                  <span className="flex items-center gap-1"><CalendarDays className="h-3 w-3" />{workDays} day{workDays !== 1 ? 's' : ''}</span>
+                <div className="flex items-center gap-4 text-xs font-semibold text-foreground">
+                  <span className="flex items-center gap-1"><Clock className="h-3 w-3 text-primary" />{Math.floor(totalHours / 60)}h {totalHours % 60}m / week</span>
+                  <span className="flex items-center gap-1"><CalendarDays className="h-3 w-3 text-primary" />{workDays} day{workDays !== 1 ? 's' : ''}</span>
                 </div>
               )}
               {canManage && (
                 <Button size="sm" variant="outline" onClick={() => setBulkOpen(true)}
                   className="h-7 text-xs gap-1.5 border-sky-300 text-sky-700 bg-sky-50 hover:bg-sky-100">
                   <CalendarDays className="h-3.5 w-3.5" />
-                  Add for Multiple Days
+                  Add Shifts for Multiple Days
                 </Button>
               )}
             </div>
@@ -919,15 +693,21 @@ function ScheduleSection({ trainerId, trainer, canManage }: { trainerId: number;
                           ? <p className="text-[10px] font-semibold text-red-500">Day Off</p>
                           : <p className="text-[10px] text-muted-foreground">{dayShifts.length} shift{dayShifts.length !== 1 ? 's' : ''}</p>
                         }
-                        {canManage && !isOffDay && (
+                        {canManage && (
                           <button
-                            onClick={() => setDrawerDay(dayIdx)}
-                            className="absolute top-1 right-1 rounded p-0.5 text-sky-500 hover:text-sky-700 hover:bg-sky-100 transition-colors"
-                            title={dayShifts.length > 0 ? `Edit shifts for ${DAYS[dayIdx]}` : `Add shift for ${DAYS[dayIdx]}`}
+                            onClick={() => isOffDay ? toggleOffDay(dayIdx) : setDrawerDay(dayIdx)}
+                            className={`absolute top-1 right-1 rounded p-0.5 transition-colors ${
+                              isOffDay
+                                ? 'text-red-400 hover:text-red-600 hover:bg-red-200'
+                                : 'text-sky-500 hover:text-sky-700 hover:bg-sky-100'
+                            }`}
+                            title={isOffDay ? `${DAYS[dayIdx]}: click to restore as work day` : dayShifts.length > 0 ? `Edit shifts for ${DAYS[dayIdx]}` : `Add shift for ${DAYS[dayIdx]}`}
                           >
-                            {dayShifts.length > 0
-                              ? <Pencil className="h-3 w-3" />
-                              : <Plus className="h-3 w-3" />
+                            {isOffDay
+                              ? <X className="h-3 w-3" />
+                              : dayShifts.length > 0
+                                ? <Pencil className="h-3 w-3" />
+                                : <Plus className="h-3 w-3" />
                             }
                           </button>
                         )}
@@ -952,15 +732,16 @@ function ScheduleSection({ trainerId, trainer, canManage }: { trainerId: number;
                               }`}
                               onClick={() => canManage && setEditShift(s)}
                             >
-                              <p className="font-semibold text-gray-900 leading-tight whitespace-nowrap text-center">{fmt12(s.start_time)} – {fmt12(s.end_time)}</p>
+                              <p className="text-sm font-semibold text-gray-900 leading-tight whitespace-nowrap text-center">{fmt12(s.start_time)} – {fmt12(s.end_time)}</p>
                               {shiftDurationLabel(s.start_time, s.end_time) && (
                                 <p className="text-xs text-gray-500 text-center leading-tight">{shiftDurationLabel(s.start_time, s.end_time)}</p>
                               )}
                               {(s.breaks ?? []).length > 0 && (
-                                <div className="mt-1 flex flex-wrap gap-0.5">
+                                <div className="mt-1 flex flex-col gap-0.5 w-full">
                                   {s.breaks.map((b, i) => (
-                                    <span key={i} className="inline-flex items-center gap-0.5 text-[9px] bg-amber-100 text-amber-700 rounded px-1 py-0.5">
-                                      <Coffee className="h-2 w-2" />{b.label || `${fmt12(b.start_time)}`}
+                                    <span key={i} className="inline-flex items-center gap-0.5 text-[10px] bg-amber-50 text-amber-700 rounded px-1 py-0.5 justify-center">
+                                      <Coffee className="h-2.5 w-2.5 shrink-0" />
+                                      {fmt12(b.start_time)}–{fmt12(b.end_time)}
                                     </span>
                                   ))}
                                 </div>
@@ -1054,7 +835,19 @@ function ScheduleSection({ trainerId, trainer, canManage }: { trainerId: number;
         descriptionClassName="text-base font-semibold text-foreground"
       >
         {drawerDay !== null && (
-          <AddShiftsForm trainerId={trainerId} defaultDay={drawerDay} onClose={() => setDrawerDay(null)} />
+          <div className="space-y-6">
+            <AddShiftsForm trainerId={trainerId} defaultDay={drawerDay} onClose={() => setDrawerDay(null)} />
+            <div className="border-t pt-4">
+              <button
+                type="button"
+                onClick={() => { toggleOffDay(drawerDay); setDrawerDay(null) }}
+                disabled={offDayMutation.isPending}
+                className="w-full flex items-center justify-center gap-2 py-2 rounded-lg border border-red-200 text-red-500 text-sm hover:bg-red-50 transition-colors"
+              >
+                <Moon className="h-4 w-4" /> Mark {DAYS[drawerDay]} as Day Off
+              </button>
+            </div>
+          </div>
         )}
       </FormDrawer>
 
@@ -1116,6 +909,7 @@ function StatCard({
 // ─── Attendance Section ───────────────────────────────────────────────────────
 
 function AttendanceSection({ trainerId }: { trainerId: number }) {
+  const navigate = useNavigate()
   const [month, setMonth] = useState(() => {
     const now = new Date()
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
@@ -1149,20 +943,28 @@ function AttendanceSection({ trainerId }: { trainerId: number }) {
             <Fingerprint className="h-4 w-4 text-primary" />
             Biometric Attendance
           </CardTitle>
-          <div className="flex items-center gap-2 text-sm">
-            <button
-              onClick={() => changeMonth(-1)}
-              className="p-1 rounded hover:bg-muted transition-colors"
+          <div className="flex items-center gap-3">
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 text-xs gap-1.5"
+              onClick={() => {
+                const [y, m] = month.split('-').map(Number)
+                navigate(`/reports/staff-attendance/${trainerId}?trainer_id=${trainerId}&month=${m}&year=${y}`)
+              }}
             >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <span className="font-medium w-36 text-center">{monthLabel}</span>
-            <button
-              onClick={() => changeMonth(1)}
-              className="p-1 rounded hover:bg-muted transition-colors"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
+              <BarChart2 className="h-3.5 w-3.5" />
+              Reports
+            </Button>
+            <div className="flex items-center gap-2 text-sm">
+              <button onClick={() => changeMonth(-1)} className="p-1 rounded hover:bg-muted transition-colors">
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <span className="font-medium w-36 text-center">{monthLabel}</span>
+              <button onClick={() => changeMonth(1)} className="p-1 rounded hover:bg-muted transition-colors">
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
           </div>
         </div>
         {!isLoading && days.length > 0 && (

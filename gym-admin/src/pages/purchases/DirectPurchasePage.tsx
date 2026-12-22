@@ -13,6 +13,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { formatCurrency, formatDate } from '@/lib/utils'
 import { purchasesApi, type Purchase } from '@/api/purchases.api'
 import { PageHeader } from '@/components/shared/PageHeader'
+import { confirmAction } from '@/components/shared/confirmAction'
 
 type PurchaseStatus = 'draft' | 'ordered' | 'received' | 'partially_received' | 'cancelled'
 type PaymentStatus = 'pending' | 'partial' | 'paid'
@@ -134,8 +135,8 @@ export default function DirectPurchasePage() {
   const orderedCount = purchases.filter(p => p.status === 'ordered').length
   const draftCount   = purchases.filter(p => p.status === 'draft').length
 
-  const handleDelete = (id: number, num: string) => {
-    if (!confirm(`Delete purchase order ${num}?`)) return
+  const handleDelete = async (id: number, num: string) => {
+    if (!(await confirmAction({ title: `Delete purchase order ${num}?`, description: 'The order will be removed from your purchases.', confirmLabel: 'Delete' }))) return
     deleteMutation.mutate(id)
   }
 

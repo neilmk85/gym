@@ -17,6 +17,7 @@ import {
 import { PageHeader } from '@/components/shared/PageHeader'
 import { toast } from 'sonner'
 import { splitEventKey, computeSplit } from '@/lib/service-types'
+import { confirmAction } from '@/components/shared/confirmAction'
 
 const paise = (v: number) => v / 100
 
@@ -368,7 +369,7 @@ export default function CommissionsPage() {
                                   className="flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-lg bg-green-50 text-green-700 border border-green-200 hover:bg-green-100 transition-colors">
                                   <CheckCircle className="w-3.5 h-3.5" /> Approve
                                 </button>
-                                <button onClick={() => cancelMutation.mutate(e.id)} disabled={cancelMutation.isPending}
+                                <button onClick={async () => { if (await confirmAction({ title: 'Cancel this commission?', description: `${humanEvent(e.event_type)}, ${formatCurrency(paise(e.comm_paise))}. The entry will be marked as cancelled.`, confirmLabel: 'Cancel commission', cancelLabel: 'Keep it' })) cancelMutation.mutate(e.id) }} disabled={cancelMutation.isPending}
                                   className="flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-lg bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 transition-colors">
                                   <XCircle className="w-3.5 h-3.5" /> Cancel
                                 </button>
@@ -542,7 +543,7 @@ export default function CommissionsPage() {
                             </span>
                           </td>
                           <td className="px-4 py-3 text-right">
-                            <button onClick={() => deleteRuleMutation.mutate(r.id)} disabled={deleteRuleMutation.isPending}
+                            <button onClick={async () => { if (await confirmAction({ title: 'Remove this rule?', description: `The ${r.rule_type} rule for ${humanEvent(r.event_type)} will be deleted.`, confirmLabel: 'Remove rule' })) deleteRuleMutation.mutate(r.id) }} disabled={deleteRuleMutation.isPending}
                               className="text-xs text-red-500 hover:text-red-700 transition-colors">Remove</button>
                           </td>
                         </tr>

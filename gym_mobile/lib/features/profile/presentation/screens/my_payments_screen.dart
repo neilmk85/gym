@@ -3,17 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../auth/presentation/providers/auth_provider.dart';
-import 'profile_repository.dart';
+import '../../data/member_portal_repository.dart';
 
 class MyPaymentsScreen extends ConsumerWidget {
   const MyPaymentsScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final profile  = ref.watch(memberProfileProvider);
-    final memberId = profile?.id ?? ref.watch(authUserProvider).valueOrNull?.id ?? 0;
-    final async    = ref.watch(paymentsProvider(memberId));
+    final async = ref.watch(portalPaymentsProvider);
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -26,7 +23,7 @@ class MyPaymentsScreen extends ConsumerWidget {
       ),
       body: async.when(
         loading: () => const Center(child: CircularProgressIndicator(color: AppColors.primary)),
-        error:   (_, __) => const Center(
+        error: (_, __) => const Center(
             child: Text('Could not load payments', style: TextStyle(color: AppColors.textMuted))),
         data: (payments) {
           if (payments.isEmpty) {
@@ -50,17 +47,16 @@ class MyPaymentsScreen extends ConsumerWidget {
           return ListView(
             padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
             children: [
-              // Total summary
               Container(
                 padding: const EdgeInsets.all(20),
                 margin: const EdgeInsets.only(bottom: 20),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
                     colors: [AppColors.gradientStart, AppColors.gradientEnd],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.all(Radius.circular(16)),
                 ),
                 child: Row(
                   children: [
@@ -73,7 +69,8 @@ class MyPaymentsScreen extends ConsumerWidget {
                           const SizedBox(height: 4),
                           Text(
                             NumberFormat.currency(symbol: '₹', decimalDigits: 0).format(totalPaid),
-                            style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w800),
+                            style: const TextStyle(color: Colors.white, fontSize: 28,
+                                fontWeight: FontWeight.w800),
                           ),
                         ],
                       ),
@@ -83,8 +80,6 @@ class MyPaymentsScreen extends ConsumerWidget {
                   ],
                 ),
               ),
-
-              // Payment list
               ...payments.map((p) => _PaymentTile(payment: p)),
             ],
           );
@@ -96,13 +91,13 @@ class MyPaymentsScreen extends ConsumerWidget {
 
 class _PaymentTile extends StatelessWidget {
   const _PaymentTile({required this.payment});
-  final PaymentRecord payment;
+  final PortalPayment payment;
 
   @override
   Widget build(BuildContext context) {
-    String dateLabel = payment.date;
+    String dateLabel = payment.paymentDate;
     try {
-      final dt = DateTime.parse(payment.date);
+      final dt = DateTime.parse(payment.paymentDate);
       dateLabel = DateFormat('MMM d, y').format(dt);
     } catch (_) {}
 
@@ -138,16 +133,17 @@ class _PaymentTile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(payment.planName ?? 'Membership Payment',
-                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
+                Text(payment.planName.isEmpty ? 'Membership Payment' : payment.planName,
+                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary)),
                 const SizedBox(height: 2),
                 Row(
                   children: [
                     Text(dateLabel,
                         style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
-                    if (payment.method != null && payment.method!.isNotEmpty) ...[
+                    if (payment.paymentMethod.isNotEmpty) ...[
                       const Text(' · ', style: TextStyle(color: AppColors.textMuted)),
-                      Text(payment.method!,
+                      Text(payment.paymentMethod,
                           style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
                     ],
                   ],
@@ -160,7 +156,8 @@ class _PaymentTile extends StatelessWidget {
             children: [
               Text(
                 NumberFormat.currency(symbol: '₹', decimalDigits: 0).format(payment.amount),
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary),
               ),
               const SizedBox(height: 2),
               Container(
@@ -174,8 +171,7 @@ class _PaymentTile extends StatelessWidget {
                 child: Text(
                   payment.status.toUpperCase(),
                   style: TextStyle(
-                    fontSize: 9,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 9, fontWeight: FontWeight.w700,
                     color: isPaid ? AppColors.success : AppColors.warning,
                   ),
                 ),

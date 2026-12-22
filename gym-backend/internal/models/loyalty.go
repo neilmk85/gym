@@ -75,6 +75,8 @@ type LoyaltyConfig struct {
 
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
+
+	SwitchedOff []string `gorm:"-" json:"-"` // see switched_off.go
 }
 
 // LoyaltyTransaction is a ledger entry for a loyalty point movement.

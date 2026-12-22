@@ -12,7 +12,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
 import { SearchInput } from '@/components/shared/SearchInput'
 import { Badge } from '@/components/ui/badge'
-import { Select } from '@/components/ui/select'
+import { NativeSelect } from '@/components/ui/native-select'
 import { Separator } from '@/components/ui/separator'
 
 import { dietTemplatesApi } from '@/api/diet-templates.api'
@@ -262,7 +262,7 @@ export default function DietTemplatesPage() {
           onChange={setSearch}
           className="w-56"
         />
-        <Select
+        <NativeSelect
           value={categoryFilter}
           onValueChange={setCategoryFilter}
           className="w-44"
@@ -271,15 +271,15 @@ export default function DietTemplatesPage() {
           {CATEGORIES.map((c) => (
             <option key={c.value} value={c.value}>{c.label}</option>
           ))}
-        </Select>
-        <Select
+        </NativeSelect>
+        <NativeSelect
           value={activeFilter}
           onValueChange={(v) => setActiveFilter(v as 'all' | 'active')}
           className="w-32"
         >
           <option value="active">Active Only</option>
           <option value="all">All</option>
-        </Select>
+        </NativeSelect>
       </div>
 
       {/* Content */}

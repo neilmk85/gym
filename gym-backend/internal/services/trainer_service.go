@@ -14,19 +14,20 @@ import (
 // ─── DTOs ────────────────────────────────────────────────────────────────────
 
 type CreateShiftRequest struct {
-	DayOfWeek int                   `json:"day_of_week"` // 0=Mon … 6=Sun
-	StartTime string                `json:"start_time"`  // "HH:MM"
-	EndTime   string                `json:"end_time"`
-	Breaks    []models.BreakTime    `json:"breaks"`
-	Notes     string                `json:"notes"`
+	DayOfWeek int                `json:"day_of_week"` // 0=Mon … 6=Sun
+	StartTime string             `json:"start_time"`  // "HH:MM"
+	EndTime   string             `json:"end_time"`
+	Breaks    []models.BreakTime `json:"breaks"`
+	Notes     string             `json:"notes"`
 }
 
 type UpdateShiftRequest struct {
-	StartTime *string               `json:"start_time"`
-	EndTime   *string               `json:"end_time"`
-	Breaks    []models.BreakTime    `json:"breaks"`
-	Notes     *string               `json:"notes"`
-	IsActive  *bool                 `json:"is_active"`
+	DayOfWeek *int               `json:"day_of_week"` // 0=Mon … 6=Sun
+	StartTime *string            `json:"start_time"`
+	EndTime   *string            `json:"end_time"`
+	Breaks    []models.BreakTime `json:"breaks"`
+	Notes     *string            `json:"notes"`
+	IsActive  *bool              `json:"is_active"`
 }
 
 type CreateTrainerRequest struct {
@@ -40,13 +41,13 @@ type CreateTrainerRequest struct {
 	// OR link to existing user
 	UserID uint `json:"user_id"`
 
-	FacilityID      uint     `json:"facility_id"`
-	Bio             string   `json:"bio"`
-	Specializations []string `json:"specializations"`
-	Certifications  []string `json:"certifications"`
-	ExperienceYears int      `json:"experience_years"`
-	HourlyRate      float64  `json:"hourly_rate"`
-	MaxClientsPerDay int     `json:"max_clients_per_day"`
+	FacilityID       uint     `json:"facility_id"`
+	Bio              string   `json:"bio"`
+	Specializations  []string `json:"specializations"`
+	Certifications   []string `json:"certifications"`
+	ExperienceYears  int      `json:"experience_years"`
+	HourlyRate       float64  `json:"hourly_rate"`
+	MaxClientsPerDay int      `json:"max_clients_per_day"`
 }
 
 type UpdateTrainerRequest struct {
@@ -350,6 +351,12 @@ func (s *trainerService) UpdateShift(trainerID uint, shiftID uint, req UpdateShi
 	}
 	if shift.TrainerID != trainerID {
 		return nil, apperrors.New(http.StatusForbidden, "TRN_004", "Shift does not belong to this trainer", "")
+	}
+	if req.DayOfWeek != nil {
+		if *req.DayOfWeek < 0 || *req.DayOfWeek > 6 {
+			return nil, apperrors.ErrValidation("day_of_week must be between 0 and 6")
+		}
+		shift.DayOfWeek = *req.DayOfWeek
 	}
 	if req.StartTime != nil {
 		shift.StartTime = *req.StartTime

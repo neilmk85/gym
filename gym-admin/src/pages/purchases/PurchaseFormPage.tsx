@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { useForm, Controller } from 'react-hook-form'
+import { Controller } from 'react-hook-form'
+import { useValidatedForm } from '@/hooks/useValidatedForm'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { toast } from 'sonner'
@@ -26,7 +27,7 @@ import {
 const schema = z.object({
   vendor_id:            z.string().optional(),
   vendor_name:          z.string().min(1, 'Vendor name is required'),
-  purchase_date:        z.string().min(1, 'Required'),
+  purchase_date:        z.string().min(1, 'Purchase date is required'),
   expected_delivery:    z.string().optional(),
   received_date:        z.string().optional(),
   invoice_number:       z.string().optional(),
@@ -157,7 +158,7 @@ export default function PurchaseFormPage() {
 
   const [items, setItems] = useState<PurchaseLineItem[]>([newLineItem()])
 
-  const { register, handleSubmit, watch, setValue, reset, control, formState: { errors } } = useForm<FormValues>({
+  const { register, handleSubmit, watch, setValue, reset, control, formState: { errors } } = useValidatedForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
       vendor_id: '', vendor_name: '',

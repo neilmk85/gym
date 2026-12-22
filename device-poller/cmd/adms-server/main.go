@@ -130,7 +130,7 @@ func handleCdata(w http.ResponseWriter, r *http.Request) {
 		case "ATTLOG":
 			processAttLog(sn, r.URL.Query().Get("Stamp"), string(body), w)
 		case "options":
-			log.Printf("[%s] device-info received (%d bytes)", sn, len(body))
+			log.Printf("[%s] device-info received (%d bytes): %q", sn, len(body), truncate(string(body), 1500))
 			w.Header().Set("Content-Type", "text/plain")
 			fmt.Fprintf(w, "OK: 0 PushVersion=2.4.1\r\n")
 		default:
@@ -150,6 +150,13 @@ func handleDeviceCmd(w http.ResponseWriter, r *http.Request) {
 	sn := r.URL.Query().Get("SN")
 	content := string(body)
 	log.Printf("[%s] devicecmd %d bytes: %q", sn, len(body), content)
+
+	if strings.HasPrefix(strings.TrimSpace(content), "ID=ACC") {
+		handleAccessReply(sn, content)
+		w.Header().Set("Content-Type", "text/plain")
+		fmt.Fprint(w, "OK")
+		return
+	}
 
 	lines := strings.Split(strings.TrimSpace(content), "\n")
 	if len(lines) == 0 {
@@ -278,6 +285,14 @@ func handleGetRequest(w http.ResponseWriter, r *http.Request) {
 	if sync := getSyncDeviceUserRequested(); sync != nil {
 		log.Printf("[%s] SYNC user PIN=%s name=%q on device", sn, sync.DeviceUserID, sync.Name)
 		fmt.Fprintf(w, "C:DATA UPD USERINFO\tTab\t%s\t%s\t\t\t0\t\r\n", sync.DeviceUserID, sync.Name)
+		return
+	}
+
+	// Priority 1c: allow/block a user at the door (expired-member enforcement).
+	if acc := getAccessRequested(); acc != nil {
+		cmd := buildAccessCmd(acc)
+		log.Printf("[%s] ACCESS id=%d method=%s action=%s PIN=%s", sn, acc.ID, acc.Method, acc.Action, acc.DeviceUserID)
+		fmt.Fprint(w, cmd)
 		return
 	}
 
@@ -936,4 +951,105 @@ func apiCreateMember(deviceUserID, name string) (uint, error) {
 		return 0, fmt.Errorf("create member: no ID in response")
 	}
 	return id, nil
+}
+
+// ─── Door access control (block/allow expired members) ───────────────────────
+
+type accessCommand struct {
+	ID           int
+	DeviceUserID string
+	Name         string
+	Action       string // block | allow | info
+	Method       string
+}
+
+func getAccessRequested() *accessCommand {
+	client := &http.Client{Timeout: 5 * time.Second}
+	resp, err := client.Get(cfg.APIURL + "/api/v1/biometric/access-requested")
+	if err != nil {
+		return nil
+	}
+	defer resp.Body.Close()
+	var body struct {
+		Requested    bool   `json:"requested"`
+		ID           int    `json:"id"`
+		DeviceUserID string `json:"device_user_id"`
+		Name         string `json:"name"`
+		Action       string `json:"action"`
+		Method       string `json:"method"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil || !body.Requested {
+		return nil
+	}
+	return &accessCommand{ID: body.ID, DeviceUserID: body.DeviceUserID, Name: body.Name, Action: body.Action, Method: body.Method}
+}
+
+// buildAccessCmd translates a block/allow request into the device command text.
+// The command id "ACC<n>" lets us match the device's reply (ID=ACC<n>&Return=..).
+func buildAccessCmd(a *accessCommand) string {
+	id := fmt.Sprintf("ACC%d", a.ID)
+	pin := a.DeviceUserID
+	name := a.Name
+	if name == "" {
+		name = "Member"
+	}
+	block := a.Action == "block"
+	switch a.Method {
+	case "auth":
+		if block {
+			return fmt.Sprintf("C:%s:DATA DELETE USERAUTHORIZE Pin=%s\r\n", id, pin)
+		}
+		return fmt.Sprintf("C:%s:DATA UPDATE USERAUTHORIZE Pin=%s\tAuthorizeTimezoneId=1\tAuthorizeDoorId=1\r\n", id, pin)
+	case "verify_kv":
+		verify := "0"
+		if block {
+			verify = "4" // card only: a fingerprint can no longer verify this user
+		}
+		return fmt.Sprintf("C:%s:DATA UPDATE USERINFO PIN=%s\tName=%s\tPasswd=\tCard=\tGrp=1\tTZ=0000000000000000\tPri=0\tVerify=%s\r\n", id, pin, name, verify)
+	case "verify_tab":
+		verify := "0"
+		if block {
+			verify = "4"
+		}
+		return fmt.Sprintf("C:%s:DATA UPD USERINFO\r\nTab\tPIN\tName\tPassword\tCard\tRole\tVerify\t\r\n%s\t%s\t\t\t0\t%s\t\r\n", id, pin, name, verify)
+	case "info":
+		return fmt.Sprintf("C:%s:INFO\r\n", id)
+	}
+	return "OK"
+}
+
+// handleAccessReply parses "ID=ACC12&Return=0&CMD=..." (plus any trailing data)
+// and reports the result to the backend.
+func handleAccessReply(sn, content string) {
+	first := strings.TrimSpace(strings.SplitN(content, "\n", 2)[0])
+	vals := map[string]string{}
+	for _, kv := range strings.Split(first, "&") {
+		if i := strings.Index(kv, "="); i > 0 {
+			vals[kv[:i]] = kv[i+1:]
+		}
+	}
+	id, err := strconv.Atoi(strings.TrimPrefix(vals["ID"], "ACC"))
+	if err != nil {
+		return
+	}
+	ret, _ := strconv.Atoi(vals["Return"])
+	log.Printf("[%s] ACCESS reply id=%d return=%d body=%q", sn, id, ret, truncate(content, 800))
+
+	payload, _ := json.Marshal(map[string]interface{}{"id": id, "return": ret, "raw": truncate(content, 1400)})
+	req, err := http.NewRequest("POST", cfg.APIURL+"/api/v1/biometric/access-result", bytes.NewReader(payload))
+	if err != nil {
+		return
+	}
+	req.Header.Set("Content-Type", "application/json")
+	client := &http.Client{Timeout: 5 * time.Second}
+	if resp, err := client.Do(req); err == nil {
+		resp.Body.Close()
+	}
+}
+
+func truncate(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	return s[:n] + "…"
 }

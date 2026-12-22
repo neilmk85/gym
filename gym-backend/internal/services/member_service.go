@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"gym-backend/internal/apperrors"
@@ -22,6 +23,19 @@ func parseDateOfBirth(s string) *time.Time {
 		return nil
 	}
 	return &t
+}
+
+// genderForDB maps the form and API spellings onto the column's M / F / Other.
+func genderForDB(g string) string {
+	switch strings.ToLower(g) {
+	case "m", "male":
+		return "M"
+	case "f", "female":
+		return "F"
+	case "other":
+		return "Other"
+	}
+	return ""
 }
 
 // ─── DTOs ────────────────────────────────────────────────────────────────────
@@ -153,6 +167,21 @@ func (s *memberService) Create(req CreateMemberRequest, createdByUserID uint, ip
 	// If created by admin/manager, auto-verify the email.
 	user, _ := s.userRepo.FindByEmail(req.Email)
 	if user != nil {
+		// Signup has no place for these, so save them here. This must stay ahead of
+		// MarkEmailVerified, because Update writes every column of the loaded user.
+		gender := genderForDB(req.Gender)
+		dob := parseDateOfBirth(req.DateOfBirth)
+		if gender != "" || dob != nil {
+			if gender != "" {
+				user.Gender = &gender
+			}
+			if dob != nil {
+				user.DateOfBirth = dob
+			}
+			if err := s.userRepo.Update(user); err != nil {
+				s.logger.Warn("could not save gender and date of birth", "user_id", user.ID, "error", err)
+			}
+		}
 		_ = s.userRepo.MarkEmailVerified(user.ID)
 	}
 

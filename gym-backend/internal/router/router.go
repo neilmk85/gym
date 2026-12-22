@@ -32,6 +32,7 @@ func New(
 	rpRepo         *repositories.RolePermissionRepo,
 	userRepo       repositories.UserRepository,
 	staffRepo      repositories.StaffRepository,
+	trainerRepo    repositories.TrainerRepository,
 	authSvc      services.AuthService,
 	memberSvc    services.MemberService,
 	planSvc      services.PlanService,
@@ -118,7 +119,7 @@ func New(
 	equipmentH          := handlers.NewEquipmentHandler(equipmentSvc)
 	purchaseH           := handlers.NewPurchaseHandler(purchaseSvc)
 	maintenanceH        := handlers.NewMaintenanceHandler(maintenanceSvc)
-	biometricH          := handlers.NewBiometricHandler(memberRepo, attendanceRepo, logger)
+	biometricH          := handlers.NewBiometricHandler(memberRepo, attendanceRepo, trainerRepo, staffRepo, logger)
 	trainerPunchH       := handlers.NewTrainerPunchHandler(db)
 	superAdminH         := handlers.NewSuperAdminHandler(rpRepo, userRepo, staffRepo, authSvc)
 
@@ -136,6 +137,8 @@ func New(
 	biometricH.InitEnrollCounter()
 	biometricH.SetExpiredScanCallback(gymSettingsH.LogExpiredScan)
 	go gymSettingsH.RunAutoUnlinkExpired(biometricH)
+	biometricH.SetSettingRepo(gymSettingRepo)
+	go biometricH.RunDeviceAccessSync()
 
 	// Global middleware stack (order: recovery → bodyLimit → cors → requestID → logging → rateLimit).
 	globalMW := []func(http.Handler) http.Handler{
@@ -219,8 +222,8 @@ func New(
 	mux.Handle("GET /api/v1/biometric/enroll-requested",  chain(http.HandlerFunc(biometricH.EnrollRequested), globalMW...))
 	mux.Handle("POST /api/v1/biometric/enroll-complete",  chain(http.HandlerFunc(biometricH.EnrollComplete), globalMW...))
 	mux.Handle("GET /api/v1/biometric/delete-requested",  chain(http.HandlerFunc(biometricH.DeleteRequested), globalMW...))
-	// Auth required: frontend polls and triggers immediate scans.
-	mux.Handle("GET /api/v1/biometric/last-scan",      chain(http.HandlerFunc(biometricH.GetLastScan), authMW...))
+	// No-auth: kiosk display screen polls this to show last scan.
+	mux.Handle("GET /api/v1/biometric/last-scan",      chain(http.HandlerFunc(biometricH.GetLastScan), globalMW...))
 	mux.Handle("POST /api/v1/biometric/request-scan",  chain(http.HandlerFunc(biometricH.RequestScan), authMW...))
 	mux.Handle("POST /api/v1/biometric/enroll",               chain(http.HandlerFunc(biometricH.RequestEnroll), authMW...))
 	mux.Handle("GET /api/v1/biometric/enroll-status",         chain(http.HandlerFunc(biometricH.EnrollStatus), authMW...))
@@ -233,6 +236,10 @@ func New(
 	mux.Handle("POST /api/v1/biometric/delete-device-user",   chain(http.HandlerFunc(biometricH.QueueDeleteDeviceUser), authMW...))
 	mux.Handle("POST /api/v1/biometric/sync-device-user",         chain(http.HandlerFunc(biometricH.QueueSyncDeviceUser), globalMW...))
 	mux.Handle("GET /api/v1/biometric/sync-device-user-requested", chain(http.HandlerFunc(biometricH.SyncDeviceUserRequested), globalMW...))
+	mux.Handle("GET /api/v1/biometric/access-requested",  chain(http.HandlerFunc(biometricH.AccessRequested), globalMW...))
+	mux.Handle("POST /api/v1/biometric/access-result",    chain(http.HandlerFunc(biometricH.AccessResult), globalMW...))
+	mux.Handle("POST /api/v1/biometric/device-access",     chain(http.HandlerFunc(biometricH.QueueDeviceAccess), append(authMW, superAdminOnly)...))
+	mux.Handle("GET /api/v1/biometric/device-access/log",  chain(http.HandlerFunc(biometricH.AccessLog), append(authMW, superAdminOnly)...))
 	mux.Handle("GET /api/v1/biometric/expired-scans",             chain(http.HandlerFunc(gymSettingsH.GetExpiredScanStats), append(authMW, superAdminOnly)...))
 
 	// Gym settings (super admin only)
@@ -998,9 +1005,20 @@ func New(
 	mux.Handle("POST /api/v1/member-portal/verify-otp",  chain(http.HandlerFunc(memberPortalH.VerifyOTP), globalMW...))
 	// Protected: JWT required (role=member)
 	portalAuthMW := append(globalMW, middleware.Authenticate(authSvc), middleware.RequireRoles("member"))
-	mux.Handle("GET /api/v1/member-portal/me",         chain(http.HandlerFunc(memberPortalH.Me), portalAuthMW...))
-	mux.Handle("GET /api/v1/member-portal/attendance", chain(http.HandlerFunc(memberPortalH.Attendance), portalAuthMW...))
-	mux.Handle("GET /api/v1/member-portal/payments",   chain(http.HandlerFunc(memberPortalH.Payments), portalAuthMW...))
+	mux.Handle("GET /api/v1/member-portal/me",                              chain(http.HandlerFunc(memberPortalH.Me), portalAuthMW...))
+	mux.Handle("GET /api/v1/member-portal/attendance",                      chain(http.HandlerFunc(memberPortalH.Attendance), portalAuthMW...))
+	mux.Handle("GET /api/v1/member-portal/payments",                        chain(http.HandlerFunc(memberPortalH.Payments), portalAuthMW...))
+	mux.Handle("GET /api/v1/member-portal/workout-plan",                    chain(http.HandlerFunc(memberPortalH.WorkoutPlan), portalAuthMW...))
+	mux.Handle("GET /api/v1/member-portal/diet-plan",                       chain(http.HandlerFunc(memberPortalH.DietPlan), portalAuthMW...))
+	mux.Handle("GET /api/v1/member-portal/pt-sessions",                     chain(http.HandlerFunc(memberPortalH.PTSessions), portalAuthMW...))
+	mux.Handle("GET /api/v1/member-portal/classes",                         chain(http.HandlerFunc(memberPortalH.Classes), portalAuthMW...))
+	mux.Handle("POST /api/v1/member-portal/classes/{id}/book",              chain(http.HandlerFunc(memberPortalH.BookClass), portalAuthMW...))
+	mux.Handle("DELETE /api/v1/member-portal/bookings/{id}",                chain(http.HandlerFunc(memberPortalH.CancelBooking), portalAuthMW...))
+	mux.Handle("GET /api/v1/member-portal/my-bookings",                     chain(http.HandlerFunc(memberPortalH.MyBookings), portalAuthMW...))
+	mux.Handle("GET /api/v1/member-portal/measurements",                    chain(http.HandlerFunc(memberPortalH.Measurements), portalAuthMW...))
+	mux.Handle("GET /api/v1/member-portal/notifications",                   chain(http.HandlerFunc(memberPortalH.PortalNotifications), portalAuthMW...))
+	mux.Handle("POST /api/v1/member-portal/notifications/{id}/read",        chain(http.HandlerFunc(memberPortalH.MarkNotificationRead), portalAuthMW...))
+	mux.Handle("GET /api/v1/member-portal/trainer-feedback",                chain(http.HandlerFunc(memberPortalH.TrainerFeedback), portalAuthMW...))
 
 	// Serve the Flutter web app for all non-API routes.
 	// Files live in ./web/ relative to the working directory (gym-backend/).

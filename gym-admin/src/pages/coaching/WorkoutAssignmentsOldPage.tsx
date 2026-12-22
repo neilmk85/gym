@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { coachingApi, type WorkoutAssignment } from '@/api/coaching.api'
 import { formatDate } from '@/lib/utils'
+import { confirmAction } from '@/components/shared/confirmAction'
 
 const statusColor = (s: string) => {
   if (s === 'active') return 'green'
@@ -87,7 +88,7 @@ export default function WorkoutAssignmentsOldPage() {
                       <td className="px-4 py-3">
                         {a.status === 'active' && (
                           <Button size="sm" variant="outline" className="text-destructive"
-                            onClick={() => revokeMutation.mutate(a.id)}
+                            onClick={async () => { if (await confirmAction({ title: `Revoke "${a.title}"?`, description: `${memberName} will no longer have this workout plan.`, confirmLabel: 'Revoke' })) revokeMutation.mutate(a.id) }}
                             disabled={revokeMutation.isPending}>
                             Revoke
                           </Button>

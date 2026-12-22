@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useValidatedForm } from '@/hooks/useValidatedForm'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { Link } from 'react-router-dom'
@@ -11,12 +11,12 @@ import { toast } from 'sonner'
 import { ApiError } from '@/api/client'
 import { ArrowLeft, MailCheck } from 'lucide-react'
 
-const schema = z.object({ email: z.string().email('Invalid email address') })
+const schema = z.object({ email: z.string().email('Enter a valid email') })
 type Form = z.infer<typeof schema>
 
 export default function ForgotPasswordPage() {
   const [sent, setSent] = useState(false)
-  const { register, handleSubmit, getValues, formState: { errors, isSubmitting } } = useForm<Form>({
+  const { register, handleSubmit, getValues, formState: { errors, isSubmitting } } = useValidatedForm<Form>({
     resolver: zodResolver(schema),
   })
 

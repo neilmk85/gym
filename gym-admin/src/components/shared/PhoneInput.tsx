@@ -9,7 +9,7 @@ interface PhoneInputProps extends React.InputHTMLAttributes<HTMLInputElement> {
 const PhoneInput = forwardRef<HTMLInputElement, PhoneInputProps>(
   ({ className, ...props }, ref) => (
     <div className="flex">
-      <span className="inline-flex items-center px-3 rounded-l-md border border-r-0 border-input bg-muted text-muted-foreground text-sm shrink-0">
+      <span className="inline-flex items-center px-2 rounded-l-md border border-r-0 border-input bg-muted text-muted-foreground text-sm shrink-0">
         +91
       </span>
       <Input

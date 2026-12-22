@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useForm, Controller } from 'react-hook-form'
+import { Controller } from 'react-hook-form'
+import { useValidatedForm } from '@/hooks/useValidatedForm'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { toast } from 'sonner'
@@ -108,7 +109,7 @@ export default function DayPassFormPage() {
   const today = format(new Date(), 'yyyy-MM-dd')
   const [selectedClassId, setSelectedClassId] = useState<number | null>(null)
 
-  const createForm = useForm<CreateFormValues>({
+  const createForm = useValidatedForm<CreateFormValues>({
     resolver: zodResolver(createSchema),
     defaultValues: { guest_first_name: '', guest_last_name: '', facility_id: 1, price: 0, pass_date: today, payment_method: 'cash' },
   })
@@ -122,7 +123,7 @@ export default function DayPassFormPage() {
   })
   const availableClasses = (classesData as any)?.classes ?? []
 
-  const editForm = useForm<EditFormValues>({
+  const editForm = useValidatedForm<EditFormValues>({
     resolver: zodResolver(editSchema),
     values: pass ? (() => {
       const parts = (pass.guest_name ?? '').trim().split(' ')

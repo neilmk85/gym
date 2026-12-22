@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useValidatedForm } from '@/hooks/useValidatedForm'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { toast } from 'sonner'
@@ -116,7 +116,7 @@ function ProfileTab() {
     handleSubmit,
     reset,
     formState: { errors, isSubmitting },
-  } = useForm<ProfileForm>({
+  } = useValidatedForm<ProfileForm>({
     resolver: zodResolver(profileSchema),
     defaultValues: {
       first_name: user?.first_name ?? '',
@@ -193,12 +193,12 @@ function ProfileTab() {
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 max-w-md">
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <Label htmlFor="first_name">First Name</Label>
+                  <Label htmlFor="first_name">First Name <span className="text-destructive">*</span></Label>
                   <Input id="first_name" {...register('first_name')} />
                   {errors.first_name && <p className="text-xs text-destructive">{errors.first_name.message}</p>}
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="last_name">Last Name</Label>
+                  <Label htmlFor="last_name">Last Name <span className="text-destructive">*</span></Label>
                   <Input id="last_name" {...register('last_name')} />
                   {errors.last_name && <p className="text-xs text-destructive">{errors.last_name.message}</p>}
                 </div>
@@ -276,7 +276,7 @@ function SecurityTab() {
     handleSubmit,
     reset,
     formState: { errors, isSubmitting },
-  } = useForm<PasswordForm>({ resolver: zodResolver(passwordSchema) })
+  } = useValidatedForm<PasswordForm>({ resolver: zodResolver(passwordSchema) })
 
   const onSubmit = async (data: PasswordForm) => {
     try {
@@ -475,7 +475,7 @@ const gymSchema = z.object({
   city:         z.string().optional(),
   state:        z.string().optional(),
   phone:        z.string().optional(),
-  email:        z.string().email('Invalid email').optional().or(z.literal('')),
+  email:        z.string().email('Enter a valid email').optional().or(z.literal('')),
   opening_time: z.string().optional(),
   closing_time: z.string().optional(),
   max_capacity: z.coerce.number().int().min(1).optional(),
@@ -492,7 +492,7 @@ function GymSettingsTab() {
   })
   const facility = facilityRaw as any
 
-  const { register, handleSubmit, reset, formState: { errors, isDirty } } = useForm<GymForm>({
+  const { register, handleSubmit, reset, formState: { errors, isDirty } } = useValidatedForm<GymForm>({
     resolver: zodResolver(gymSchema),
     values: facility ? {
       name:         facility.name ?? '',
@@ -599,6 +599,156 @@ function GymSettingsTab() {
   )
 }
 
+// ─── Device access control (block expired members at the door) ───────────────
+
+interface AccessLogEntry {
+  id: number
+  device_user_id: string
+  action: string
+  method: string
+  source: string
+  queued_at: string
+  sent_at?: string
+  result_at?: string
+  return?: number
+  raw?: string
+}
+
+const ACCESS_METHODS = [
+  { value: 'auth',       label: 'Door authorisation (USERAUTHORIZE)' },
+  { value: 'verify_kv',  label: 'Verify mode — key/value form' },
+  { value: 'verify_tab', label: 'Verify mode — table form' },
+]
+
+function DeviceAccessCard({ settings }: { settings?: { enforce_device_access: boolean; device_access_method: string } }) {
+  const qc = useQueryClient()
+  const [deviceId, setDeviceId] = useState('')
+  const [method, setMethod] = useState(settings?.device_access_method ?? 'auth')
+  const enforce = settings?.enforce_device_access ?? false
+
+  const { data: log } = useQuery({
+    queryKey: ['device-access-log'],
+    queryFn: () => apiFetch<{ data: AccessLogEntry[] }>('/biometric/device-access/log'),
+    refetchInterval: 3000,
+  })
+
+  const save = useMutation({
+    mutationFn: (data: { enforce_device_access?: boolean; device_access_method?: string }) => settingsApi.updateBiometric(data),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['biometric-settings'] }); toast.success('Saved') },
+    onError: () => toast.error('Failed to save'),
+  })
+
+  const send = useMutation({
+    mutationFn: (body: { action: string; method: string; device_user_id?: string }) =>
+      apiFetch('/biometric/device-access', { method: 'POST', body: JSON.stringify(body) }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['device-access-log'] }); toast.success('Command queued — the device picks it up within ~10 seconds') },
+    onError: (e) => toast.error(e instanceof ApiError ? e.message : 'Failed to queue command'),
+  })
+
+  const statusOf = (e: AccessLogEntry) => {
+    if (e.return !== undefined) return e.return === 0 ? { t: 'Accepted', c: 'text-green-600' } : { t: `Rejected (${e.return})`, c: 'text-red-600' }
+    if (e.sent_at) return { t: 'Sent, waiting…', c: 'text-amber-600' }
+    return { t: 'Queued', c: 'text-muted-foreground' }
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base flex items-center gap-2">
+          <Fingerprint className="h-4 w-4 text-primary" />
+          Block Expired Members at the Door
+        </CardTitle>
+        <CardDescription>
+          Expired members are blocked on the biometric device itself so their thumb is refused; fingerprints stay on the device and access returns automatically after renewal. Test with one dummy member first.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-5">
+        <div className="rounded-lg border p-4 space-y-3">
+          <p className="text-sm font-medium">Test on one device user</p>
+          <div className="flex flex-wrap items-end gap-3">
+            <div>
+              <Label className="text-xs">Device user ID</Label>
+              <Input value={deviceId} onChange={e => setDeviceId(e.target.value.replace(/\D/g, ''))} placeholder="e.g. 50027" className="w-36" />
+            </div>
+            <div>
+              <Label className="text-xs">Method</Label>
+              <select value={method} onChange={e => setMethod(e.target.value)} className="h-9 rounded-md border bg-background px-2 text-sm">
+                {ACCESS_METHODS.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
+              </select>
+            </div>
+            <Button size="sm" variant="destructive" disabled={!deviceId || send.isPending}
+              onClick={() => send.mutate({ action: 'block', method, device_user_id: deviceId })}>Block</Button>
+            <Button size="sm" variant="outline" disabled={!deviceId || send.isPending}
+              onClick={() => send.mutate({ action: 'allow', method, device_user_id: deviceId })}>Allow</Button>
+            <Button size="sm" variant="ghost" disabled={send.isPending}
+              onClick={() => send.mutate({ action: 'info', method: 'info' })}>Read device info</Button>
+          </div>
+          <p className="text-xs text-muted-foreground">After "Accepted", have that member scan: a blocked member should be refused by the device and the door must stay shut.</p>
+        </div>
+
+        <div className="flex items-center justify-between max-w-xl gap-4">
+          <div>
+            <p className="text-sm font-medium">Automatically block expired members</p>
+            <p className="text-xs text-muted-foreground mt-0.5">Checks every 5 minutes: expired, cancelled or paused members are blocked; active members are allowed. Uses the method selected above. Turn on only after the test works.</p>
+          </div>
+          <button
+            role="switch"
+            aria-checked={enforce}
+            disabled={save.isPending}
+            onClick={() => save.mutate(enforce ? { enforce_device_access: false } : { enforce_device_access: true, device_access_method: method })}
+            className={cn(
+              'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors disabled:opacity-50',
+              enforce ? 'bg-primary' : 'bg-input',
+            )}
+          >
+            <span className={cn('pointer-events-none inline-block h-5 w-5 rounded-full bg-background shadow-lg transition-transform', enforce ? 'translate-x-5' : 'translate-x-0')} />
+          </button>
+        </div>
+
+        <div>
+          <p className="text-sm font-medium mb-2">Recent commands</p>
+          {!log?.data?.length ? (
+            <p className="text-xs text-muted-foreground">Nothing sent yet.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="border-b text-muted-foreground">
+                    <th className="text-left pb-1.5 font-medium">Time</th>
+                    <th className="text-left pb-1.5 font-medium">Device ID</th>
+                    <th className="text-left pb-1.5 font-medium">Action</th>
+                    <th className="text-left pb-1.5 font-medium">Method</th>
+                    <th className="text-left pb-1.5 font-medium">By</th>
+                    <th className="text-left pb-1.5 font-medium">Device reply</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {log.data.slice(0, 15).map(e => {
+                    const st = statusOf(e)
+                    return (
+                      <tr key={e.id} className="border-b last:border-0 align-top">
+                        <td className="py-1.5">{new Date(e.queued_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</td>
+                        <td className="py-1.5">{e.device_user_id}</td>
+                        <td className="py-1.5 capitalize">{e.action}</td>
+                        <td className="py-1.5">{e.method}</td>
+                        <td className="py-1.5">{e.source}</td>
+                        <td className={cn('py-1.5 font-medium', st.c)}>
+                          {st.t}
+                          {(e.action === 'info' || (e.return !== undefined && e.return !== 0)) && e.raw && <pre className="mt-1 whitespace-pre-wrap break-all font-normal text-muted-foreground">{e.raw}</pre>}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
+
 // ─── Biometric Settings Tab (Super Admin only) ────────────────────────────────
 
 function BiometricSettingsTab() {
@@ -654,6 +804,8 @@ function BiometricSettingsTab() {
           </Button>
         </CardContent>
       </Card>
+
+      <DeviceAccessCard settings={settings} />
 
       <Card>
         <CardHeader>

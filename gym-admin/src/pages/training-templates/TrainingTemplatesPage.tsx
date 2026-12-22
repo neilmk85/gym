@@ -12,7 +12,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
 import { SearchInput } from '@/components/shared/SearchInput'
 import { Badge } from '@/components/ui/badge'
-import { Select } from '@/components/ui/select'
+import { NativeSelect } from '@/components/ui/native-select'
 
 import { trainingTemplatesApi } from '@/api/training-templates.api'
 import { useAuthStore } from '@/store/auth.store'
@@ -422,7 +422,7 @@ export default function TrainingTemplatesPage() {
           onChange={setSearch}
           className="w-56"
         />
-        <Select
+        <NativeSelect
           value={categoryFilter}
           onValueChange={setCategoryFilter}
           className="w-40"
@@ -431,8 +431,8 @@ export default function TrainingTemplatesPage() {
           {CATEGORIES.map((c) => (
             <option key={c.value} value={c.value}>{c.label}</option>
           ))}
-        </Select>
-        <Select
+        </NativeSelect>
+        <NativeSelect
           value={difficultyFilter}
           onValueChange={setDifficultyFilter}
           className="w-40"
@@ -441,15 +441,15 @@ export default function TrainingTemplatesPage() {
           {DIFFICULTIES.map((d) => (
             <option key={d.value} value={d.value}>{d.label}</option>
           ))}
-        </Select>
-        <Select
+        </NativeSelect>
+        <NativeSelect
           value={activeFilter}
           onValueChange={(v) => setActiveFilter(v as 'all' | 'active')}
           className="w-32"
         >
           <option value="active">Active Only</option>
           <option value="all">All</option>
-        </Select>
+        </NativeSelect>
       </div>
 
       {/* Content */}

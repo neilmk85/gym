@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { useForm, Controller } from 'react-hook-form'
+import { Controller } from 'react-hook-form'
+import { useValidatedForm } from '@/hooks/useValidatedForm'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { toast } from 'sonner'
@@ -70,7 +71,7 @@ const convertSchema = z.object({
   phone:         z.string().min(7, 'Phone is required'),
   password:      z.string().min(8, 'Min. 8 characters'),
   date_of_birth: z.string().min(1, 'Date of birth is required'),
-  gender:        z.enum(['male', 'female', 'other'], { required_error: 'Gender is required' }),
+  gender:        z.enum(['male', 'female', 'other'], { error: 'Gender is required' }),
 })
 type ConvertFormValues = z.infer<typeof convertSchema>
 
@@ -96,7 +97,7 @@ function ConvertToMemberModal({ pass, onClose }: ConvertModalProps) {
   })
   const plans: Plan[] = (plansData as { plans?: Plan[] })?.plans ?? []
 
-  const form = useForm<ConvertFormValues>({
+  const form = useValidatedForm<ConvertFormValues>({
     resolver: zodResolver(convertSchema),
     defaultValues: {
       first_name: defaultFirst,

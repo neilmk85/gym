@@ -2,44 +2,27 @@ import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-const _baseUrl = 'https://stayfit.tvaksa.com/api/v1';
+const _baseUrl = 'https://system.stayfithealthclub.in/api/v1/member-portal';
+const _tokenKey = 'member_token';
 
 const _storage = FlutterSecureStorage();
 
-// In-memory token cache — always up-to-date within a session.
-// flutter_secure_storage is used only for session restoration on startup.
-String? _memAccessToken;
-String? _memRefreshToken;
+String? _memToken;
 
-Future<void> saveTokens(String access, String refresh) async {
-  _memAccessToken  = access;
-  _memRefreshToken = refresh;
-  try {
-    await Future.wait([
-      _storage.write(key: 'access_token',  value: access),
-      _storage.write(key: 'refresh_token', value: refresh),
-    ]);
-  } catch (_) {
-    // Storage write failed on web — in-memory cache is still valid for this session
-  }
+Future<void> saveToken(String token) async {
+  _memToken = token;
+  try { await _storage.write(key: _tokenKey, value: token); } catch (_) {}
 }
 
-Future<String?> readAccessToken() async {
-  if (_memAccessToken != null) return _memAccessToken;
-  try { _memAccessToken = await _storage.read(key: 'access_token'); } catch (_) {}
-  return _memAccessToken;
+Future<String?> readToken() async {
+  if (_memToken != null) return _memToken;
+  try { _memToken = await _storage.read(key: _tokenKey); } catch (_) {}
+  return _memToken;
 }
 
-Future<String?> readRefreshToken() async {
-  if (_memRefreshToken != null) return _memRefreshToken;
-  try { _memRefreshToken = await _storage.read(key: 'refresh_token'); } catch (_) {}
-  return _memRefreshToken;
-}
-
-Future<void> clearTokens() async {
-  _memAccessToken  = null;
-  _memRefreshToken = null;
-  try { await _storage.deleteAll(); } catch (_) {}
+Future<void> clearToken() async {
+  _memToken = null;
+  try { await _storage.delete(key: _tokenKey); } catch (_) {}
 }
 
 Dio buildDio() {
@@ -49,17 +32,14 @@ Dio buildDio() {
     receiveTimeout: const Duration(seconds: 15),
     headers: {'Content-Type': 'application/json'},
   ));
-  dio.interceptors.add(_AuthInterceptor(dio));
+  dio.interceptors.add(_AuthInterceptor());
   return dio;
 }
 
-class _AuthInterceptor extends QueuedInterceptorsWrapper {
-  _AuthInterceptor(this._dio);
-  final Dio _dio;
-
+class _AuthInterceptor extends InterceptorsWrapper {
   @override
   Future<void> onRequest(RequestOptions options, RequestInterceptorHandler handler) async {
-    final token = await readAccessToken();
+    final token = await readToken();
     if (token != null) {
       options.headers['Authorization'] = 'Bearer $token';
     }
@@ -69,27 +49,9 @@ class _AuthInterceptor extends QueuedInterceptorsWrapper {
   @override
   Future<void> onError(DioException err, ErrorInterceptorHandler handler) async {
     if (err.response?.statusCode == 401) {
-      try {
-        final refreshToken = await readRefreshToken();
-        if (refreshToken == null) return handler.next(err);
-
-        final res = await Dio(BaseOptions(baseUrl: _baseUrl))
-            .post('/auth/refresh-token', data: {'refresh_token': refreshToken});
-        final newAccess = res.data['data']['tokens']['access_token'] as String;
-        _memAccessToken = newAccess;
-        await _storage.write(key: 'access_token', value: newAccess);
-
-        final opts = err.requestOptions;
-        opts.headers['Authorization'] = 'Bearer $newAccess';
-        final retry = await _dio.fetch(opts);
-        return handler.resolve(retry);
-      } catch (_) {
-        await clearTokens();
-        handler.next(err);
-      }
-    } else {
-      handler.next(err);
+      await clearToken();
     }
+    handler.next(err);
   }
 }
 

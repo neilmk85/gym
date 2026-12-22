@@ -20,6 +20,7 @@ import { formatDate } from '@/lib/utils'
 import { lockersApi, type Locker, type LockerAllotment } from '@/api/lockers.api'
 import { membersApi } from '@/api/members.api'
 import type { Member } from '@/types/member.types'
+import { ConfirmModal } from '@/components/shared/ConfirmModal'
 
 // ─── constants ─────────────────────────────────────────────────────────────
 
@@ -630,64 +631,28 @@ export default function LockersPage() {
       )}
 
       {/* ── RELEASE CONFIRM ── */}
-      {releaseTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <Card className="w-full max-w-sm shadow-2xl">
-            <CardContent className="p-6 space-y-4">
-              <div className="flex items-start gap-3">
-                <div className="p-2 rounded-full bg-red-100 shrink-0">
-                  <LockOpen className="w-5 h-5 text-red-600" />
-                </div>
-                <div>
-                  <p className="font-semibold">Release Locker #{releaseTarget.locker?.number}?</p>
-                  <p className="text-sm text-muted-foreground mt-1">
-                    This will free the locker and mark the allotment for <strong>{memberName(releaseTarget.member)}</strong> as released.
-                  </p>
-                </div>
-              </div>
-              <div className="flex justify-end gap-2">
-                <Button variant="outline" onClick={() => setReleaseTarget(null)}>Cancel</Button>
-                <Button
-                  variant="destructive"
-                  onClick={() => releaseMutation.mutate(releaseTarget.id)}
-                  disabled={releaseMutation.isPending}
-                >
-                  {releaseMutation.isPending ? 'Releasing…' : 'Yes, Release'}
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-      )}
+      <ConfirmModal
+        isOpen={!!releaseTarget}
+        onClose={() => setReleaseTarget(null)}
+        onConfirm={() => releaseTarget && releaseMutation.mutate(releaseTarget.id)}
+        title={releaseTarget ? `Release locker #${releaseTarget.locker?.number}?` : ''}
+        description={releaseTarget ? `This frees the locker and marks the allotment for ${memberName(releaseTarget.member)} as released.` : ''}
+        confirmLabel="Release"
+        variant="destructive"
+        isLoading={releaseMutation.isPending}
+      />
 
       {/* ── DELETE LOCKER CONFIRM ── */}
-      {deleteLockerTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <Card className="w-full max-w-sm shadow-2xl">
-            <CardContent className="p-6 space-y-4">
-              <div className="flex items-start gap-3">
-                <div className="p-2 rounded-full bg-red-100 shrink-0">
-                  <Trash2 className="w-5 h-5 text-red-600" />
-                </div>
-                <div>
-                  <p className="font-semibold">Delete Locker #{deleteLockerTarget.number}?</p>
-                  <p className="text-sm text-muted-foreground mt-1">This action cannot be undone. Lockers with active allotments cannot be deleted.</p>
-                </div>
-              </div>
-              <div className="flex justify-end gap-2">
-                <Button variant="outline" onClick={() => setDeleteLockerTarget(null)}>Cancel</Button>
-                <Button
-                  variant="destructive"
-                  onClick={() => deleteLockerMutation.mutate(deleteLockerTarget.id)}
-                  disabled={deleteLockerMutation.isPending}
-                >
-                  {deleteLockerMutation.isPending ? 'Deleting…' : 'Delete'}
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-      )}
+      <ConfirmModal
+        isOpen={!!deleteLockerTarget}
+        onClose={() => setDeleteLockerTarget(null)}
+        onConfirm={() => deleteLockerTarget && deleteLockerMutation.mutate(deleteLockerTarget.id)}
+        title={deleteLockerTarget ? `Delete locker #${deleteLockerTarget.number}?` : ''}
+        description="This cannot be undone. Lockers with active allotments cannot be deleted."
+        confirmLabel="Delete"
+        variant="destructive"
+        isLoading={deleteLockerMutation.isPending}
+      />
     </div>
   )
 }

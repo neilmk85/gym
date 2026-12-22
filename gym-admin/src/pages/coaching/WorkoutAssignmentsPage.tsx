@@ -14,6 +14,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { coachingApi, type WorkoutAssignment } from '@/api/coaching.api'
 import { trainersApi } from '@/api/trainers.api'
 import { formatDate, formatDateTime } from '@/lib/utils'
+import { confirmAction } from '@/components/shared/confirmAction'
 
 // ── Status config ─────────────────────────────────────────────────────────────
 
@@ -117,8 +118,8 @@ export default function WorkoutAssignmentsPage() {
     onError: (err: any) => toast.error(err?.response?.data?.error ?? 'Failed to revoke'),
   })
 
-  const handleRevoke = (a: WorkoutAssignment) => {
-    if (!confirm(`Revoke "${a.title}" for ${mName(a)}?`)) return
+  const handleRevoke = async (a: WorkoutAssignment) => {
+    if (!(await confirmAction({ title: `Revoke "${a.title}"?`, description: `${mName(a)} will no longer have this workout plan.`, confirmLabel: 'Revoke' }))) return
     revokeMutation.mutate(a.id)
   }
 

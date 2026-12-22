@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { useForm, Controller } from 'react-hook-form'
+import { Controller } from 'react-hook-form'
+import { useValidatedForm } from '@/hooks/useValidatedForm'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { toast } from 'sonner'
@@ -15,14 +16,14 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { SearchInput } from '@/components/shared/SearchInput'
 import { Label } from '@/components/ui/label'
-import { Select } from '@/components/ui/select'
+import { NativeSelect } from '@/components/ui/native-select'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { subscriptionsApi } from '@/api/subscriptions.api'
 import { plansApi } from '@/api/plans.api'
 import { paymentsApi } from '@/api/payments.api'
-import { QUERY_KEYS } from '@/lib/constants'
+import { QUERY_KEYS, CANCEL_REASONS } from '@/lib/constants'
 import { formatDate, cn } from '@/lib/utils'
 import { useAuthStore } from '@/store/auth.store'
 import type { Subscription } from '@/types/subscription.types'
@@ -99,7 +100,7 @@ function PauseForm({ sub, onClose }: { sub: Subscription; onClose: () => void })
   const [days, setDays] = useState(7)
   const [startDate, setStartDate] = useState(todayISO())
 
-  const { register, handleSubmit, setValue, watch, formState: { errors } } = useForm<PauseValues>({
+  const { register, handleSubmit, setValue, watch, formState: { errors } } = useValidatedForm<PauseValues>({
     resolver: zodResolver(pauseSchema),
     defaultValues: { days: 7, start_date: todayISO() },
   })
@@ -169,7 +170,7 @@ function PauseForm({ sub, onClose }: { sub: Subscription; onClose: () => void })
         </div>
         {selectedPreset === 'custom' && (
           <div className="space-y-1">
-            <Label className="text-xs text-muted-foreground">Number of days</Label>
+            <Label className="text-xs text-muted-foreground">Number of days <span className="text-destructive">*</span></Label>
             <Input
               type="number"
               min={1}
@@ -221,7 +222,7 @@ function PauseForm({ sub, onClose }: { sub: Subscription; onClose: () => void })
 
 function CancelForm({ sub, onClose }: { sub: Subscription; onClose: () => void }) {
   const queryClient = useQueryClient()
-  const { register, handleSubmit, formState: { errors } } = useForm<CancelValues>({
+  const { register, handleSubmit, formState: { errors } } = useValidatedForm<CancelValues>({
     resolver: zodResolver(cancelSchema),
   })
 
@@ -242,15 +243,10 @@ function CancelForm({ sub, onClose }: { sub: Subscription; onClose: () => void }
       </div>
       <div className="space-y-1.5">
         <Label>Cancellation Reason <span className="text-destructive">*</span></Label>
-        <Select {...register('reason')} className="w-full">
+        <NativeSelect {...register('reason')} className="w-full">
           <option value="">Select reason…</option>
-          <option value="member_request">Member Request</option>
-          <option value="non_payment">Non-Payment</option>
-          <option value="relocation">Relocation</option>
-          <option value="medical">Medical Reason</option>
-          <option value="dissatisfied">Dissatisfied with service</option>
-          <option value="other">Other</option>
-        </Select>
+          {CANCEL_REASONS.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
+        </NativeSelect>
         {errors.reason && <p className="text-xs text-destructive">{errors.reason.message}</p>}
       </div>
       <div className="space-y-1.5">
@@ -387,7 +383,7 @@ function UpgradeModal({ sub, plans, isOpen, onClose }: { sub: Subscription | nul
 
 function ExtendForm({ sub, onClose }: { sub: Subscription; onClose: () => void }) {
   const queryClient = useQueryClient()
-  const { register, handleSubmit, watch, formState: { errors } } = useForm<ExtendValues>({
+  const { register, handleSubmit, watch, formState: { errors } } = useValidatedForm<ExtendValues>({
     resolver: zodResolver(extendSchema),
     defaultValues: { extra_months: 1, extra_days: 0 },
   })

@@ -207,6 +207,19 @@ func (s *notificationService) UpdatePreferences(userID uint, req UpdatePreferenc
 		pref.PromoAlerts = *req.PromoAlerts
 	}
 
+	// The first save inserts a row, where a "no" would otherwise be lost.
+	pref.SwitchedOff = models.ExplicitNo(map[string]*bool{
+		"email_enabled":     req.EmailEnabled,
+		"push_enabled":      req.PushEnabled,
+		"sub_expiry_alerts": req.SubExpiryAlerts,
+		"payment_alerts":    req.PaymentAlerts,
+		"class_alerts":      req.ClassAlerts,
+		"class_reminders":   req.ClassReminders,
+		"membership_alerts": req.MembershipAlerts,
+		"birthday_alerts":   req.BirthdayAlerts,
+		"promo_alerts":      req.PromoAlerts,
+	})
+
 	if err := s.notifRepo.UpsertPreference(pref); err != nil {
 		return nil, err
 	}

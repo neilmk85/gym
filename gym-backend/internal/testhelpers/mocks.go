@@ -945,6 +945,7 @@ func ScheduledClass(id uint, maxCapacity, enrolled int) *models.Class {
 		CurrentEnrollment: enrolled,
 		StartTime:         time.Now().Add(2 * time.Hour),
 		IsFree:            false,
+		IsActive:          true,
 	}
 }
 

@@ -1,6 +1,6 @@
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useForm } from 'react-hook-form'
+import { useValidatedForm } from '@/hooks/useValidatedForm'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { toast } from 'sonner'
@@ -26,7 +26,7 @@ export default function CommissionRuleFormPage() {
   const [searchParams] = useSearchParams()
   const staffIdFromUrl = searchParams.get('staff_id')
 
-  const { register, handleSubmit, watch, formState: { errors } } = useForm<FormValues>({
+  const { register, handleSubmit, watch, formState: { errors } } = useValidatedForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
       staff_id: staffIdFromUrl ? Number(staffIdFromUrl) : undefined as any,

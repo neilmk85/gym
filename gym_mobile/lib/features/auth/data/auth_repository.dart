@@ -7,45 +7,38 @@ class AuthRepository {
   AuthRepository(this._dio);
   final Dio _dio;
 
-  Future<AuthUser> login(String email, String password) async {
-    final res = await _dio.post('/auth/login', data: {
-      'email': email,
-      'password': password,
-    });
-    final data   = res.data['data'] as Map<String, dynamic>;
-    final tokens = data['tokens'] as Map<String, dynamic>;
-    await saveTokens(
-      tokens['access_token']  as String,
-      tokens['refresh_token'] as String,
-    );
-    return AuthUser.fromJson(data['user'] as Map<String, dynamic>);
+  Future<void> requestOtp(String phone) async {
+    await _dio.post('/request-otp', data: {'phone': phone});
   }
 
-  Future<AuthUser?> restoreSession() async {
-    final token = await readAccessToken();
+  Future<MemberProfile> verifyOtp(String phone, String otp) async {
+    final res = await _dio.post('/verify-otp', data: {'phone': phone, 'otp': otp});
+    final data = res.data['data'] as Map<String, dynamic>? ?? res.data as Map<String, dynamic>;
+    final token = data['token'] as String;
+    await saveToken(token);
+    // Fetch profile after getting token
+    return await getProfile();
+  }
+
+  Future<MemberProfile?> restoreSession() async {
+    final token = await readToken();
     if (token == null) return null;
     try {
-      final res = await _dio.get('/auth/me');
-      return AuthUser.fromJson(res.data['data'] as Map<String, dynamic>);
+      return await getProfile();
     } catch (_) {
+      await clearToken();
       return null;
     }
   }
 
-  Future<MemberProfile?> getMemberProfile() async {
-    try {
-      final res = await _dio.get('/members/me');
-      final data = res.data['data'] as Map<String, dynamic>?
-          ?? res.data as Map<String, dynamic>;
-      return MemberProfile.fromJson(data);
-    } catch (_) {
-      return null;
-    }
+  Future<MemberProfile> getProfile() async {
+    final res = await _dio.get('/me');
+    final data = res.data['data'] as Map<String, dynamic>? ?? res.data as Map<String, dynamic>;
+    return MemberProfile.fromJson(data);
   }
 
   Future<void> logout() async {
-    try { await _dio.post('/auth/logout'); } catch (_) {}
-    await clearTokens();
+    await clearToken();
   }
 }
 

@@ -16,9 +16,16 @@ import (
 )
 
 type lastScanEntry struct {
-	DeviceUserID string    `json:"device_user_id"`
-	Name         string    `json:"name"`
-	ScannedAt    time.Time `json:"scanned_at"`
+	DeviceUserID     string     `json:"device_user_id"`
+	Name             string     `json:"name"`
+	ScannedAt        time.Time  `json:"scanned_at"`
+	SubjectType      string     `json:"subject_type,omitempty"` // "member" | "trainer" | "staff"
+	SubjectID        uint       `json:"subject_id,omitempty"`
+	Role             string     `json:"role,omitempty"`         // trainer role / staff role
+	MembershipStatus string     `json:"membership_status,omitempty"`
+	PlanName         string     `json:"plan_name,omitempty"`
+	MembershipEnd    *time.Time `json:"membership_end,omitempty"`
+	Action           string     `json:"action,omitempty"` // "check_in" | "check_out"
 }
 
 // memberScanMu serialises concurrent persistScan calls for the same member,
@@ -87,6 +94,9 @@ type enrollRes struct {
 type BiometricHandler struct {
 	memberRepo      repositories.MemberRepository
 	attendanceRepo  repositories.AttendanceRepository
+	trainerRepo     repositories.TrainerRepository
+	staffRepo       repositories.StaffRepository
+	settingRepo     repositories.GymSettingRepository
 	logger          *slog.Logger
 	onExpiredScan   func(member *models.Member) // set after construction to avoid circular dep
 }
@@ -94,11 +104,15 @@ type BiometricHandler struct {
 func NewBiometricHandler(
 	memberRepo repositories.MemberRepository,
 	attendanceRepo repositories.AttendanceRepository,
+	trainerRepo repositories.TrainerRepository,
+	staffRepo repositories.StaffRepository,
 	logger *slog.Logger,
 ) *BiometricHandler {
 	return &BiometricHandler{
 		memberRepo:     memberRepo,
 		attendanceRepo: attendanceRepo,
+		trainerRepo:    trainerRepo,
+		staffRepo:      staffRepo,
 		logger:         logger,
 	}
 }
@@ -159,25 +173,65 @@ func (h *BiometricHandler) NotifyScan(w http.ResponseWriter, r *http.Request) {
 		DeviceUserID string `json:"device_user_id"`
 		Name         string `json:"name"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.DeviceUserID == "" {
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || !isNumericDeviceID(req.DeviceUserID) {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
 
-	// Update the in-memory last-scan for the live scan display.
-	lastScanMu.Lock()
-	lastScanVal = &lastScanEntry{
+	// Quick synchronous lookup (member → trainer → staff) so the display screen
+	// gets the person's name and details immediately.
+	entry := &lastScanEntry{
 		DeviceUserID: req.DeviceUserID,
 		Name:         req.Name,
 		ScannedAt:    time.Now(),
 	}
+	if member, err := h.memberRepo.FindByDeviceUserID(req.DeviceUserID); err == nil && member != nil {
+		if member.User.FirstName != "" || member.User.LastName != "" {
+			entry.Name = member.User.FirstName + " " + member.User.LastName
+		}
+		entry.SubjectType = "member"
+		entry.SubjectID = member.ID
+		entry.MembershipStatus = string(member.MembershipStatus)
+		if member.CurrentSubscription != nil {
+			entry.PlanName = member.CurrentSubscription.Plan.Name
+			endDate := member.CurrentSubscription.EndDate
+			entry.MembershipEnd = &endDate
+		}
+	} else if trainer, err := h.trainerRepo.FindByDeviceUserID(req.DeviceUserID); err == nil && trainer != nil {
+		entry.Name = trainer.User.FirstName + " " + trainer.User.LastName
+		entry.SubjectType = "trainer"
+		entry.SubjectID = trainer.ID
+		entry.Role = "Trainer"
+		entry.MembershipStatus = "active"
+	} else if staff, err := h.staffRepo.FindByDeviceUserID(req.DeviceUserID); err == nil && staff != nil {
+		entry.Name = staff.FirstName + " " + staff.LastName
+		entry.SubjectType = "staff"
+		entry.SubjectID = staff.ID
+		entry.Role = staff.Role
+		entry.MembershipStatus = "active"
+	}
+
+	lastScanMu.Lock()
+	lastScanVal = entry
 	lastScanMu.Unlock()
 
-	// Persist the scan as an attendance record asynchronously so the ADMS
-	// device gets an immediate response without waiting on DB writes.
+	// Persist the attendance record asynchronously so the ADMS device gets
+	// an immediate response without waiting on DB writes.
 	go h.persistScan(req.DeviceUserID)
 
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func isNumericDeviceID(s string) bool {
+	if s == "" {
+		return false
+	}
+	for _, c := range s {
+		if c < '0' || c > '9' {
+			return false
+		}
+	}
+	return true
 }
 
 func (h *BiometricHandler) persistScan(deviceUserID string) {
@@ -185,6 +239,26 @@ func (h *BiometricHandler) persistScan(deviceUserID string) {
 	if err != nil || member == nil {
 		h.logger.Warn("biometric scan: member not found", "device_user_id", deviceUserID)
 		return
+	}
+
+	// Enrich the in-memory last-scan entry with membership details now that we have them.
+	enrichLastScan := func(action string) {
+		lastScanMu.Lock()
+		if lastScanVal != nil && lastScanVal.DeviceUserID == deviceUserID {
+			lastScanVal.SubjectID = member.ID
+			lastScanVal.SubjectType = "member"
+			lastScanVal.MembershipStatus = string(member.MembershipStatus)
+			lastScanVal.Action = action
+			if member.User.FirstName != "" || member.User.LastName != "" {
+				lastScanVal.Name = member.User.FirstName + " " + member.User.LastName
+			}
+			if member.CurrentSubscription != nil {
+				lastScanVal.PlanName = member.CurrentSubscription.Plan.Name
+				endDate := member.CurrentSubscription.EndDate
+				lastScanVal.MembershipEnd = &endDate
+			}
+		}
+		lastScanMu.Unlock()
 	}
 
 	// Serialise concurrent scans for the same member so rapid bursts from the
@@ -197,6 +271,7 @@ func (h *BiometricHandler) persistScan(deviceUserID string) {
 	if member.MembershipStatus == models.MemberStatusExpired ||
 		member.MembershipStatus == models.MemberStatusCancelled {
 		h.logger.Info("biometric scan: member not active, skipping attendance", "member_id", member.ID)
+		enrichLastScan("check_in")
 		if h.onExpiredScan != nil && member.DeviceUserID != nil {
 			h.onExpiredScan(member)
 		}
@@ -220,6 +295,7 @@ func (h *BiometricHandler) persistScan(deviceUserID string) {
 			h.logger.Error("biometric scan: check-out failed", "attendance_id", open.ID, "err", err)
 		} else {
 			h.logger.Info("biometric scan: checked out", "member_id", member.ID, "duration_mins", durMins)
+			enrichLastScan("check_out")
 		}
 		return
 	}
@@ -235,6 +311,7 @@ func (h *BiometricHandler) persistScan(deviceUserID string) {
 		h.logger.Error("biometric scan: check-in failed", "member_id", member.ID, "err", err)
 	} else {
 		h.logger.Info("biometric scan: checked in", "member_id", member.ID)
+		enrichLastScan("check_in")
 	}
 }
 

@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react'
-import { useForm } from 'react-hook-form'
+import { useValidatedForm } from '@/hooks/useValidatedForm'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { toast } from 'sonner'
@@ -17,22 +17,23 @@ import { Textarea } from '@/components/ui/textarea'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { vendorsApi, type Vendor } from '@/api/vendors.api'
+import { confirmAction } from '@/components/shared/confirmAction'
 
 const VENDOR_CATEGORIES = ['Equipment', 'Supplements', 'Maintenance', 'Cleaning', 'Stationery', 'IT & Tech', 'Food & Beverage', 'Uniforms', 'Marketing', 'Other']
 const PAYMENT_TERMS = ['Immediate', 'Net 7', 'Net 15', 'Net 30', 'Net 45', 'Net 60', 'Advance']
 
 const schema = z.object({
-  name:          z.string().min(1, 'Required'),
+  name:          z.string().min(1, 'Name is required'),
   contact_name:  z.string().optional(),
   phone:         z.string().min(10, 'Enter at least 10 digits'),
-  email:         z.string().email('Invalid email').optional().or(z.literal('')),
+  email:         z.string().email('Enter a valid email').optional().or(z.literal('')),
   address:       z.string().optional(),
   city:          z.string().optional(),
   state:         z.string().optional(),
   pincode:       z.string().optional(),
   gst_number:    z.string().optional(),
   pan_number:    z.string().optional(),
-  category:      z.string().min(1, 'Required'),
+  category:      z.string().min(1, 'Category is required'),
   payment_terms: z.string().optional(),
   credit_limit:  z.coerce.number().optional(),
   bank_name:     z.string().optional(),
@@ -55,7 +56,7 @@ function VendorForm({ item, onSave, onClose }: {
 }) {
   const qc = useQueryClient()
   const isEdit = !!item
-  const { register, handleSubmit, formState: { errors } } = useForm<FormValues>({
+  const { register, handleSubmit, formState: { errors } } = useValidatedForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: item ? {
       name: item.name, contact_name: item.contact_name ?? '', phone: item.phone,
@@ -274,8 +275,8 @@ export default function VendorsPage() {
   const activeCount = vendors.filter(v => v.status === 'active').length
   const categories = new Set(vendors.map(v => v.category)).size
 
-  const handleDelete = (id: number, name: string) => {
-    if (!confirm(`Delete vendor "${name}"? This cannot be undone.`)) return
+  const handleDelete = async (id: number, name: string) => {
+    if (!(await confirmAction({ title: `Delete vendor "${name}"?`, description: 'This cannot be undone.', confirmLabel: 'Delete' }))) return
     deleteMutation.mutate(id)
   }
 

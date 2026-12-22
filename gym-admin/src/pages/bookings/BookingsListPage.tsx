@@ -394,6 +394,7 @@ export default function BookingsListPage() {
         title="Cancel Booking"
         description={cancelTarget ? `Cancel booking #${cancelTarget.id} for ${getPersonDisplay(cancelTarget)}?` : ''}
         confirmLabel="Cancel Booking"
+        cancelLabel="Keep booking"
         variant="destructive"
         isLoading={cancelMutation.isPending}
       >

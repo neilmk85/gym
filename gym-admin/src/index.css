@@ -207,3 +207,49 @@ input[type="number"]::-webkit-inner-spin-button {
 input[type="number"] {
   -moz-appearance: textfield;
 }
+
+/*
+ * Text field states, after Booking.com's form. useValidatedForm sets aria-invalid
+ * and data-valid; any other field can set them by hand. Written outside the Tailwind
+ * layers, with a focus rule, so a page's own border or ring classes don't hide them.
+ */
+input[aria-invalid='true'],
+input[aria-invalid='true']:focus,
+textarea[aria-invalid='true'],
+textarea[aria-invalid='true']:focus,
+select[aria-invalid='true'],
+select[aria-invalid='true']:focus {
+  border-color: hsl(var(--destructive));
+  --tw-ring-color: hsl(var(--destructive));
+}
+
+/* Icons sit inside text fields only. Dropdowns, date/time and password fields already use that corner. */
+input[aria-invalid='true']:not([type='checkbox'], [type='radio'], [type='password'], [type='file'], [type='range'], [type='color'], [type='date'], [type='time'], [type='datetime-local'], [type='month']),
+textarea[aria-invalid='true'] {
+  padding-right: 2.5rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ef4444' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 7.5v5M12 16.2v.1'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  background-size: 1.25rem;
+}
+
+textarea[aria-invalid='true'] {
+  background-position: right 0.75rem top 0.75rem;
+}
+
+input[data-valid='true']:not([type='checkbox'], [type='radio'], [type='password'], [type='file'], [type='range'], [type='color'], [type='date'], [type='time'], [type='datetime-local'], [type='month']) {
+  padding-right: 2.5rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2316a34a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M8 12.5l2.7 2.7L16 9.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  background-size: 1.25rem;
+}
+
+/* Phone boxes are narrow beside the +91 prefix: a smaller icon keeps all ten digits visible */
+input[type='tel'][aria-invalid='true'],
+input[type='tel'][data-valid='true'] {
+  padding-left: 0.625rem;
+  padding-right: 1.75rem;
+  background-size: 1rem;
+  background-position: right 0.5rem center;
+}

@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
-import { useForm, useWatch } from 'react-hook-form'
+import { useWatch } from 'react-hook-form'
+import { useValidatedForm } from '@/hooks/useValidatedForm'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { toast } from 'sonner'
@@ -22,9 +23,9 @@ const STAFF_ROLES: Record<string, string> = { trainer: 'Trainer', receptionist: 
 
 const schema = z.object({
   role:                     z.enum(['trainer', 'receptionist', 'manager', 'other']).default('other'),
-  first_name:               z.string().min(1, 'Required'),
-  last_name:                z.string().min(1, 'Required'),
-  email:                    z.string().email('Invalid email'),
+  first_name:               z.string().min(1, 'First name is required'),
+  last_name:                z.string().min(1, 'Last name is required'),
+  email:                    z.string().email('Enter a valid email'),
   phone:                    z.string().min(10, 'Enter at least 10 digits'),
   secondary_phone:          z.string().optional(),
   date_of_birth:            z.string().optional(),
@@ -37,7 +38,7 @@ const schema = z.object({
   employment_type:          z.enum(['full_time', 'part_time', 'contract', 'intern']),
   date_of_joining:          z.string().optional(),
   reporting_to:             z.string().optional(),
-  salary:                   z.coerce.number().min(0, 'Required'),
+  salary:                   z.coerce.number().min(0, 'Salary must be 0 or more'),
   status:                   z.enum(['active', 'inactive', 'on_leave', 'resigned']).optional(),
   pan_number:               z.string().optional(),
   aadhar_number:            z.string().optional(),
@@ -70,7 +71,7 @@ export default function StaffFormPage() {
     enabled: isEdit,
   })
 
-  const { register, handleSubmit, reset, control, formState: { errors, isSubmitting } } = useForm<FormValues>({
+  const { register, handleSubmit, reset, control, formState: { errors, isSubmitting } } = useValidatedForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
       role: (presetRole ?? 'other') as FormValues['role'], first_name: '', last_name: '', email: '', phone: '', secondary_phone: '',

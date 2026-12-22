@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useForm } from 'react-hook-form'
+import { useValidatedForm } from '@/hooks/useValidatedForm'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { toast } from 'sonner'
@@ -45,7 +45,7 @@ export default function PTPackageFormPage() {
     ? (pkgsData as any)?.pt_packages?.find((p: any) => p.id === pkgId)
     : undefined
 
-  const { register, handleSubmit, reset, formState: { errors } } = useForm<FormValues>({
+  const { register, handleSubmit, reset, formState: { errors } } = useValidatedForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: { validity_days: 90, duration_minutes: 60, price: 0, category: 'Personal Training', gym_pct: 60 },
   })
@@ -161,7 +161,7 @@ export default function PTPackageFormPage() {
 
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <Label>Validity (days)</Label>
+                <Label>Validity (days) <span className="text-destructive">*</span></Label>
                 <Input type="number" min="1" {...register('validity_days')} placeholder="90" />
                 {errors.validity_days && <p className="text-xs text-destructive">{errors.validity_days.message}</p>}
               </div>

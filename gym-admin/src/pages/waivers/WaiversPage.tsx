@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { useForm } from 'react-hook-form'
+import { useValidatedForm } from '@/hooks/useValidatedForm'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { toast } from 'sonner'
@@ -108,7 +108,7 @@ function CreateWaiverDrawer({
   onClose: () => void
 }) {
   const qc = useQueryClient()
-  const { register, handleSubmit, watch, reset, formState: { errors } } = useForm<CreateFormValues>({
+  const { register, handleSubmit, watch, reset, formState: { errors } } = useValidatedForm<CreateFormValues>({
     resolver: zodResolver(createSchema),
     defaultValues: { waiver_type: 'liability' },
   })

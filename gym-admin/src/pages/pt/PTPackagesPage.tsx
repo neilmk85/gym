@@ -15,6 +15,7 @@ import {
   loadCategories, saveCategories, type PTCategory,
   loadPackageDurations,
 } from '@/lib/service-types'
+import { confirmAction } from '@/components/shared/confirmAction'
 
 const QUERY_KEY = ['billing', 'pt-packages']
 
@@ -427,7 +428,7 @@ export default function PTPackagesPage() {
                             <button
                               title="Deactivate package"
                               className="p-1.5 rounded-md text-muted-foreground hover:text-red-600 hover:bg-red-50 transition-colors"
-                              onClick={() => deactivateMutation.mutate(pkg.id)}
+                              onClick={async () => { if (await confirmAction({ title: `Deactivate "${pkg.name}"?`, description: 'The package will be marked inactive.', confirmLabel: 'Deactivate' })) deactivateMutation.mutate(pkg.id) }}
                               disabled={deactivateMutation.isPending}
                             >
                               <Ban className="w-3.5 h-3.5" />

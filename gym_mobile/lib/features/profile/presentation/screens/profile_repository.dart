@@ -62,20 +62,6 @@ class PaymentRecord {
   }
 }
 
-class MemberStats {
-  final int totalVisits;
-  final int thisMonthVisits;
-  final int streak;
-  final Set<String> visitDates;
-
-  const MemberStats({
-    required this.totalVisits,
-    required this.thisMonthVisits,
-    required this.streak,
-    required this.visitDates,
-  });
-}
-
 class ProfileRepository {
   ProfileRepository(this._dio);
   final Dio _dio;
@@ -109,54 +95,6 @@ class ProfileRepository {
     }
   }
 
-  Future<MemberStats> getStats(int memberId) async {
-    final records = await getAttendance(memberId);
-    final now   = DateTime.now();
-    final month = now.month;
-    final year  = now.year;
-
-    final visitDates = records.map((r) => r.date).toSet();
-    final thisMonth  = records.where((r) {
-      try {
-        final d = DateTime.parse(r.date);
-        return d.month == month && d.year == year;
-      } catch (_) {
-        return false;
-      }
-    }).length;
-
-    // Calculate current streak (consecutive days ending today or yesterday)
-    int streak = 0;
-    var checkDay = DateTime(now.year, now.month, now.day);
-    while (true) {
-      final ds = '${checkDay.year}-${checkDay.month.toString().padLeft(2,'0')}-${checkDay.day.toString().padLeft(2,'0')}';
-      if (visitDates.contains(ds)) {
-        streak++;
-        checkDay = checkDay.subtract(const Duration(days: 1));
-      } else {
-        break;
-      }
-    }
-
-    return MemberStats(
-      totalVisits:     records.length,
-      thisMonthVisits: thisMonth,
-      streak:          streak,
-      visitDates:      visitDates,
-    );
-  }
 }
 
 final profileRepoProvider = Provider((ref) => ProfileRepository(ref.read(dioProvider)));
-
-final memberStatsProvider = FutureProvider.autoDispose
-    .family<MemberStats, int>((ref, memberId) =>
-        ref.read(profileRepoProvider).getStats(memberId));
-
-final attendanceProvider = FutureProvider.autoDispose
-    .family<List<AttendanceRecord>, int>((ref, memberId) =>
-        ref.read(profileRepoProvider).getAttendance(memberId));
-
-final paymentsProvider = FutureProvider.autoDispose
-    .family<List<PaymentRecord>, int>((ref, memberId) =>
-        ref.read(profileRepoProvider).getPayments(memberId));

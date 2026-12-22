@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
-import '../../../home/data/home_repository.dart';
+import '../../../profile/data/member_portal_repository.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -18,13 +18,13 @@ class HomeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final authState  = ref.watch(authUserProvider);
-    final profile    = ref.watch(memberProfileProvider);
-    final user       = authState.valueOrNull;
-    final firstName  = user?.firstName ?? 'there';
-    final memberId   = profile?.id ?? user?.id ?? 0;
+    final profile   = ref.watch(memberProfileProvider).valueOrNull;
+    final statsAsync = ref.watch(portalStatsProvider);
+    final attendanceAsync = ref.watch(portalAttendanceProvider);
 
-    final bookingsAsync = ref.watch(upcomingBookingsProvider(memberId));
+    final firstName  = profile?.user.firstName ?? 'there';
+    final daysLeft   = profile?.daysLeft ?? 0;
+    final isExpiring = daysLeft <= 7 && daysLeft >= 0 && profile != null;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -46,98 +46,64 @@ class HomeScreen extends ConsumerWidget {
                               style: const TextStyle(fontSize: 15, color: AppColors.textSecondary)),
                           const SizedBox(height: 2),
                           Text(firstName,
-                              style: const TextStyle(
-                                fontSize: 32, fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
+                              style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w700,
+                                  color: AppColors.textPrimary)),
                         ],
                       ),
                     ),
-                    _AvatarButton(name: user?.fullName ?? ''),
+                    _AvatarButton(name: profile?.user.fullName ?? ''),
                   ],
                 ),
               ),
             ),
+
+            // ── Expiry warning ───────────────────────────────────────────
+            if (isExpiring)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+                  child: Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: AppColors.warning.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppColors.warning.withOpacity(0.4)),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.warning_amber_outlined,
+                            color: AppColors.warning, size: 20),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            daysLeft == 0
+                                ? 'Your membership expires today! Contact gym to renew.'
+                                : 'Your membership expires in $daysLeft days. Contact gym to renew.',
+                            style: const TextStyle(color: AppColors.warning, fontSize: 13),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
 
             // ── Membership Card ─────────────────────────────────────────
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
+                padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
                 child: _MembershipCard(profile: profile),
               ),
             ),
 
-            // ── Upcoming bookings ───────────────────────────────────────
+            // ── Quick stats row ──────────────────────────────────────────
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 32, 24, 8),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text('Upcoming Classes',
-                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
-                    GestureDetector(
-                      onTap: () => context.go('/classes'),
-                      child: const Text('See all',
-                          style: TextStyle(fontSize: 13, color: AppColors.primary, fontWeight: FontWeight.w500)),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            bookingsAsync.when(
-              loading: () => const SliverToBoxAdapter(child: _ShimmerList()),
-              error: (_, __) => const SliverToBoxAdapter(
-                child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 24),
-                  child: _EmptyClasses(),
-                ),
-              ),
-              data: (bookings) {
-                if (bookings.isEmpty) {
-                  return const SliverToBoxAdapter(
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 24),
-                      child: _EmptyClasses(),
-                    ),
-                  );
-                }
-                return SliverList(
-                  delegate: SliverChildBuilderDelegate(
-                    (context, i) => Padding(
-                      padding: const EdgeInsets.fromLTRB(24, 0, 24, 10),
-                      child: _BookingCard(booking: bookings[i]),
-                    ),
-                    childCount: bookings.length,
-                  ),
-                );
-              },
-            ),
-
-            // ── This Week strip ─────────────────────────────────────────
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text('This Week',
-                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
-                    GestureDetector(
-                      onTap: () => context.go('/classes'),
-                      child: const Text('Book a class',
-                          style: TextStyle(fontSize: 13, color: AppColors.primary, fontWeight: FontWeight.w500)),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-                child: bookingsAsync.when(
-                  loading: () => const SizedBox.shrink(),
-                  error:   (_, __) => const SizedBox.shrink(),
-                  data:    (bookings) => _WeekStrip(bookings: bookings),
+                padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+                child: statsAsync.when(
+                  loading: () => _StatsRowSkeleton(),
+                  error: (_, __) => const SizedBox.shrink(),
+                  data: (stats) => _StatsRow(stats: stats),
                 ),
               ),
             ),
@@ -145,14 +111,15 @@ class HomeScreen extends ConsumerWidget {
             // ── Quick actions ───────────────────────────────────────────
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
+                padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
                 child: const Text('Quick Actions',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary)),
               ),
             ),
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 12, 24, 40),
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 0),
                 child: Row(
                   children: [
                     Expanded(child: _QuickAction(
@@ -162,7 +129,7 @@ class HomeScreen extends ConsumerWidget {
                     )),
                     const SizedBox(width: 12),
                     Expanded(child: _QuickAction(
-                      icon: Icons.calendar_month_outlined,
+                      icon: Icons.calendar_today_outlined,
                       label: 'Book Class',
                       onTap: () => context.go('/classes'),
                     )),
@@ -170,12 +137,60 @@ class HomeScreen extends ConsumerWidget {
                     Expanded(child: _QuickAction(
                       icon: Icons.fitness_center_outlined,
                       label: 'My Plan',
-                      onTap: () => context.go('/workouts'),
+                      onTap: () => context.go('/fitness'),
                     )),
                   ],
                 ),
               ),
             ),
+
+            // ── Recent check-ins ────────────────────────────────────────
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 28, 24, 8),
+                child: const Text('Recent Check-ins',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary)),
+              ),
+            ),
+
+            attendanceAsync.when(
+              loading: () => SliverToBoxAdapter(child: _ShimmerList()),
+              error: (_, __) => const SliverToBoxAdapter(child: SizedBox.shrink()),
+              data: (records) {
+                final recent = records.take(3).toList();
+                if (recent.isEmpty) {
+                  return SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 0, 24, 0),
+                      child: Container(
+                        padding: const EdgeInsets.all(20),
+                        decoration: BoxDecoration(
+                          color: AppColors.card,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: AppColors.divider),
+                        ),
+                        child: const Center(
+                          child: Text('No check-ins yet',
+                              style: TextStyle(color: AppColors.textMuted, fontSize: 14)),
+                        ),
+                      ),
+                    ),
+                  );
+                }
+                return SliverList(
+                  delegate: SliverChildBuilderDelegate(
+                    (context, i) => Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+                      child: _CheckInTile(record: recent[i]),
+                    ),
+                    childCount: recent.length,
+                  ),
+                );
+              },
+            ),
+
+            const SliverToBoxAdapter(child: SizedBox(height: 40)),
           ],
         ),
       ),
@@ -211,7 +226,8 @@ class _AvatarButton extends StatelessWidget {
         ),
         child: Center(
           child: Text(_initials,
-              style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700)),
+              style: const TextStyle(color: Colors.white, fontSize: 15,
+                  fontWeight: FontWeight.w700)),
         ),
       ),
     );
@@ -239,7 +255,6 @@ class _MembershipCard extends StatelessWidget {
       } catch (_) {}
     }
 
-    final isActive = status.toLowerCase() == 'active';
     final isExpiring = daysLeft <= 7 && daysLeft >= 0;
 
     return Container(
@@ -268,18 +283,20 @@ class _MembershipCard extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(planName,
-                  style: const TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w500)),
+                  style: const TextStyle(color: Colors.white70, fontSize: 13,
+                      fontWeight: FontWeight.w500)),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: isActive
+                  color: status.toLowerCase() == 'active'
                       ? Colors.white.withOpacity(0.2)
                       : Colors.red.withOpacity(0.3),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
-                  isActive ? 'Active' : status.toUpperCase(),
-                  style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
+                  status.toLowerCase() == 'active' ? 'Active' : status.toUpperCase(),
+                  style: const TextStyle(color: Colors.white, fontSize: 11,
+                      fontWeight: FontWeight.w700),
                 ),
               ),
             ],
@@ -287,7 +304,8 @@ class _MembershipCard extends StatelessWidget {
           const SizedBox(height: 16),
           Text(
             daysLeft > 0 ? '$daysLeft days left' : 'Expired',
-            style: const TextStyle(color: Colors.white, fontSize: 36, fontWeight: FontWeight.w800),
+            style: const TextStyle(color: Colors.white, fontSize: 36,
+                fontWeight: FontWeight.w800),
           ),
           if (expiry.isNotEmpty) ...[
             const SizedBox(height: 4),
@@ -298,11 +316,8 @@ class _MembershipCard extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(memberCode,
-                  style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 1.5,
+                  style: const TextStyle(color: Colors.white, fontSize: 14,
+                      fontWeight: FontWeight.w600, letterSpacing: 1.5,
                       fontFamily: 'monospace')),
               GestureDetector(
                 onTap: () => context.push('/qr'),
@@ -323,159 +338,63 @@ class _MembershipCard extends StatelessWidget {
   }
 }
 
-// ── Empty classes state ───────────────────────────────────────────────────────
-class _EmptyClasses extends StatelessWidget {
-  const _EmptyClasses();
+// ── Stats row ─────────────────────────────────────────────────────────────────
+class _StatsRow extends StatelessWidget {
+  const _StatsRow({required this.stats});
+  final MemberStats stats;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         color: AppColors.card,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.divider),
       ),
-      child: Column(
-        children: [
-          const Icon(Icons.calendar_today_outlined, color: AppColors.textMuted, size: 32),
-          const SizedBox(height: 12),
-          const Text('No upcoming classes',
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 15, fontWeight: FontWeight.w500)),
-          const SizedBox(height: 4),
-          const Text('Browse and book your next class',
-              style: TextStyle(color: AppColors.textMuted, fontSize: 13)),
-          const SizedBox(height: 16),
-          OutlinedButton(
-            onPressed: () => context.go('/classes'),
-            style: OutlinedButton.styleFrom(
-              side: const BorderSide(color: AppColors.primary),
-              foregroundColor: AppColors.primary,
-              minimumSize: const Size(140, 40),
-            ),
-            child: const Text('Browse Classes'),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ── Booking card ──────────────────────────────────────────────────────────────
-class _BookingCard extends StatelessWidget {
-  const _BookingCard({required this.booking});
-  final UpcomingBooking booking;
-
-  @override
-  Widget build(BuildContext context) {
-    String timeLabel = booking.startTime;
-    try {
-      final dt = DateFormat('HH:mm:ss').parse(booking.startTime);
-      timeLabel = DateFormat('h:mm a').format(dt);
-    } catch (_) {}
-
-    String dateLabel = booking.classDate;
-    try {
-      final dt = DateTime.parse(booking.classDate);
-      final today = DateTime.now();
-      final isToday = dt.year == today.year && dt.month == today.month && dt.day == today.day;
-      final isTomorrow = dt.difference(DateTime(today.year, today.month, today.day)).inDays == 1;
-      if (isToday) dateLabel = 'Today';
-      else if (isTomorrow) dateLabel = 'Tomorrow';
-      else dateLabel = DateFormat('EEE, MMM d').format(dt);
-    } catch (_) {}
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(14),
-        border: Border(left: BorderSide(color: AppColors.primary, width: 3)),
-      ),
       child: Row(
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(booking.className,
-                    style: const TextStyle(color: AppColors.textPrimary, fontSize: 16, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 4),
-                Text(booking.trainerName,
-                    style: const TextStyle(color: AppColors.textSecondary, fontSize: 13)),
-              ],
-            ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(timeLabel,
-                  style: const TextStyle(color: AppColors.textPrimary, fontSize: 13, fontWeight: FontWeight.w600)),
-              const SizedBox(height: 2),
-              Text(dateLabel,
-                  style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
-            ],
-          ),
+          Expanded(child: _StatCell(label: 'Total Visits', value: '${stats.totalVisits}')),
+          Container(width: 1, height: 48, color: AppColors.divider),
+          Expanded(child: _StatCell(label: 'This Month', value: '${stats.thisMonthVisits}')),
+          Container(width: 1, height: 48, color: AppColors.divider),
+          Expanded(child: _StatCell(label: 'Streak', value: '${stats.streak} days')),
         ],
       ),
     );
   }
 }
 
-// ── Week strip ────────────────────────────────────────────────────────────────
-class _WeekStrip extends StatelessWidget {
-  const _WeekStrip({required this.bookings});
-  final List<UpcomingBooking> bookings;
+class _StatCell extends StatelessWidget {
+  const _StatCell({required this.label, required this.value});
+  final String label;
+  final String value;
 
   @override
   Widget build(BuildContext context) {
-    final today = DateTime.now();
-    final monday = today.subtract(Duration(days: today.weekday - 1));
-    final bookedDates = bookings.map((b) => b.classDate).toSet();
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 16),
+      child: Column(
+        children: [
+          Text(value,
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary)),
+          const SizedBox(height: 2),
+          Text(label,
+              style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+        ],
+      ),
+    );
+  }
+}
 
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: List.generate(7, (i) {
-        final day = monday.add(Duration(days: i));
-        final dateStr = '${day.year}-${day.month.toString().padLeft(2,'0')}-${day.day.toString().padLeft(2,'0')}';
-        final isToday = day.day == today.day && day.month == today.month;
-        final hasClass = bookedDates.contains(dateStr);
-        final dayName = ['M','T','W','T','F','S','S'][i];
-
-        return Column(
-          children: [
-            Text(dayName,
-                style: TextStyle(
-                    fontSize: 11,
-                    color: isToday ? AppColors.primary : AppColors.textMuted,
-                    fontWeight: isToday ? FontWeight.w700 : FontWeight.w400)),
-            const SizedBox(height: 6),
-            Container(
-              width: 32, height: 32,
-              decoration: BoxDecoration(
-                color: isToday ? AppColors.primary : AppColors.card,
-                borderRadius: BorderRadius.circular(8),
-                border: isToday ? null : Border.all(color: AppColors.divider),
-              ),
-              child: Center(
-                child: Text('${day.day}',
-                    style: TextStyle(
-                        fontSize: 12,
-                        color: isToday ? Colors.black : AppColors.textSecondary,
-                        fontWeight: FontWeight.w600)),
-              ),
-            ),
-            const SizedBox(height: 4),
-            Container(
-              width: 5, height: 5,
-              decoration: BoxDecoration(
-                color: hasClass ? AppColors.primary : Colors.transparent,
-                shape: BoxShape.circle,
-              ),
-            ),
-          ],
-        );
-      }),
+class _StatsRowSkeleton extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 72,
+      decoration: BoxDecoration(
+        color: AppColors.card, borderRadius: BorderRadius.circular(16),
+      ),
     );
   }
 }
@@ -504,7 +423,8 @@ class _QuickAction extends StatelessWidget {
             const SizedBox(height: 8),
             Text(label,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: AppColors.textSecondary, fontSize: 11, fontWeight: FontWeight.w500)),
+                style: const TextStyle(color: AppColors.textSecondary, fontSize: 11,
+                    fontWeight: FontWeight.w500)),
           ],
         ),
       ),
@@ -512,21 +432,75 @@ class _QuickAction extends StatelessWidget {
   }
 }
 
+// ── Check-in tile ─────────────────────────────────────────────────────────────
+class _CheckInTile extends StatelessWidget {
+  const _CheckInTile({required this.record});
+  final PortalAttendance record;
+
+  @override
+  Widget build(BuildContext context) {
+    String timeLabel = '';
+    String dayLabel = record.date;
+    try {
+      if (record.checkInTime.isNotEmpty) {
+        final dt = DateTime.parse(record.checkInTime);
+        timeLabel = DateFormat('h:mm a').format(dt);
+        final today = DateTime.now();
+        final yesterday = today.subtract(const Duration(days: 1));
+        if (dt.year == today.year && dt.month == today.month && dt.day == today.day) {
+          dayLabel = 'Today';
+        } else if (dt.year == yesterday.year && dt.month == yesterday.month && dt.day == yesterday.day) {
+          dayLabel = 'Yesterday';
+        } else {
+          dayLabel = DateFormat('EEE, MMM d').format(dt);
+        }
+      }
+    } catch (_) {}
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.divider),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 36, height: 36,
+            decoration: BoxDecoration(
+              color: AppColors.primary.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Icon(Icons.login, color: AppColors.primary, size: 16),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(dayLabel,
+                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500,
+                    color: AppColors.textPrimary)),
+          ),
+          if (timeLabel.isNotEmpty)
+            Text(timeLabel,
+                style: const TextStyle(fontSize: 13, color: AppColors.textMuted)),
+        ],
+      ),
+    );
+  }
+}
+
 // ── Shimmer placeholder ───────────────────────────────────────────────────────
 class _ShimmerList extends StatelessWidget {
-  const _ShimmerList();
-
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Column(
         children: List.generate(3, (i) => Container(
-          margin: const EdgeInsets.only(bottom: 10),
-          height: 72,
+          margin: const EdgeInsets.only(bottom: 8),
+          height: 60,
           decoration: BoxDecoration(
-            color: AppColors.card,
-            borderRadius: BorderRadius.circular(14),
+            color: AppColors.card, borderRadius: BorderRadius.circular(12),
           ),
         )),
       ),

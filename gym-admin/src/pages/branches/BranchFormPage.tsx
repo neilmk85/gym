@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useForm } from 'react-hook-form'
+import { useValidatedForm } from '@/hooks/useValidatedForm'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { toast } from 'sonner'
@@ -18,7 +18,7 @@ const schema = z.object({
   city: z.string().optional(),
   state: z.string().optional(),
   phone: z.string().optional(),
-  email: z.string().email('Invalid email').or(z.literal('')).optional(),
+  email: z.string().email('Enter a valid email').or(z.literal('')).optional(),
 })
 
 type FormValues = z.infer<typeof schema>
@@ -27,7 +27,7 @@ export default function BranchFormPage() {
   const navigate = useNavigate()
   const qc = useQueryClient()
 
-  const { register, handleSubmit, formState: { errors } } = useForm<FormValues>({
+  const { register, handleSubmit, formState: { errors } } = useValidatedForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: { name: '', address: '', city: '', state: '', phone: '', email: '' },
   })

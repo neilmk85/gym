@@ -53,7 +53,7 @@ export const membersApi = {
   freeze: (id: number, reason: string, months?: number) =>
     apiFetch<Member>(`/members/${id}/freeze`, {
       method: 'POST',
-      body: JSON.stringify({ reason, freeze_months: months }),
+      body: JSON.stringify({ reason, months }),
     }),
 
   unfreeze: (id: number) =>
@@ -140,8 +140,8 @@ export interface ExpiredScanStat {
 
 export const settingsApi = {
   getBiometric: () =>
-    apiFetch<{ auto_unlink_expired: boolean }>('/settings/biometric'),
+    apiFetch<{ auto_unlink_expired: boolean; enforce_device_access: boolean; device_access_method: string }>('/settings/biometric'),
 
-  updateBiometric: (data: { auto_unlink_expired?: boolean }) =>
+  updateBiometric: (data: { auto_unlink_expired?: boolean; enforce_device_access?: boolean; device_access_method?: string }) =>
     apiFetch<void>('/settings/biometric', { method: 'PATCH', body: JSON.stringify(data) }),
 }

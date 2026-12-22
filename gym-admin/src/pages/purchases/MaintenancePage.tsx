@@ -22,6 +22,7 @@ import {
 import {
   Sheet, SheetContent, SheetHeader, SheetTitle,
 } from '@/components/ui/sheet'
+import { confirmAction } from '@/components/shared/confirmAction'
 
 // ── Constants ──────────────────────────────────────────────────────────────────
 
@@ -79,6 +80,7 @@ interface DrawerProps {
 
 function MaintenanceDrawer({ open, onClose, editing, onSaved }: DrawerProps) {
   const [title, setTitle] = useState(editing?.title ?? '')
+  const [titleError, setTitleError] = useState(false)
   const [description, setDescription] = useState(editing?.description ?? '')
   const [category, setCategory] = useState<MaintenanceCategory>(editing?.category ?? 'other')
   const [priority, setPriority] = useState<MaintenancePriority>(editing?.priority ?? 'medium')
@@ -107,7 +109,7 @@ function MaintenanceDrawer({ open, onClose, editing, onSaved }: DrawerProps) {
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (!title.trim()) { toast.error('Title is required'); return }
+    if (!title.trim()) { setTitleError(true); return }
     const payload = {
       title: title.trim(),
       description,
@@ -139,7 +141,9 @@ function MaintenanceDrawer({ open, onClose, editing, onSaved }: DrawerProps) {
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
           <div className="space-y-1.5">
             <Label>Title <span className="text-red-500">*</span></Label>
-            <Input value={title} onChange={e => setTitle(e.target.value)} placeholder="e.g. Replace treadmill belt" />
+            <Input value={title} onChange={e => { setTitle(e.target.value); setTitleError(false) }}
+              aria-invalid={titleError || undefined} placeholder="e.g. Replace treadmill belt" />
+            {titleError && <p className="text-xs text-destructive">Title is required</p>}
           </div>
 
           <div className="space-y-1.5">
@@ -272,8 +276,8 @@ export default function MaintenancePage() {
     onError: () => toast.error('Failed to delete task'),
   })
 
-  function handleDelete(t: MaintenanceTask) {
-    if (!confirm(`Delete "${t.title}"?`)) return
+  async function handleDelete(t: MaintenanceTask) {
+    if (!(await confirmAction({ title: `Delete "${t.title}"?`, description: 'The maintenance task will be removed.', confirmLabel: 'Delete' }))) return
     deleteMutation.mutate(t.id)
   }
 

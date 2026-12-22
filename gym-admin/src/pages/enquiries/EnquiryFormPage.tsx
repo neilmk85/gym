@@ -1,6 +1,6 @@
 import { useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useForm } from 'react-hook-form'
+import { useValidatedForm } from '@/hooks/useValidatedForm'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { toast } from 'sonner'
@@ -22,7 +22,7 @@ const schema = z.object({
   first_name:          z.string().min(1, 'First name is required'),
   last_name:           z.string().optional(),
   phone:               z.string().min(7, 'Phone is required'),
-  email:               z.string().email('Invalid email').or(z.literal('')).optional(),
+  email:               z.string().email('Enter a valid email').or(z.literal('')).optional(),
   location:            z.string().optional(),
   source:              z.string().optional(),
   source_detail:       z.string().optional(),
@@ -134,7 +134,7 @@ export default function EnquiryFormPage() {
   })
   const enquiry = (data as any)?.enquiry ?? (data as any)
 
-  const form = useForm<FormValues>({
+  const form = useValidatedForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
       first_name: '', last_name: '', phone: '+91 ', email: '',

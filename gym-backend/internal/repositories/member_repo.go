@@ -259,7 +259,7 @@ func (r *memberRepository) FindByMemberCode(memberCode string) (*models.Member, 
 // FindByDeviceUserID returns the member linked to a biometric device user ID.
 func (r *memberRepository) FindByDeviceUserID(deviceUserID string) (*models.Member, error) {
 	var m models.Member
-	err := r.db.Preload("User").Where("device_user_id = ?", deviceUserID).First(&m).Error
+	err := r.db.Preload("User").Preload("CurrentSubscription.Plan").Where("device_user_id = ?", deviceUserID).First(&m).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil

@@ -14,4 +14,6 @@ export interface GymClass {
   status: ClassStatus
   is_active: boolean
   is_free: boolean
+  price: number
+  description?: string
 }

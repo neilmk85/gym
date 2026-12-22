@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"gym-backend/internal/models"
 	"gym-backend/internal/utils"
@@ -104,7 +105,9 @@ func (r *classRepository) ListStartingBetween(from, to time.Time) ([]*models.Cla
 }
 
 func (r *classRepository) Update(c *models.Class) error {
-	return r.db.Save(c).Error
+	// The class arrives with its trainer attached. Saving that too would write the
+	// old trainer back over a changed or removed one.
+	return r.db.Omit(clause.Associations).Save(c).Error
 }
 
 func (r *classRepository) IncrementEnrollment(id uint, delta int) error {

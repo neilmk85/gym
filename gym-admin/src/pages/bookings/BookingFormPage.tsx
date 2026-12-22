@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useForm } from 'react-hook-form'
+import { useValidatedForm } from '@/hooks/useValidatedForm'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { toast } from 'sonner'
@@ -31,12 +31,12 @@ export default function BookingFormPage() {
   const qc = useQueryClient()
   const [mode, setMode] = useState<'member' | 'day_pass'>('member')
 
-  const memberForm = useForm<MemberFormValues>({
+  const memberForm = useValidatedForm<MemberFormValues>({
     resolver: zodResolver(memberSchema),
     defaultValues: { member_id: undefined as any, class_id: undefined as any },
   })
 
-  const dayPassForm = useForm<DayPassFormValues>({
+  const dayPassForm = useValidatedForm<DayPassFormValues>({
     resolver: zodResolver(dayPassSchema),
     defaultValues: { day_pass_id: undefined as any, class_id: undefined as any },
   })

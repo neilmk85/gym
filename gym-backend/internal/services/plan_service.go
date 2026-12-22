@@ -33,11 +33,13 @@ type CreatePlanRequest struct {
 	MaxClassesPerMonth     *int    `json:"max_classes_per_month"`
 	MaxPTSessionsPerMonth  *int    `json:"max_pt_sessions_per_month"`
 	SteamBathPerMonth      *int    `json:"steam_bath_per_month"`
-	GroupClassAccess       bool    `json:"group_class_access"`
+	GroupClassAccess       *bool   `json:"group_class_access"`
 	PTAccess               bool    `json:"pt_access"`
-	LockerAccess           bool    `json:"locker_access"`
-	FacilityAccess         bool    `json:"facility_access"`
-	AutoRenew              bool    `json:"auto_renew"`
+	LockerAccess           *bool   `json:"locker_access"`
+	FacilityAccess         *bool   `json:"facility_access"`
+	GymFloorAccess         *bool   `json:"gym_floor_access"`
+	CardioSectionAccess    *bool   `json:"cardio_section_access"`
+	AutoRenew              *bool   `json:"auto_renew"`
 	GracePeriodDays        int     `json:"grace_period_days"`
 	CancellationNoticeDays int     `json:"cancellation_notice_days"`
 	DisplayOrder           int     `json:"display_order"`
@@ -69,6 +71,8 @@ type UpdatePlanRequest struct {
 	PTAccess               *bool    `json:"pt_access"`
 	LockerAccess           *bool    `json:"locker_access"`
 	FacilityAccess         *bool    `json:"facility_access"`
+	GymFloorAccess         *bool    `json:"gym_floor_access"`
+	CardioSectionAccess    *bool    `json:"cardio_section_access"`
 	AutoRenew              *bool    `json:"auto_renew"`
 	GracePeriodDays        *int     `json:"grace_period_days"`
 	CancellationNoticeDays *int     `json:"cancellation_notice_days"`
@@ -186,15 +190,25 @@ func (s *planService) Create(req CreatePlanRequest, actorID uint, ipAddress stri
 		MaxClassesPerMonth:     req.MaxClassesPerMonth,
 		MaxPTSessionsPerMonth:  req.MaxPTSessionsPerMonth,
 		SteamBathPerMonth:      req.SteamBathPerMonth,
-		GroupClassAccess:       req.GroupClassAccess,
+		GroupClassAccess:       yesUnlessNo(req.GroupClassAccess),
 		PTAccess:               req.PTAccess,
-		LockerAccess:           req.LockerAccess,
-		FacilityAccess:         req.FacilityAccess,
-		AutoRenew:              req.AutoRenew,
+		LockerAccess:           yesUnlessNo(req.LockerAccess),
+		FacilityAccess:         yesUnlessNo(req.FacilityAccess),
+		GymFloorAccess:         yesUnlessNo(req.GymFloorAccess),
+		CardioSectionAccess:    yesUnlessNo(req.CardioSectionAccess),
+		AutoRenew:              yesUnlessNo(req.AutoRenew),
 		GracePeriodDays:        req.GracePeriodDays,
 		CancellationNoticeDays: req.CancellationNoticeDays,
 		IsActive:               true,
 		DisplayOrder:           req.DisplayOrder,
+		SwitchedOff: models.ExplicitNo(map[string]*bool{
+			"group_class_access":    req.GroupClassAccess,
+			"locker_access":         req.LockerAccess,
+			"facility_access":       req.FacilityAccess,
+			"gym_floor_access":      req.GymFloorAccess,
+			"cardio_section_access": req.CardioSectionAccess,
+			"auto_renew":            req.AutoRenew,
+		}),
 	}
 	if plan.GracePeriodDays == 0 {
 		plan.GracePeriodDays = 3
@@ -284,6 +298,12 @@ func (s *planService) Update(id uint, req UpdatePlanRequest, actorID uint, ipAdd
 	}
 	if req.AutoRenew != nil {
 		plan.AutoRenew = *req.AutoRenew
+	}
+	if req.GymFloorAccess != nil {
+		plan.GymFloorAccess = *req.GymFloorAccess
+	}
+	if req.CardioSectionAccess != nil {
+		plan.CardioSectionAccess = *req.CardioSectionAccess
 	}
 	if req.GracePeriodDays != nil {
 		plan.GracePeriodDays = *req.GracePeriodDays
@@ -379,3 +399,6 @@ func (s *planService) auditPlan(userID uint, action string, resourceID uint, old
 		IPAddress:    ip,
 	})
 }
+
+// yesUnlessNo keeps the column's default for a field the request leaves out.
+func yesUnlessNo(value *bool) bool { return value == nil || *value }

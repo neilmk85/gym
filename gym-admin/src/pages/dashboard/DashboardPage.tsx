@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import {
@@ -8,8 +8,10 @@ import {
 import {
   Users, TrendingUp, TrendingDown, CreditCard,
   UserPlus, Calendar, Activity, AlertTriangle, Dumbbell, ChevronRight,
-  Flame, Star, Clock,
+  Flame, Star, Clock, LogIn, LogOut,
 } from 'lucide-react'
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { apiFetch } from '@/api/client'
 import { reportsApi } from '@/api/reports.api'
 import { QUERY_KEYS } from '@/lib/constants'
 import { formatCurrency } from '@/lib/utils'
@@ -156,7 +158,144 @@ function CountTooltip({ active, payload, label }: any) {
 
 // ─── main page ────────────────────────────────────────────────────────────────
 
+interface CheckInRecord {
+  id: number
+  member_id: number
+  check_in_at: string
+  check_out_at?: string
+  method: string
+  member?: { member_code: string; user?: { first_name: string; last_name: string } }
+}
+
+interface MemberGroup {
+  member_id: number
+  name: string
+  memberCode: string
+  visits: number
+  currentlyInside: boolean
+  latestCheckIn: string
+  latestCheckOut?: string
+}
+
+function TodayCheckInsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const todayStr = new Date().toISOString().slice(0, 10)
+  const { data, isLoading } = useQuery<{ attendance: CheckInRecord[] }>({
+    queryKey: ['today-checkins', todayStr],
+    queryFn: () => {
+      const p = new URLSearchParams({ from: `${todayStr} 00:00:00`, to: `${todayStr} 23:59:59`, per_page: '200' })
+      return apiFetch(`/attendance?${p}`)
+    },
+    enabled: open,
+    refetchInterval: open ? 30000 : false,
+  })
+  const records = data?.attendance ?? []
+
+  // Group by member_id — latest check-in time first
+  const grouped: MemberGroup[] = useMemo(() => {
+    const map = new Map<number, MemberGroup>()
+    for (const r of records) {
+      const name = r.member?.user
+        ? `${r.member.user.first_name} ${r.member.user.last_name}`.trim()
+        : `Member #${r.member_id}`
+      const existing = map.get(r.member_id)
+      if (!existing) {
+        map.set(r.member_id, {
+          member_id: r.member_id,
+          name,
+          memberCode: r.member?.member_code ?? '',
+          visits: 1,
+          currentlyInside: !r.check_out_at,
+          latestCheckIn: r.check_in_at,
+          latestCheckOut: r.check_out_at,
+        })
+      } else {
+        existing.visits++
+        // Track if any session is currently open
+        if (!r.check_out_at) existing.currentlyInside = true
+        // Keep the most recent check-in
+        if (r.check_in_at > existing.latestCheckIn) {
+          existing.latestCheckIn = r.check_in_at
+          existing.latestCheckOut = r.check_out_at
+        }
+      }
+    }
+    return Array.from(map.values()).sort((a, b) =>
+      b.latestCheckIn.localeCompare(a.latestCheckIn)
+    )
+  }, [records])
+
+  function fmt(iso: string) {
+    return new Date(iso).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })
+  }
+
+  const uniqueMembers = grouped.length
+  const insideCount = grouped.filter(g => g.currentlyInside).length
+
+  return (
+    <Sheet open={open} onOpenChange={v => !v && onClose()}>
+      <SheetContent side="right" className="w-full sm:max-w-md p-0 flex flex-col">
+        <SheetHeader className="px-5 pt-5 pb-4 border-b">
+          <SheetTitle className="text-base font-semibold">Today's Check-ins</SheetTitle>
+          <p className="text-xs text-muted-foreground mt-0.5">{new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+        </SheetHeader>
+
+        <div className="flex-1 overflow-y-auto">
+          {isLoading ? (
+            <div className="flex items-center justify-center h-32 text-muted-foreground text-sm">Loading…</div>
+          ) : grouped.length === 0 ? (
+            <div className="flex flex-col items-center justify-center h-32 text-muted-foreground text-sm gap-2">
+              <Flame className="h-8 w-8 opacity-20" />
+              No check-ins yet today
+            </div>
+          ) : (
+            <ul className="divide-y divide-border">
+              {grouped.map(g => {
+                const initials = g.name.trim().split(/\s+/).map((w: string) => w[0]).join('').toUpperCase().slice(0, 2)
+                return (
+                  <li key={g.member_id} className="flex items-center gap-3 px-5 py-3.5 hover:bg-muted/40 transition-colors">
+                    <div className="w-9 h-9 rounded-full bg-orange-100 dark:bg-orange-900/30 text-orange-600 dark:text-orange-400 flex items-center justify-center text-xs font-bold flex-shrink-0">
+                      {initials || '?'}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium truncate">{g.name}</p>
+                      <div className="flex items-center gap-1.5 mt-0.5">
+                        {g.memberCode && <p className="text-xs text-muted-foreground">{g.memberCode}</p>}
+                        {g.visits > 1 && (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 font-medium">
+                            {g.visits} visits
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex flex-col items-end gap-0.5 flex-shrink-0">
+                      <div className="flex items-center gap-1 text-xs text-green-600 dark:text-green-400 font-medium">
+                        <LogIn className="h-3 w-3" />{fmt(g.latestCheckIn)}
+                      </div>
+                      {g.currentlyInside ? (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 font-medium">In gym</span>
+                      ) : g.latestCheckOut ? (
+                        <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                          <LogOut className="h-3 w-3" />{fmt(g.latestCheckOut)}
+                        </div>
+                      ) : null}
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </div>
+
+        <div className="px-5 py-3 border-t text-xs text-muted-foreground">
+          {uniqueMembers} member{uniqueMembers !== 1 ? 's' : ''} · {insideCount} currently inside
+        </div>
+      </SheetContent>
+    </Sheet>
+  )
+}
+
 export default function DashboardPage() {
+  const [checkInsOpen, setCheckInsOpen] = useState(false)
   const today      = new Date()
   const from30     = new Date(today); from30.setDate(today.getDate() - 29)
   const monthStart = new Date(today.getFullYear(), today.getMonth(), 1)
@@ -255,6 +394,7 @@ export default function DashboardPage() {
 
   return (
     <div className="min-h-screen bg-background">
+      <TodayCheckInsSheet open={checkInsOpen} onClose={() => setCheckInsOpen(false)} />
 
       {/* ── page header ── */}
       <div className="border-b border-border/40 bg-background px-6 py-6">
@@ -273,8 +413,15 @@ export default function DashboardPage() {
 
           {/* quick stats strip */}
           <div className="flex flex-wrap gap-3">
+            <button
+              onClick={() => setCheckInsOpen(true)}
+              className="flex items-center gap-2 rounded-xl border border-border/40 px-4 py-2 text-sm bg-orange-50 dark:bg-orange-900/20 hover:bg-orange-100 dark:hover:bg-orange-900/30 transition-colors cursor-pointer"
+            >
+              <span className="text-orange-600 dark:text-orange-400"><Flame className="h-4 w-4" /></span>
+              <span className="font-bold text-foreground">{s?.today_check_ins ?? 0}</span>
+              <span className="text-muted-foreground">Check-ins today</span>
+            </button>
             {[
-              { icon: <Flame className="h-4 w-4" />,    label: 'Check-ins today', value: s?.today_check_ins ?? 0,  bg: 'bg-orange-50 dark:bg-orange-900/20',  text: 'text-orange-600 dark:text-orange-400' },
               { icon: <Calendar className="h-4 w-4" />, label: 'Classes today',   value: s?.upcoming_classes ?? 0, bg: 'bg-violet-50 dark:bg-violet-900/20',  text: 'text-violet-600 dark:text-violet-400' },
               { icon: <Dumbbell className="h-4 w-4" />, label: 'Active trainers', value: s?.active_trainers ?? 0,  bg: 'bg-emerald-50 dark:bg-emerald-900/20', text: 'text-emerald-600 dark:text-emerald-400' },
             ].map(item => (

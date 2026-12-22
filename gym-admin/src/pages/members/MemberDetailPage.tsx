@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { useForm } from 'react-hook-form'
+import { useValidatedForm } from '@/hooks/useValidatedForm'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { toast } from 'sonner'
@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select'
+import { NativeSelect } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
 import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -55,9 +56,9 @@ const RELATIONSHIPS = [
 // ─── Edit form schema ─────────────────────────────────────────────────────────
 
 const editSchema = z.object({
-  first_name: z.string().min(1, 'Required'),
-  last_name:  z.string().min(1, 'Required'),
-  phone:      z.string().min(7, 'Required'),
+  first_name: z.string().min(1, 'First name is required'),
+  last_name:  z.string().min(1, 'Last name is required'),
+  phone:      z.string().min(7, 'Phone is required'),
   date_of_birth: z.string().optional(),
   gender:     z.enum(['male', 'female', 'other']).optional(),
   height_cm:  z.coerce.number().int().positive().optional().or(z.literal('')),
@@ -796,7 +797,7 @@ export default function MemberDetailPage() {
 
   // ── Edit form ─────────────────────────────────────────────────────────────
   const u = m?.user
-  const { register, handleSubmit, watch, setValue, reset, formState: { errors } } = useForm<EditValues>({
+  const { register, handleSubmit, watch, setValue, reset, formState: { errors } } = useValidatedForm<EditValues>({
     resolver: zodResolver(editSchema),
     defaultValues: {
       first_name: '', last_name: '', phone: '+91 ',
@@ -3169,15 +3170,15 @@ export default function MemberDetailPage() {
             </div>
             <div className="space-y-1 col-span-2">
               <Label>Gender</Label>
-              <Select
+              <NativeSelect
                 value={watch('gender') ?? ''}
-                onValueChange={v => setValue('gender', v as 'male' | 'female' | 'other')}
+                onValueChange={v => setValue('gender', (v || undefined) as 'male' | 'female' | 'other')}
               >
                 <option value="">Select gender</option>
                 <option value="male">Male</option>
                 <option value="female">Female</option>
                 <option value="other">Other</option>
-              </Select>
+              </NativeSelect>
             </div>
           </div>
 
@@ -3205,10 +3206,13 @@ export default function MemberDetailPage() {
             </div>
             <div className="space-y-1">
               <Label>Relationship</Label>
-              <Select value={watch('emergency_contact_relationship') ?? ''} onValueChange={v => setValue('emergency_contact_relationship', v)}>
+              <NativeSelect value={watch('emergency_contact_relationship') ?? ''} onValueChange={v => setValue('emergency_contact_relationship', v)}>
                 <option value="">Select…</option>
                 {RELATIONSHIPS.map(r => <option key={r} value={r}>{r}</option>)}
-              </Select>
+                {watch('emergency_contact_relationship') && !(RELATIONSHIPS as readonly string[]).includes(watch('emergency_contact_relationship')!) && (
+                  <option value={watch('emergency_contact_relationship')}>{watch('emergency_contact_relationship')}</option>
+                )}
+              </NativeSelect>
             </div>
           </div>
 
@@ -3612,18 +3616,15 @@ export default function MemberDetailPage() {
         confirmLabel="Delete"
         variant="destructive"
         isLoading={deleteMutation.isPending}
-      />
-      {deleteModalOpen && (
-        <div className="fixed inset-0 z-[60] flex items-end justify-center pb-[200px] pointer-events-none">
-          <div className="bg-background border rounded-lg shadow-lg p-4 w-full max-w-sm pointer-events-auto mx-4">
-            <Label htmlFor="dp_delete_reason" className="text-sm font-medium">
-              Reason <span className="text-muted-foreground">(optional)</span>
-            </Label>
-            <Input id="dp_delete_reason" className="mt-1" placeholder="Enter reason..."
-              value={deleteReason} onChange={(e) => setDeleteReason(e.target.value)} />
-          </div>
+      >
+        <div>
+          <Label htmlFor="dp_delete_reason" className="text-sm font-medium">
+            Reason <span className="text-muted-foreground">(optional)</span>
+          </Label>
+          <Input id="dp_delete_reason" className="mt-1" placeholder="Enter reason..."
+            value={deleteReason} onChange={(e) => setDeleteReason(e.target.value)} />
         </div>
-      )}
+      </ConfirmModal>
 
       {/* Freeze Modal */}
       <ConfirmModal
@@ -3635,29 +3636,26 @@ export default function MemberDetailPage() {
         confirmLabel="Freeze"
         variant="default"
         isLoading={freezeMutation.isPending}
-      />
-      {freezeModalOpen && (
-        <div className="fixed inset-0 z-[60] flex items-end justify-center pb-[200px] pointer-events-none">
-          <div className="bg-background border rounded-lg shadow-lg p-4 w-full max-w-sm pointer-events-auto mx-4 space-y-3">
-            <div className="space-y-1">
-              <Label htmlFor="dp_freeze_reason" className="text-sm font-medium">
-                Reason <span className="text-muted-foreground">(optional)</span>
-              </Label>
-              <Input id="dp_freeze_reason" placeholder="e.g. Travelling abroad"
-                value={freezeReason} onChange={(e) => setFreezeReason(e.target.value)} />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="dp_freeze_months" className="text-sm font-medium">Freeze for (months)</Label>
-              <select id="dp_freeze_months" className="w-full border rounded-md px-3 py-2 text-sm bg-background"
-                value={String(freezeMonths)} onChange={(e) => setFreezeMonths(Number(e.target.value))}>
-                {Array.from({ length: 12 }, (_, i) => i + 1).map((mo) => (
-                  <option key={mo} value={String(mo)}>{mo} {mo === 1 ? 'month' : 'months'}</option>
-                ))}
-              </select>
-            </div>
+      >
+        <div className="space-y-3">
+          <div className="space-y-1">
+            <Label htmlFor="dp_freeze_reason" className="text-sm font-medium">
+              Reason <span className="text-muted-foreground">(optional)</span>
+            </Label>
+            <Input id="dp_freeze_reason" placeholder="e.g. Travelling abroad"
+              value={freezeReason} onChange={(e) => setFreezeReason(e.target.value)} />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="dp_freeze_months" className="text-sm font-medium">Freeze for (months)</Label>
+            <select id="dp_freeze_months" className="w-full border rounded-md px-3 py-2 text-sm bg-background"
+              value={String(freezeMonths)} onChange={(e) => setFreezeMonths(Number(e.target.value))}>
+              {Array.from({ length: 12 }, (_, i) => i + 1).map((mo) => (
+                <option key={mo} value={String(mo)}>{mo} {mo === 1 ? 'month' : 'months'}</option>
+              ))}
+            </select>
           </div>
         </div>
-      )}
+      </ConfirmModal>
 
       {/* Unfreeze Modal */}
       <ConfirmModal

@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useForm, Controller } from 'react-hook-form'
+import { Controller } from 'react-hook-form'
+import { useValidatedForm } from '@/hooks/useValidatedForm'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { toast } from 'sonner'
@@ -32,7 +33,7 @@ export default function SubscriptionFormPage() {
   const qc = useQueryClient()
   const [planIdInput, setPlanIdInput] = useState<number | null>(null)
 
-  const { register, handleSubmit, control, watch, formState: { errors }, setError, clearErrors } = useForm<FormValues>({
+  const { register, handleSubmit, control, watch, formState: { errors }, setError, clearErrors } = useValidatedForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
       start_date: new Date().toISOString().split('T')[0],

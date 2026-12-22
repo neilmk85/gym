@@ -18,6 +18,7 @@ type TrainerRepository interface {
 	Update(t *models.TrainerProfile) error
 	Deactivate(id uint) error
 	UpdateDeviceUserID(id uint, deviceUserID *string) error
+	FindByDeviceUserID(deviceUserID string) (*models.TrainerProfile, error)
 
 	// Schedule
 	GetSchedule(trainerID uint) ([]*models.TrainerSchedule, error)
@@ -69,6 +70,18 @@ func (r *trainerRepository) FindByStaffID(staffID uint) (*models.TrainerProfile,
 	var t models.TrainerProfile
 	err := r.db.Preload("User").Preload("Facility").
 		Where("staff_id = ?", staffID).First(&t).Error
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &t, nil
+}
+
+func (r *trainerRepository) FindByDeviceUserID(deviceUserID string) (*models.TrainerProfile, error) {
+	var t models.TrainerProfile
+	err := r.db.Preload("User").Where("device_user_id = ?", deviceUserID).First(&t).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil

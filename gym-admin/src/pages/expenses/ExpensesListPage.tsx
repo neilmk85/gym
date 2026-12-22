@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { useForm, Controller } from 'react-hook-form'
+import { Controller } from 'react-hook-form'
+import { useValidatedForm } from '@/hooks/useValidatedForm'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { toast } from 'sonner'
@@ -24,6 +25,7 @@ import {
   Tag, Wallet, CreditCard, ArrowLeftRight, MoreHorizontal,
   Palette,
 } from 'lucide-react'
+import { confirmAction } from '@/components/shared/confirmAction'
 
 const PER_PAGE = 20
 
@@ -81,7 +83,7 @@ function CategoryForm({
   onSubmit: (v: CategoryFormValues) => void
   loading: boolean
 }) {
-  const { register, handleSubmit, watch, setValue, formState: { errors } } = useForm<CategoryFormValues>({
+  const { register, handleSubmit, watch, setValue, formState: { errors } } = useValidatedForm<CategoryFormValues>({
     resolver: zodResolver(categorySchema),
     defaultValues: {
       name:  initial?.name  ?? '',
@@ -376,7 +378,7 @@ export default function ExpensesListPage() {
                             <Pencil className="h-4 w-4" />
                           </button>
                           <button
-                            onClick={() => { if (confirm('Delete this expense?')) deleteExpense.mutate(exp.id) }}
+                            onClick={async () => { if (await confirmAction({ title: 'Delete this expense?', description: 'The expense will be removed from your records.', confirmLabel: 'Delete' })) deleteExpense.mutate(exp.id) }}
                             className="p-1.5 rounded-lg text-muted-foreground hover:text-red-600 hover:bg-red-50 transition-colors"
                           >
                             <Trash2 className="h-4 w-4" />
@@ -451,7 +453,7 @@ export default function ExpensesListPage() {
                             <Pencil className="h-3.5 w-3.5" />
                           </button>
                           <button
-                            onClick={() => { if (confirm(`Delete "${cat.name}"?`)) deleteCategory.mutate(cat.id) }}
+                            onClick={async () => { if (await confirmAction({ title: `Delete "${cat.name}"?`, description: 'The expense category will be removed.', confirmLabel: 'Delete' })) deleteCategory.mutate(cat.id) }}
                             className="p-1 rounded text-muted-foreground hover:text-red-600 hover:bg-red-50 transition-colors"
                           >
                             <Trash2 className="h-3.5 w-3.5" />

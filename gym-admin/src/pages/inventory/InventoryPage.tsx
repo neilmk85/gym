@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react'
-import { useForm } from 'react-hook-form'
+import { useValidatedForm } from '@/hooks/useValidatedForm'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { toast } from 'sonner'
@@ -14,6 +14,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { equipmentApi, type Equipment } from '@/api/equipment.api'
+import { confirmAction } from '@/components/shared/confirmAction'
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -23,13 +24,13 @@ const CONDITIONS: Record<string, string> = { good: 'Good', fair: 'Fair', needs_r
 // ── Schema ────────────────────────────────────────────────────────────────────
 
 const schema = z.object({
-  name:          z.string().min(1, 'Required'),
-  brand:         z.string().min(1, 'Required'),
-  category:      z.string().min(1, 'Required'),
+  name:          z.string().min(1, 'Name is required'),
+  brand:         z.string().min(1, 'Brand is required'),
+  category:      z.string().min(1, 'Category is required'),
   quantity:      z.coerce.number().min(1, 'At least 1'),
   weight_kg:     z.coerce.number().optional(),
   unit:          z.enum(['pcs', 'pairs', 'kg', 'sets']),
-  condition:     z.string().min(1, 'Required'),
+  condition:     z.string().min(1, 'Condition is required'),
   location:      z.string().optional(),
   serial_number: z.string().optional(),
   purchased_at:  z.string().optional(),
@@ -65,7 +66,7 @@ function EquipmentForm({
   const qc = useQueryClient()
   const isEdit = !!item
 
-  const { register, handleSubmit, watch, formState: { errors, isSubmitting } } = useForm<FormValues>({
+  const { register, handleSubmit, watch, formState: { errors, isSubmitting } } = useValidatedForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: item ? {
       name: item.name, brand: item.brand, category: item.category,
@@ -229,8 +230,8 @@ export default function InventoryPage() {
   const needsRepair = items.filter(i => i.condition === 'needs_repair').length
   const categoryCount = new Set(items.map(i => i.category)).size
 
-  const handleDelete = (id: number, name: string) => {
-    if (!confirm(`Delete "${name}"?`)) return
+  const handleDelete = async (id: number, name: string) => {
+    if (!(await confirmAction({ title: `Delete "${name}"?`, description: 'The item will be removed from inventory.', confirmLabel: 'Delete' }))) return
     deleteMutation.mutate(id)
   }
 

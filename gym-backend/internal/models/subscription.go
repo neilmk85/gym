@@ -59,4 +59,6 @@ type Subscription struct {
 
 	Plan   Plan   `gorm:"foreignKey:PlanID"   json:"plan,omitempty"`
 	Member Member `gorm:"foreignKey:MemberID" json:"member,omitempty"`
+
+	SwitchedOff []string `gorm:"-" json:"-"` // see switched_off.go
 }

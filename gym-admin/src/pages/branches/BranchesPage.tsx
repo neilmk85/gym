@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Plus, MapPin, Phone, Mail, Building2 } from 'lucide-react'
 import { toast } from 'sonner'
+import { confirmAction } from '@/components/shared/confirmAction'
 
 const branchApi = {
   list: () => apiFetch<Branch[]>('/branches'),
@@ -63,7 +64,7 @@ export default function BranchesPage() {
                   variant="ghost"
                   size="sm"
                   className="mt-3 text-red-600 hover:text-red-700 hover:bg-red-50 w-full"
-                  onClick={() => deleteMutation.mutate(b.id)}
+                  onClick={async () => { if (await confirmAction({ title: `Remove ${b.name}?`, description: 'The branch will be taken off your branch list.', confirmLabel: 'Remove branch' })) deleteMutation.mutate(b.id) }}
                   disabled={deleteMutation.isPending}
                 >
                   Remove Branch

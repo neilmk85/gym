@@ -93,14 +93,16 @@ class WorkoutsRepository {
   WorkoutsRepository(this._dio);
   final Dio _dio;
 
-  Future<WorkoutPlan?> getWorkoutPlan(int memberId) async {
+  Future<WorkoutPlan?> getWorkoutPlan() async {
     try {
-      final res = await _dio.get('/members/$memberId/workout-assignments');
+      final res = await _dio.get('/workout-plan');
       final body = res.data as Map? ?? {};
       final data = body['data'] as Map? ?? body;
-      final assignment = data['assignment'] as Map? ?? data['workout_assignment'] as Map? ?? data;
-      if (assignment.isEmpty) return null;
-      return WorkoutPlan.fromJson(Map<String, dynamic>.from(assignment));
+      // Response can be a plan directly, or wrapped in assignment/plan key
+      final plan = data['plan'] as Map? ?? data['workout_plan'] as Map? ??
+          data['assignment'] as Map? ?? (data.containsKey('id') ? data : null);
+      if (plan == null || plan.isEmpty) return null;
+      return WorkoutPlan.fromJson(Map<String, dynamic>.from(plan));
     } catch (_) {
       return null;
     }
@@ -109,6 +111,6 @@ class WorkoutsRepository {
 
 final workoutsRepoProvider = Provider((ref) => WorkoutsRepository(ref.read(dioProvider)));
 
-final workoutPlanProvider = FutureProvider.autoDispose
-    .family<WorkoutPlan?, int>((ref, memberId) =>
-        ref.read(workoutsRepoProvider).getWorkoutPlan(memberId));
+// No longer needs memberId — member portal resolves to the logged-in member automatically
+final workoutPlanProvider = FutureProvider.autoDispose<WorkoutPlan?>(
+    (ref) => ref.read(workoutsRepoProvider).getWorkoutPlan());

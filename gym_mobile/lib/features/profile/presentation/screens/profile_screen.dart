@@ -2,30 +2,28 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
-import 'profile_repository.dart';
+import '../../data/member_portal_repository.dart';
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final authState  = ref.watch(authUserProvider);
-    final profile    = ref.watch(memberProfileProvider);
-    final user       = authState.valueOrNull;
-    final memberId   = profile?.id ?? user?.id ?? 0;
-    final statsAsync = ref.watch(memberStatsProvider(memberId));
+    final profile    = ref.watch(memberProfileProvider).valueOrNull;
+    final statsAsync = ref.watch(portalStatsProvider);
 
-    final fullName   = user?.fullName ?? '';
+    final fullName   = profile?.user.fullName ?? '';
     final memberCode = profile?.memberCode ?? '—';
     final planName   = profile?.planName ?? 'Standard Plan';
     final status     = profile?.status ?? 'active';
     final daysLeft   = profile?.daysLeft ?? 0;
     final startDate  = profile?.startDate;
     final endDate    = profile?.endDate;
+    final phone      = profile?.user.phone ?? '';
 
-    // Compute plan progress
     int totalDays = 30;
     int usedDays  = 0;
     if (startDate != null && endDate != null) {
@@ -47,7 +45,8 @@ class ProfileScreen extends ConsumerWidget {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
                 child: const Text('Profile',
-                    style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
+                    style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary)),
               ),
             ),
 
@@ -71,10 +70,17 @@ class ProfileScreen extends ConsumerWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(fullName.isEmpty ? 'Member' : fullName,
-                                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
+                                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700,
+                                    color: AppColors.textPrimary)),
                             const SizedBox(height: 4),
                             Text(memberCode,
-                                style: const TextStyle(fontSize: 13, color: AppColors.textSecondary, letterSpacing: 1)),
+                                style: const TextStyle(fontSize: 13,
+                                    color: AppColors.textSecondary, letterSpacing: 1)),
+                            if (phone.isNotEmpty) ...[
+                              const SizedBox(height: 2),
+                              Text('+91 $phone',
+                                  style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                            ],
                             const SizedBox(height: 8),
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
@@ -87,11 +93,9 @@ class ProfileScreen extends ConsumerWidget {
                               child: Text(
                                 status.toUpperCase(),
                                 style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
+                                  fontSize: 10, fontWeight: FontWeight.w700,
                                   color: status.toLowerCase() == 'active'
-                                      ? AppColors.success
-                                      : AppColors.error,
+                                      ? AppColors.success : AppColors.error,
                                 ),
                               ),
                             ),
@@ -122,9 +126,11 @@ class ProfileScreen extends ConsumerWidget {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(planName,
-                              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
+                              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600,
+                                  color: AppColors.textPrimary)),
                           Text('$daysLeft days left',
-                              style: const TextStyle(fontSize: 13, color: AppColors.primary, fontWeight: FontWeight.w600)),
+                              style: const TextStyle(fontSize: 13, color: AppColors.primary,
+                                  fontWeight: FontWeight.w600)),
                         ],
                       ),
                       const SizedBox(height: 10),
@@ -149,6 +155,15 @@ class ProfileScreen extends ConsumerWidget {
                                 style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
                         ],
                       ),
+                      if (profile?.trainerName != null) ...[
+                        const SizedBox(height: 10),
+                        Row(children: [
+                          const Icon(Icons.person_outline, size: 14, color: AppColors.textMuted),
+                          const SizedBox(width: 6),
+                          Text('Trainer: ${profile!.trainerName}',
+                              style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                        ]),
+                      ],
                     ],
                   ),
                 ),
@@ -161,18 +176,19 @@ class ProfileScreen extends ConsumerWidget {
                 padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
                 child: statsAsync.when(
                   loading: () => _StatsRowSkeleton(),
-                  error:   (_, __) => const SizedBox.shrink(),
+                  error: (_, __) => const SizedBox.shrink(),
                   data: (stats) => _StatsRow(stats: stats),
                 ),
               ),
             ),
 
-            // ── Attendance calendar ──────────────────────────────────
+            // ── This month attendance calendar ───────────────────────
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
-                child: const Text('Attendance',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
+                child: const Text('This Month',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary)),
               ),
             ),
             SliverToBoxAdapter(
@@ -180,7 +196,7 @@ class ProfileScreen extends ConsumerWidget {
                 padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
                 child: statsAsync.when(
                   loading: () => const SizedBox(height: 120),
-                  error:   (_, __) => const SizedBox.shrink(),
+                  error: (_, __) => const SizedBox.shrink(),
                   data: (stats) => _AttendanceCalendar(visitDates: stats.visitDates),
                 ),
               ),
@@ -190,8 +206,9 @@ class ProfileScreen extends ConsumerWidget {
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
-                child: const Text('Account',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
+                child: const Text('More',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary)),
               ),
             ),
             SliverToBoxAdapter(
@@ -212,15 +229,21 @@ class ProfileScreen extends ConsumerWidget {
                       ),
                       const Divider(color: AppColors.divider, height: 1, indent: 56),
                       _MenuItem(
-                        icon: Icons.how_to_reg_outlined,
-                        label: 'Attendance History',
-                        onTap: () => context.push('/attendance'),
+                        icon: Icons.notifications_outlined,
+                        label: 'Notifications',
+                        onTap: () => context.push('/notifications'),
                       ),
                       const Divider(color: AppColors.divider, height: 1, indent: 56),
                       _MenuItem(
-                        icon: Icons.receipt_long_outlined,
-                        label: 'Payment History',
-                        onTap: () => context.push('/payments'),
+                        icon: Icons.chat_outlined,
+                        label: 'Contact Gym on WhatsApp',
+                        onTap: () => _contactGym(),
+                      ),
+                      const Divider(color: AppColors.divider, height: 1, indent: 56),
+                      _MenuItem(
+                        icon: Icons.info_outline,
+                        label: 'About StayFit',
+                        onTap: () => _showAbout(context),
                       ),
                     ],
                   ),
@@ -242,9 +265,7 @@ class ProfileScreen extends ConsumerWidget {
                     icon: Icons.logout,
                     label: 'Sign Out',
                     color: AppColors.error,
-                    onTap: () async {
-                      await ref.read(authUserProvider.notifier).logout();
-                    },
+                    onTap: () => _confirmLogout(context, ref),
                   ),
                 ),
               ),
@@ -258,6 +279,56 @@ class ProfileScreen extends ConsumerWidget {
   String _fmtDate(String d) {
     try { return DateFormat('MMM d, y').format(DateTime.parse(d)); }
     catch (_) { return d; }
+  }
+
+  void _contactGym() async {
+    final uri = Uri.parse('https://wa.me/917972965717');
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+  }
+
+  void _showAbout(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (_) => AlertDialog(
+        backgroundColor: AppColors.card,
+        title: const Text('StayFit', style: TextStyle(color: AppColors.textPrimary)),
+        content: const Text('Member app v1.0\n\nStayFit Health Club',
+            style: TextStyle(color: AppColors.textSecondary)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _confirmLogout(BuildContext context, WidgetRef ref) {
+    showDialog(
+      context: context,
+      builder: (_) => AlertDialog(
+        backgroundColor: AppColors.card,
+        title: const Text('Sign Out', style: TextStyle(color: AppColors.textPrimary)),
+        content: const Text('Are you sure you want to sign out?',
+            style: TextStyle(color: AppColors.textSecondary)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel', style: TextStyle(color: AppColors.textMuted)),
+          ),
+          TextButton(
+            onPressed: () async {
+              Navigator.pop(context);
+              await ref.read(memberProfileProvider.notifier).logout();
+            },
+            child: const Text('Sign Out', style: TextStyle(color: AppColors.error)),
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -287,7 +358,8 @@ class _Avatar extends StatelessWidget {
       ),
       child: Center(
         child: Text(_initials,
-            style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w700)),
+            style: const TextStyle(color: Colors.white, fontSize: 22,
+                fontWeight: FontWeight.w700)),
       ),
     );
   }
@@ -310,9 +382,9 @@ class _StatsRow extends StatelessWidget {
         children: [
           Expanded(child: _StatCell(label: 'Total Visits', value: '${stats.totalVisits}')),
           Container(width: 1, height: 48, color: AppColors.divider),
-          Expanded(child: _StatCell(label: 'This Month',   value: '${stats.thisMonthVisits}')),
+          Expanded(child: _StatCell(label: 'This Month', value: '${stats.thisMonthVisits}')),
           Container(width: 1, height: 48, color: AppColors.divider),
-          Expanded(child: _StatCell(label: 'Streak',       value: '${stats.streak} days')),
+          Expanded(child: _StatCell(label: 'Streak', value: '${stats.streak} days')),
         ],
       ),
     );
@@ -331,10 +403,10 @@ class _StatCell extends StatelessWidget {
       child: Column(
         children: [
           Text(value,
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary)),
           const SizedBox(height: 2),
-          Text(label,
-              style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+          Text(label, style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
         ],
       ),
     );
@@ -347,8 +419,7 @@ class _StatsRowSkeleton extends StatelessWidget {
     return Container(
       height: 72,
       decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(16),
+        color: AppColors.card, borderRadius: BorderRadius.circular(16),
       ),
     );
   }
@@ -364,7 +435,7 @@ class _AttendanceCalendar extends StatelessWidget {
     final now = DateTime.now();
     final firstDay = DateTime(now.year, now.month, 1);
     final daysInMonth = DateTime(now.year, now.month + 1, 0).day;
-    final startWeekday = firstDay.weekday; // 1=Mon
+    final startWeekday = firstDay.weekday;
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -377,29 +448,26 @@ class _AttendanceCalendar extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(DateFormat('MMMM y').format(now),
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary)),
           const SizedBox(height: 12),
-
-          // Day headers
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: ['M','T','W','T','F','S','S'].map((d) =>
               SizedBox(
                 width: 32,
                 child: Text(d, textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 11, color: AppColors.textMuted, fontWeight: FontWeight.w500)),
+                    style: const TextStyle(fontSize: 11, color: AppColors.textMuted,
+                        fontWeight: FontWeight.w500)),
               )
             ).toList(),
           ),
           const SizedBox(height: 8),
-
-          // Calendar grid
           GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 7,
-              childAspectRatio: 1,
+              crossAxisCount: 7, childAspectRatio: 1,
             ),
             itemCount: (startWeekday - 1) + daysInMonth,
             itemBuilder: (context, index) {
@@ -425,24 +493,21 @@ class _AttendanceCalendar extends StatelessWidget {
                 child: Center(
                   child: Text('$day',
                       style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w500,
+                        fontSize: 11, fontWeight: FontWeight.w500,
                         color: visited
                             ? Colors.black
-                            : isToday
-                                ? AppColors.primary
-                                : AppColors.textSecondary,
+                            : isToday ? AppColors.primary : AppColors.textSecondary,
                       )),
                 ),
               );
             },
           ),
-
           const SizedBox(height: 8),
           Row(
             children: [
               Container(width: 10, height: 10,
-                  decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(2))),
+                  decoration: BoxDecoration(color: AppColors.primary,
+                      borderRadius: BorderRadius.circular(2))),
               const SizedBox(width: 6),
               const Text('Gym visit', style: TextStyle(fontSize: 11, color: AppColors.textMuted)),
             ],
@@ -474,8 +539,7 @@ class _MenuItem extends StatelessWidget {
             Container(
               width: 36, height: 36,
               decoration: BoxDecoration(
-                color: c.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(10),
+                color: c.withOpacity(0.1), borderRadius: BorderRadius.circular(10),
               ),
               child: Icon(icon, color: c, size: 18),
             ),

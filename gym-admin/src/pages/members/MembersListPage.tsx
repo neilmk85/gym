@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
-import { useForm } from 'react-hook-form'
+import { useValidatedForm } from '@/hooks/useValidatedForm'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { toast } from 'sonner'
@@ -15,19 +15,17 @@ import { ConfirmModal } from '@/components/shared/ConfirmModal'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Select } from '@/components/ui/select'
+import { NativeSelect } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
 import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { membersApi } from '@/api/members.api'
-import { facilitiesApi } from '@/api/facilities.api'
 import { plansApi } from '@/api/plans.api'
 import type { Plan } from '@/types/plan.types'
 import { QUERY_KEYS } from '@/lib/constants'
 import { formatDate } from '@/lib/utils'
 import { useAuthStore } from '@/store/auth.store'
 import type { Member } from '@/types/member.types'
-import type { Facility } from '@/types/facility.types'
 import { subscriptionsApi } from '@/api/subscriptions.api'
 import type { Subscription } from '@/types/subscription.types'
 import { Plus, Pencil, Trash2, Snowflake, Sun, Eye, Users, UserCheck, UserX, Clock, Bell, CheckCircle2, Download, Fingerprint, Link, Unlink, BarChart3, TrendingUp, TrendingDown, Minus, RefreshCw, ArrowUpCircle, FileText } from 'lucide-react'
@@ -37,17 +35,6 @@ import * as XLSX from 'xlsx'
 const PER_PAGE = 20
 
 // ─── Zod Schemas ────────────────────────────────────────────────────────────
-
-const createMemberSchema = z.object({
-  first_name: z.string().min(1, 'First name is required'),
-  last_name: z.string().min(1, 'Last name is required'),
-  email: z.string().email('Invalid email address'),
-  phone: z.string().min(7, 'Phone is required'),
-  password: z.string().min(8, 'Password must be at least 8 characters'),
-  date_of_birth: z.string().min(1, 'Date of birth is required'),
-  gender: z.enum(['male', 'female', 'other'], { required_error: 'Gender is required' }),
-  facility_id: z.coerce.number().min(1, 'Facility is required'),
-})
 
 const editMemberSchema = z.object({
   first_name: z.string().min(1, 'First name is required'),
@@ -63,126 +50,7 @@ const editMemberSchema = z.object({
   member_notes: z.string().optional(),
 })
 
-type CreateMemberValues = z.infer<typeof createMemberSchema>
 type EditMemberValues = z.infer<typeof editMemberSchema>
-
-// ─── CreateMemberForm ────────────────────────────────────────────────────────
-
-interface CreateMemberFormProps {
-  facilities: Facility[]
-  onSuccess: () => void
-}
-
-function CreateMemberForm({ facilities, onSuccess }: CreateMemberFormProps) {
-  const queryClient = useQueryClient()
-
-  const {
-    register,
-    handleSubmit,
-    setValue,
-    watch,
-    reset,
-    formState: { errors },
-  } = useForm<CreateMemberValues>({
-    resolver: zodResolver(createMemberSchema),
-  })
-
-  const createMutation = useMutation({
-    mutationFn: (data: CreateMemberValues) =>
-      membersApi.create({
-        ...data,
-        facility_id: Number(data.facility_id),
-      }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['members'] })
-      toast.success('Member created successfully')
-      reset()
-      onSuccess()
-    },
-    onError: () => {
-      toast.error('Failed to create member')
-    },
-  })
-
-  const onSubmit = handleSubmit((data) => createMutation.mutate(data))
-
-  return (
-    <form onSubmit={onSubmit} className="space-y-4">
-      <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-1">
-          <Label htmlFor="cf_first_name">First Name</Label>
-          <Input id="cf_first_name" {...register('first_name')} placeholder="Jane" />
-          {errors.first_name && <p className="text-xs text-destructive">{errors.first_name.message}</p>}
-        </div>
-        <div className="space-y-1">
-          <Label htmlFor="cf_last_name">Last Name</Label>
-          <Input id="cf_last_name" {...register('last_name')} placeholder="Doe" />
-          {errors.last_name && <p className="text-xs text-destructive">{errors.last_name.message}</p>}
-        </div>
-      </div>
-
-      <div className="space-y-1">
-        <Label htmlFor="cf_email">Email</Label>
-        <Input id="cf_email" type="email" {...register('email')} placeholder="jane@example.com" />
-        {errors.email && <p className="text-xs text-destructive">{errors.email.message}</p>}
-      </div>
-
-      <div className="space-y-1">
-        <Label htmlFor="cf_phone">Phone</Label>
-        <PhoneInput id="cf_phone" {...register('phone')} />
-        {errors.phone && <p className="text-xs text-destructive">{errors.phone.message}</p>}
-      </div>
-
-      <div className="space-y-1">
-        <Label htmlFor="cf_password">Password</Label>
-        <Input id="cf_password" type="password" {...register('password')} placeholder="Min. 8 characters" />
-        {errors.password && <p className="text-xs text-destructive">{errors.password.message}</p>}
-      </div>
-
-      <div className="space-y-1">
-        <Label htmlFor="cf_dob">Date of Birth</Label>
-        <Input id="cf_dob" type="date" {...register('date_of_birth')} />
-        {errors.date_of_birth && <p className="text-xs text-destructive">{errors.date_of_birth.message}</p>}
-      </div>
-
-      <div className="space-y-1">
-        <Label htmlFor="cf_gender">Gender</Label>
-        <Select
-          value={watch('gender') ?? ''}
-          onValueChange={(val) => setValue('gender', val as 'male' | 'female' | 'other', { shouldValidate: true })}
-        >
-          <option value="">Select gender</option>
-          <option value="male">Male</option>
-          <option value="female">Female</option>
-          <option value="other">Other</option>
-        </Select>
-        {errors.gender && <p className="text-xs text-destructive">{errors.gender.message}</p>}
-      </div>
-
-      <div className="space-y-1">
-        <Label htmlFor="cf_facility">Facility</Label>
-        <Select
-          value={String(watch('facility_id') ?? '')}
-          onValueChange={(val) => setValue('facility_id', Number(val), { shouldValidate: true })}
-        >
-          <option value="">Select facility</option>
-          {facilities.map((f) => (
-            <option key={f.id} value={String(f.id)}>
-              {f.name}
-            </option>
-          ))}
-        </Select>
-        {errors.facility_id && <p className="text-xs text-destructive">{errors.facility_id.message}</p>}
-      </div>
-
-      <div className="pt-2">
-        <Button type="submit" className="w-full" disabled={createMutation.isPending}>
-          {createMutation.isPending ? 'Creating...' : 'Create Member'}
-        </Button>
-      </div>
-    </form>
-  )
-}
 
 // ─── EditMemberForm ──────────────────────────────────────────────────────────
 
@@ -222,7 +90,7 @@ function EditMemberForm({ member, onSuccess }: EditMemberFormProps) {
     setValue,
     watch,
     formState: { errors },
-  } = useForm<EditMemberValues>({
+  } = useValidatedForm<EditMemberValues>({
     resolver: zodResolver(editMemberSchema),
     defaultValues: {
       first_name: u.first_name ?? '',
@@ -321,15 +189,15 @@ function EditMemberForm({ member, onSuccess }: EditMemberFormProps) {
         </div>
         <div className="space-y-1 col-span-2">
           <Label htmlFor="ef_gender">Gender</Label>
-          <Select
+          <NativeSelect
             value={watch('gender') ?? ''}
-            onValueChange={(val) => setValue('gender', val as 'male' | 'female' | 'other', { shouldValidate: true })}
+            onValueChange={(val) => setValue('gender', (val || undefined) as 'male' | 'female' | 'other', { shouldValidate: true })}
           >
             <option value="">Select gender</option>
             <option value="male">Male</option>
             <option value="female">Female</option>
             <option value="other">Other</option>
-          </Select>
+          </NativeSelect>
         </div>
       </div>
 
@@ -408,8 +276,6 @@ function RiskBadge({ risk }: { risk: 'regular' | 'irregular' | 'at_risk' }) {
 
 // ─── Main Page ───────────────────────────────────────────────────────────────
 
-type DrawerMode = 'create' | 'edit'
-
 export default function MembersListPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -425,7 +291,6 @@ export default function MembersListPage() {
 
   // Drawer state
   const [drawerOpen, setDrawerOpen] = useState(false)
-  const [drawerMode, setDrawerMode] = useState<DrawerMode>('create')
   const [selectedMember, setSelectedMember] = useState<Member | null>(null)
 
   // Delete modal state
@@ -485,12 +350,6 @@ export default function MembersListPage() {
     queryKey: QUERY_KEYS.members({ page, per_page: PER_PAGE, search: debouncedSearch, status, plan_id: planId }),
     queryFn: () =>
       membersApi.list({ page, per_page: PER_PAGE, search: debouncedSearch || undefined, status: status || undefined, plan_id: planId }),
-  })
-
-  const { data: facilitiesData } = useQuery({
-    queryKey: QUERY_KEYS.facilities,
-    queryFn: () => facilitiesApi.list(),
-    staleTime: 5 * 60 * 1000,
   })
 
   const { data: plansData } = useQuery({
@@ -558,7 +417,6 @@ export default function MembersListPage() {
   const meta = (data as { meta?: { total?: number; per_page?: number } })?.meta
   const total = meta?.total ?? 0
   const perPage = meta?.per_page ?? PER_PAGE
-  const facilities = (facilitiesData as { facilities?: Facility[] })?.facilities ?? []
   const plans = ((plansData as { plans?: Plan[] })?.plans ?? (Array.isArray(plansData) ? plansData : [])) as Plan[]
 
   // Batch-grouped data (fetched only when batch tab is active)
@@ -748,14 +606,7 @@ export default function MembersListPage() {
   }
 
   // Handlers
-  const openCreateDrawer = () => {
-    setDrawerMode('create')
-    setSelectedMember(null)
-    setDrawerOpen(true)
-  }
-
   const openEditDrawer = (member: Member) => {
-    setDrawerMode('edit')
     setSelectedMember(member)
     setDrawerOpen(true)
   }
@@ -1396,21 +1247,15 @@ export default function MembersListPage() {
         </Card>
       </div>
 
-      {/* Create / Edit Drawer */}
+      {/* Edit Drawer */}
       <FormDrawer
         isOpen={drawerOpen}
         onClose={() => setDrawerOpen(false)}
-        title={drawerMode === 'create' ? 'Add Member' : 'Edit Member'}
-        description={
-          drawerMode === 'create'
-            ? 'Fill in the details to add a new gym member.'
-            : `Editing ${selectedMember?.user?.first_name ?? ''} ${selectedMember?.user?.last_name ?? ''}`
-        }
-        wide={drawerMode === 'edit'}
+        title="Edit Member"
+        description={`Editing ${selectedMember?.user?.first_name ?? ''} ${selectedMember?.user?.last_name ?? ''}`}
+        wide
       >
-        {drawerMode === 'create' ? (
-          <CreateMemberForm facilities={facilities} onSuccess={() => setDrawerOpen(false)} />
-        ) : selectedMember ? (
+        {selectedMember ? (
           <EditMemberForm member={selectedMember} onSuccess={() => setDrawerOpen(false)} />
         ) : null}
       </FormDrawer>
@@ -1561,25 +1406,20 @@ export default function MembersListPage() {
         confirmLabel="Delete"
         variant="destructive"
         isLoading={deleteMutation.isPending}
-      />
-
-      {/* Delete reason input rendered inside a portal-like wrapper below the modal — using a separate small dialog overlay isn't ideal with ConfirmModal's current API, so we show it as a floating field above the modal trigger */}
-      {deleteModalOpen && (
-        <div className="fixed inset-0 z-[60] flex items-end justify-center pb-[200px] pointer-events-none">
-          <div className="bg-background border rounded-lg shadow-lg p-4 w-full max-w-sm pointer-events-auto mx-4">
-            <Label htmlFor="delete_reason" className="text-sm font-medium">
-              Reason for deletion <span className="text-muted-foreground">(optional)</span>
-            </Label>
-            <Input
-              id="delete_reason"
-              className="mt-1"
-              placeholder="Enter reason..."
-              value={deleteReason}
-              onChange={(e) => setDeleteReason(e.target.value)}
-            />
-          </div>
+      >
+        <div>
+          <Label htmlFor="delete_reason" className="text-sm font-medium">
+            Reason for deletion <span className="text-muted-foreground">(optional)</span>
+          </Label>
+          <Input
+            id="delete_reason"
+            className="mt-1"
+            placeholder="Enter reason..."
+            value={deleteReason}
+            onChange={(e) => setDeleteReason(e.target.value)}
+          />
         </div>
-      )}
+      </ConfirmModal>
 
       {/* Freeze Modal */}
       <ConfirmModal
@@ -1591,40 +1431,36 @@ export default function MembersListPage() {
         confirmLabel="Freeze"
         variant="default"
         isLoading={freezeMutation.isPending}
-      />
-
-      {freezeModalOpen && (
-        <div className="fixed inset-0 z-[60] flex items-end justify-center pb-[200px] pointer-events-none">
-          <div className="bg-background border rounded-lg shadow-lg p-4 w-full max-w-sm pointer-events-auto mx-4 space-y-3">
-            <div className="space-y-1">
-              <Label htmlFor="freeze_reason" className="text-sm font-medium">
-                Reason <span className="text-muted-foreground">(optional)</span>
-              </Label>
-              <Input
-                id="freeze_reason"
-                placeholder="e.g. Travelling abroad"
-                value={freezeReason}
-                onChange={(e) => setFreezeReason(e.target.value)}
-              />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="freeze_months" className="text-sm font-medium">
-                Freeze for (months)
-              </Label>
-              <Select
-                value={String(freezeMonths)}
-                onValueChange={(val) => setFreezeMonths(Number(val))}
-              >
-                {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
-                  <option key={m} value={String(m)}>
-                    {m} {m === 1 ? 'month' : 'months'}
-                  </option>
-                ))}
-              </Select>
-            </div>
+      >
+        <div className="space-y-3">
+          <div className="space-y-1">
+            <Label htmlFor="freeze_reason" className="text-sm font-medium">
+              Reason <span className="text-muted-foreground">(optional)</span>
+            </Label>
+            <Input
+              id="freeze_reason"
+              placeholder="e.g. Travelling abroad"
+              value={freezeReason}
+              onChange={(e) => setFreezeReason(e.target.value)}
+            />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="freeze_months" className="text-sm font-medium">
+              Freeze for (months)
+            </Label>
+            <NativeSelect
+              value={String(freezeMonths)}
+              onValueChange={(val) => setFreezeMonths(Number(val))}
+            >
+              {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
+                <option key={m} value={String(m)}>
+                  {m} {m === 1 ? 'month' : 'months'}
+                </option>
+              ))}
+            </NativeSelect>
           </div>
         </div>
-      )}
+      </ConfirmModal>
 
       {/* Unfreeze Modal */}
       <ConfirmModal

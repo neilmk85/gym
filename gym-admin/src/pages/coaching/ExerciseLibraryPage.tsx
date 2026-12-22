@@ -12,6 +12,7 @@ import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { coachingApi, type Exercise } from '@/api/coaching.api'
 import { EXERCISE_CATEGORIES, loadExercisePhotos, deleteExercisePhotos } from '@/lib/exercise-meta'
+import { confirmAction } from '@/components/shared/confirmAction'
 
 // ── Category color map ────────────────────────────────────────────────────────
 
@@ -92,8 +93,8 @@ export default function ExerciseLibraryPage() {
     onError: (err: any) => toast.error(err?.response?.data?.error ?? 'Failed to delete'),
   })
 
-  const handleDelete = (ex: Exercise) => {
-    if (!confirm(`Delete "${ex.name}"? This cannot be undone.`)) return
+  const handleDelete = async (ex: Exercise) => {
+    if (!(await confirmAction({ title: `Delete "${ex.name}"?`, description: 'This cannot be undone.', confirmLabel: 'Delete' }))) return
     deleteMutation.mutate(ex.id)
   }
 

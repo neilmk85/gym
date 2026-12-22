@@ -41,8 +41,7 @@ class _ClassesScreenState extends ConsumerState<ClassesScreen>
 
   @override
   Widget build(BuildContext context) {
-    final profile  = ref.watch(memberProfileProvider);
-    final memberId = profile?.id ?? ref.watch(authUserProvider).valueOrNull?.id ?? 0;
+    final memberId = ref.watch(memberProfileProvider).valueOrNull?.id ?? 0;
 
     return Scaffold(
       backgroundColor: AppColors.background,

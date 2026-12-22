@@ -7,6 +7,7 @@ import { router } from '@/router'
 import { authApi } from '@/api/auth.api'
 import { useAuthStore } from '@/store/auth.store'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { ConfirmHost } from '@/components/shared/confirmAction'
 import './index.css'
 
 async function bootstrap() {
@@ -32,6 +33,7 @@ async function bootstrap() {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <RouterProvider router={router} />
+        <ConfirmHost />
         <Toaster position="top-right" richColors />
       </TooltipProvider>
     </QueryClientProvider>,

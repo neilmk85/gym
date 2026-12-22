@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { useForm, Controller } from 'react-hook-form'
+import { Controller } from 'react-hook-form'
+import { useValidatedForm } from '@/hooks/useValidatedForm'
 import { useEffect } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -59,7 +60,7 @@ const schema = z.object({
   trainer_id:      z.string().optional(),
   name:            z.string().min(1, 'Class name is required'),
   description:     z.string().optional(),
-  class_type:      z.enum(CLASS_TYPES, { required_error: 'Class type is required' }),
+  class_type:      z.enum(CLASS_TYPES, { error: 'Class type is required' }),
   start_time:      z.string().min(1, 'Start time is required'),
   duration_mins:   z.coerce.number().int().min(1, 'Duration must be at least 1 minute'),
   max_capacity:    z.coerce.number().int().min(1, 'Capacity must be at least 1'),
@@ -146,10 +147,10 @@ export default function CreateClassPage() {
     watch,
     setValue,
     formState: { errors },
-  } = useForm<FormValues>({
+  } = useValidatedForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
-      is_free:        false,
+      is_free:        true,
       is_recurring:   false,
       recurring_days: [],
       duration_mins:  60,

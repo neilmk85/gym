@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Badge } from '@/components/ui/badge'
 import { retentionApi, type ProgressPhoto } from '@/api/retention.api'
 import { formatDate } from '@/lib/utils'
+import { confirmAction } from '@/components/shared/confirmAction'
 
 export default function ProgressPhotosPage() {
   const navigate = useNavigate()
@@ -78,7 +79,7 @@ export default function ProgressPhotosPage() {
                 size="sm"
                 variant="destructive"
                 className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity"
-                onClick={e => { e.stopPropagation(); deleteMutation.mutate(p.id) }}
+                onClick={async e => { e.stopPropagation(); if (await confirmAction({ title: 'Delete this photo?', description: `The progress photo from ${formatDate(p.photo_date)} will be removed.`, confirmLabel: 'Delete' })) deleteMutation.mutate(p.id) }}
               >
                 ×
               </Button>

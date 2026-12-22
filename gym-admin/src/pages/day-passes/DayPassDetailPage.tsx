@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { useForm, Controller } from 'react-hook-form'
+import { Controller } from 'react-hook-form'
+import { useValidatedForm } from '@/hooks/useValidatedForm'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { toast } from 'sonner'
@@ -22,7 +23,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { Select } from '@/components/ui/select'
+import { NativeSelect } from '@/components/ui/native-select'
 import { Badge } from '@/components/ui/badge'
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
@@ -76,7 +77,7 @@ const convertSchema = z.object({
   phone:         z.string().min(7, 'Phone is required'),
   password:      z.string().min(8, 'Min. 8 characters'),
   date_of_birth: z.string().min(1, 'Date of birth is required'),
-  gender:        z.enum(['male', 'female', 'other'], { required_error: 'Gender is required' }),
+  gender:        z.enum(['male', 'female', 'other'], { error: 'Gender is required' }),
 })
 type ConvertFormValues = z.infer<typeof convertSchema>
 
@@ -204,7 +205,7 @@ function EditForm({
     handleSubmit,
     control,
     formState: { errors },
-  } = useForm<EditFormValues>({
+  } = useValidatedForm<EditFormValues>({
     resolver: zodResolver(editSchema),
     defaultValues: {
       guest_name:  pass.guest_name,
@@ -254,13 +255,13 @@ function EditForm({
           name="status"
           control={control}
           render={({ field }) => (
-            <Select value={field.value ?? ''} onValueChange={field.onChange} className="w-full">
+            <NativeSelect value={field.value ?? ''} onValueChange={v => field.onChange(v || undefined)} className="w-full">
               <option value="">Select status…</option>
               <option value="active">Active</option>
               <option value="used">Used</option>
               <option value="expired">Expired</option>
               <option value="cancelled">Cancelled</option>
-            </Select>
+            </NativeSelect>
           )}
         />
       </div>
@@ -306,7 +307,7 @@ function ConvertToMemberModal({
   })
   const plans: Plan[] = (plansData as { plans?: Plan[] })?.plans ?? []
 
-  const form = useForm<ConvertFormValues>({
+  const form = useValidatedForm<ConvertFormValues>({
     resolver: zodResolver(convertSchema),
     defaultValues: {
       first_name: defaultFirst,
@@ -449,7 +450,7 @@ function ConvertToMemberModal({
                   name="gender"
                   control={form.control}
                   render={({ field }) => (
-                    <Select
+                    <NativeSelect
                       value={field.value ?? ''}
                       onValueChange={field.onChange}
                       className="w-full h-9"
@@ -458,7 +459,7 @@ function ConvertToMemberModal({
                       <option value="male">Male</option>
                       <option value="female">Female</option>
                       <option value="other">Other</option>
-                    </Select>
+                    </NativeSelect>
                   )}
                 />
                 {form.formState.errors.gender && (

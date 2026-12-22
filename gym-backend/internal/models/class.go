@@ -59,4 +59,6 @@ type Class struct {
 	// Associations
 	Trainer  *TrainerProfile `gorm:"foreignKey:TrainerID" json:"trainer,omitempty"`
 	Facility Facility        `gorm:"foreignKey:FacilityID" json:"facility,omitempty"`
+
+	SwitchedOff []string `gorm:"-" json:"-"` // see switched_off.go
 }

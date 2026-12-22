@@ -83,7 +83,7 @@ func (s *bookingService) Book(req BookClassRequest, actorID uint) (*models.Class
 	if err != nil || class == nil {
 		return nil, apperrors.New(http.StatusNotFound, "CLS_001", "Class not found", "")
 	}
-	if class.Status != models.ClassStatusScheduled {
+	if class.Status != models.ClassStatusScheduled || !class.IsActive {
 		return nil, apperrors.New(http.StatusConflict, "BKG_001", "Class is not open for booking", "")
 	}
 	if class.StartTime.Before(time.Now()) {

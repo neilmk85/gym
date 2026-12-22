@@ -13,6 +13,7 @@ import { membersApi } from '@/api/members.api'
 import { trainersApi } from '@/api/trainers.api'
 import { formatCurrency } from '@/lib/utils'
 import { PageHeader } from '@/components/shared/PageHeader'
+import { confirmAction } from '@/components/shared/confirmAction'
 
 const DEPARTMENTS = ['Reception', 'Accounts', 'HR', 'Housekeeping', 'Security', 'Maintenance', 'Marketing', 'IT', 'Management', 'Other']
 const EMPLOYMENT_TYPES: Record<string, string> = { full_time: 'Full-time', part_time: 'Part-time', contract: 'Contract', intern: 'Intern' }
@@ -145,8 +146,9 @@ export default function StaffListPage() {
     },
   })
 
-  const toggleStatus = (s: Staff) => {
+  const toggleStatus = async (s: Staff) => {
     const next = s.status === 'active' ? 'inactive' : 'active'
+    if (next === 'inactive' && !(await confirmAction({ title: `Mark ${s.first_name} ${s.last_name} as inactive?`, description: 'You can mark them active again later.', confirmLabel: 'Mark inactive' }))) return
     toggleMutation.mutate({ id: s.id, status: next })
   }
 

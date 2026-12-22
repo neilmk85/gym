@@ -77,4 +77,6 @@ type NotificationPreference struct {
 
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
+
+	SwitchedOff []string `gorm:"-" json:"-"` // see switched_off.go
 }

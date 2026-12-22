@@ -63,3 +63,12 @@ export const QUERY_KEYS = {
   upgradeQuote: (subId: number, planId: number) => ['subscriptions', subId, 'upgrade-quote', planId],
   entitlementLedger: (subId: number) => ['subscriptions', subId, 'entitlement-ledger'],
 } as const
+
+export const CANCEL_REASONS = [
+  { value: 'member_request',    label: 'Member Request' },
+  { value: 'non_payment',       label: 'Non-Payment' },
+  { value: 'relocation',        label: 'Relocation' },
+  { value: 'health_issue',      label: 'Health Issue' },
+  { value: 'dissatisfied',      label: 'Dissatisfied' },
+  { value: 'other',             label: 'Other' },
+]

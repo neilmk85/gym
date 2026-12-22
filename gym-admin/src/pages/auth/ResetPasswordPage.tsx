@@ -1,4 +1,4 @@
-import { useForm } from 'react-hook-form'
+import { useValidatedForm } from '@/hooks/useValidatedForm'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useNavigate, useSearchParams, Link } from 'react-router-dom'
@@ -27,7 +27,7 @@ export default function ResetPasswordPage() {
   const [params] = useSearchParams()
   const token = params.get('token') ?? ''
 
-  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<Form>({
+  const { register, handleSubmit, formState: { errors, isSubmitting } } = useValidatedForm<Form>({
     resolver: zodResolver(schema),
   })
 
@@ -61,7 +61,7 @@ export default function ResetPasswordPage() {
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
         <div className="space-y-1.5">
-          <Label htmlFor="password" className="text-slate-700 dark:text-slate-300">New password</Label>
+          <Label htmlFor="password" className="text-slate-700 dark:text-slate-300">New password <span className="text-destructive">*</span></Label>
           <Input id="password" type="password" placeholder="••••••••" className="h-11" {...register('password')} />
           {errors.password && <p className="text-xs text-destructive">{errors.password.message}</p>}
         </div>

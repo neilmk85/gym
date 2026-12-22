@@ -11,16 +11,12 @@ class QRScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final authState  = ref.watch(authUserProvider);
-    final profile    = ref.watch(memberProfileProvider);
-    final user       = authState.valueOrNull;
-    final fullName   = user?.fullName ?? 'Member';
-    final memberCode = profile?.memberCode ?? user?.id.toString() ?? '0';
+    final profile    = ref.watch(memberProfileProvider).valueOrNull;
+    final fullName   = profile?.user.fullName ?? 'Member';
+    final memberCode = profile?.memberCode ?? (profile?.id.toString() ?? '0');
     final planName   = profile?.planName ?? 'Standard Plan';
     final status     = profile?.status ?? 'active';
-
-    // QR data: encode member code for the gym scanner
-    final qrData = memberCode;
+    final qrData     = memberCode;
 
     SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
@@ -32,7 +28,7 @@ class QRScreen extends ConsumerWidget {
       body: SafeArea(
         child: Column(
           children: [
-            // ── Top bar ──────────────────────────────────────────────
+            // Top bar
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
               child: Row(
@@ -44,7 +40,8 @@ class QRScreen extends ConsumerWidget {
                   const Expanded(
                     child: Text('Check-in Pass',
                         textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600,
+                            color: AppColors.textPrimary)),
                   ),
                   const SizedBox(width: 48),
                 ],
@@ -53,7 +50,7 @@ class QRScreen extends ConsumerWidget {
 
             const Spacer(),
 
-            // ── QR Card (Ladder-style dark gradient) ─────────────────
+            // QR card
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 32),
               child: Container(
@@ -70,9 +67,7 @@ class QRScreen extends ConsumerWidget {
                   boxShadow: [
                     BoxShadow(
                       color: AppColors.primary.withOpacity(0.2),
-                      blurRadius: 40,
-                      spreadRadius: 2,
-                      offset: const Offset(0, 8),
+                      blurRadius: 40, spreadRadius: 2, offset: const Offset(0, 8),
                     ),
                   ],
                 ),
@@ -86,20 +81,20 @@ class QRScreen extends ConsumerWidget {
                           width: 28, height: 28,
                           decoration: BoxDecoration(
                             gradient: const LinearGradient(
-                              colors: [AppColors.gradientStart, AppColors.gradientEnd],
-                            ),
+                                colors: [AppColors.gradientStart, AppColors.gradientEnd]),
                             borderRadius: BorderRadius.circular(7),
                           ),
                           child: const Icon(Icons.fitness_center, color: Colors.white, size: 14),
                         ),
                         const SizedBox(width: 8),
                         const Text('StayFit',
-                            style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700)),
+                            style: TextStyle(color: Colors.white, fontSize: 16,
+                                fontWeight: FontWeight.w700)),
                       ],
                     ),
                     const SizedBox(height: 28),
 
-                    // QR code with glow
+                    // QR code
                     Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
@@ -108,8 +103,7 @@ class QRScreen extends ConsumerWidget {
                         boxShadow: [
                           BoxShadow(
                             color: AppColors.primary.withOpacity(0.4),
-                            blurRadius: 32,
-                            spreadRadius: 4,
+                            blurRadius: 32, spreadRadius: 4,
                           ),
                         ],
                       ),
@@ -119,28 +113,21 @@ class QRScreen extends ConsumerWidget {
                         size: 180,
                         backgroundColor: Colors.white,
                         eyeStyle: const QrEyeStyle(
-                          eyeShape: QrEyeShape.square,
-                          color: Colors.black,
-                        ),
+                            eyeShape: QrEyeShape.square, color: Colors.black),
                         dataModuleStyle: const QrDataModuleStyle(
-                          dataModuleShape: QrDataModuleShape.square,
-                          color: Colors.black,
-                        ),
+                            dataModuleShape: QrDataModuleShape.square, color: Colors.black),
                       ),
                     ),
                     const SizedBox(height: 28),
 
                     // Member info
                     Text(fullName,
-                        style: const TextStyle(
-                            color: Colors.white, fontSize: 20, fontWeight: FontWeight.w700)),
+                        style: const TextStyle(color: Colors.white, fontSize: 20,
+                            fontWeight: FontWeight.w700)),
                     const SizedBox(height: 6),
                     Text(memberCode,
-                        style: const TextStyle(
-                            color: AppColors.primary,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: 2,
+                        style: const TextStyle(color: AppColors.primary, fontSize: 14,
+                            fontWeight: FontWeight.w600, letterSpacing: 2,
                             fontFamily: 'monospace')),
                     const SizedBox(height: 6),
                     Text(planName,
@@ -162,12 +149,13 @@ class QRScreen extends ConsumerWidget {
                         ),
                       ),
                       child: Text(
-                        status.toLowerCase() == 'active' ? '● ACTIVE MEMBER' : '● ${status.toUpperCase()}',
+                        status.toLowerCase() == 'active'
+                            ? '● ACTIVE MEMBER'
+                            : '● ${status.toUpperCase()}',
                         style: TextStyle(
-                          color: status.toLowerCase() == 'active' ? AppColors.success : AppColors.error,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 1,
+                          color: status.toLowerCase() == 'active'
+                              ? AppColors.success : AppColors.error,
+                          fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1,
                         ),
                       ),
                     ),
@@ -178,7 +166,7 @@ class QRScreen extends ConsumerWidget {
 
             const Spacer(),
 
-            // ── Instruction ──────────────────────────────────────────
+            // Instruction
             Padding(
               padding: const EdgeInsets.fromLTRB(32, 0, 32, 32),
               child: Text(

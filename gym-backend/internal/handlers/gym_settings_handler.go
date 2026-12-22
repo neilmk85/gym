@@ -39,15 +39,24 @@ func (h *GymSettingsHandler) GetBiometricSettings(w http.ResponseWriter, r *http
 		http.Error(w, "db error", http.StatusInternalServerError)
 		return
 	}
+	enforce, _ := h.settingRepo.Get(settingEnforceAccess)
+	method, _ := h.settingRepo.Get(settingAccessMethod)
+	if !IsValidAccessMethod(method) {
+		method = defaultAccessMethod
+	}
 	response.JSON(w, r, http.StatusOK, map[string]any{
-		"auto_unlink_expired": autoUnlink == "true",
+		"auto_unlink_expired":   autoUnlink == "true",
+		"enforce_device_access": enforce == "true",
+		"device_access_method":  method,
 	})
 }
 
 // PATCH /api/v1/settings/biometric  (super admin only)
 func (h *GymSettingsHandler) UpdateBiometricSettings(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		AutoUnlinkExpired *bool `json:"auto_unlink_expired"`
+		AutoUnlinkExpired   *bool   `json:"auto_unlink_expired"`
+		EnforceDeviceAccess *bool   `json:"enforce_device_access"`
+		DeviceAccessMethod  *string `json:"device_access_method"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		http.Error(w, "bad request", http.StatusBadRequest)
@@ -59,6 +68,26 @@ func (h *GymSettingsHandler) UpdateBiometricSettings(w http.ResponseWriter, r *h
 			val = "true"
 		}
 		if err := h.settingRepo.Set("auto_unlink_expired", val); err != nil {
+			http.Error(w, "db error", http.StatusInternalServerError)
+			return
+		}
+	}
+	if body.EnforceDeviceAccess != nil {
+		val := "false"
+		if *body.EnforceDeviceAccess {
+			val = "true"
+		}
+		if err := h.settingRepo.Set(settingEnforceAccess, val); err != nil {
+			http.Error(w, "db error", http.StatusInternalServerError)
+			return
+		}
+	}
+	if body.DeviceAccessMethod != nil {
+		if !IsValidAccessMethod(*body.DeviceAccessMethod) {
+			http.Error(w, "unknown method", http.StatusBadRequest)
+			return
+		}
+		if err := h.settingRepo.Set(settingAccessMethod, *body.DeviceAccessMethod); err != nil {
 			http.Error(w, "db error", http.StatusInternalServerError)
 			return
 		}

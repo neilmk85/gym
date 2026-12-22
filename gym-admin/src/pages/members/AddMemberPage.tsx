@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { useForm } from 'react-hook-form'
+import { useValidatedForm } from '@/hooks/useValidatedForm'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { toast } from 'sonner'
@@ -16,6 +16,7 @@ import { membersApi } from '@/api/members.api'
 import { facilitiesApi } from '@/api/facilities.api'
 import { plansApi } from '@/api/plans.api'
 import { classesApi } from '@/api/classes.api'
+import type { ApiError } from '@/api/client'
 import { subscriptionsApi } from '@/api/subscriptions.api'
 import { bookingsApi } from '@/api/bookings.api'
 import { dayPassesApi } from '@/api/day-passes.api'
@@ -37,10 +38,10 @@ import { paymentsApi } from '@/api/payments.api'
 const memberSchema = z.object({
   first_name:    z.string().min(1, 'First name is required'),
   last_name:     z.string().min(1, 'Last name is required'),
-  email:         z.string().email('Invalid email address').or(z.literal('')).optional(),
+  email:         z.string().email('Enter a valid email').or(z.literal('')).optional(),
   phone:         z.string().min(7, 'Phone is required'),
   date_of_birth: z.string().optional(),
-  gender:        z.enum(['male', 'female', 'other'], { required_error: 'Gender is required' }),
+  gender:        z.enum(['male', 'female', 'other'], { error: 'Gender is required' }),
   facility_id:   z.coerce.number().min(1, 'Facility is required'),
   height_cm:     z.coerce.number().int().positive().optional().or(z.literal('')),
   weight_kg:     z.coerce.number().positive().optional().or(z.literal('')),
@@ -57,7 +58,7 @@ type ExtraMember = { first_name: string; last_name: string; phone: string; dob: 
 
 const dayPassSchema = z.object({
   guest_name:    z.string().min(1, 'Guest name is required'),
-  guest_email:   z.string().email('Invalid email').or(z.literal('')).optional(),
+  guest_email:   z.string().email('Enter a valid email').or(z.literal('')).optional(),
   guest_phone:   z.string().min(7, 'Phone is required'),
   guest_city:    z.string().optional(),
   guest_dob:     z.string().optional(),
@@ -330,7 +331,7 @@ export default function AddMemberPage() {
     ? prefill.name.trim().split(/\s+(.+)/)
     : ['', '']
 
-  const memberForm = useForm<MemberFormValues>({
+  const memberForm = useValidatedForm<MemberFormValues>({
     resolver: zodResolver(memberSchema),
     defaultValues: {
       phone: prefill?.phone ?? '',
@@ -341,7 +342,7 @@ export default function AddMemberPage() {
       emergency_contact_phone: '',
     },
   })
-  const dayPassForm = useForm<DayPassFormValues>({
+  const dayPassForm = useValidatedForm<DayPassFormValues>({
     resolver: zodResolver(dayPassSchema),
     defaultValues: { price: 0, pass_date: new Date().toISOString().slice(0, 10), activity_type: '', guest_phone: '' },
   })
@@ -378,12 +379,15 @@ export default function AddMemberPage() {
     return false
   })
 
+  const classFacilityId = Number(memberForm.watch('facility_id')) || 0
   const { data: classesData } = useQuery({
-    queryKey: ['classes-upcoming'],
-    queryFn: () => classesApi.upcoming(),
-    enabled: mode === 'membership',
+    queryKey: ['classes-upcoming', classFacilityId],
+    queryFn: () => classesApi.upcoming(classFacilityId),
+    enabled: mode === 'membership' && classFacilityId > 0,
   })
-  const upcomingClasses: GymClass[] = Array.isArray(classesData) ? classesData : []
+  const upcomingClasses: GymClass[] = classesData?.classes ?? []
+  // A class belongs to one facility, so picks don't carry over to another
+  useEffect(() => { setSelectedClassIds([]) }, [classFacilityId])
 
   // ── Mutations ─────────────────────────────────────────────────────────────
 
@@ -510,8 +514,23 @@ export default function AddMemberPage() {
 
       if (selectedClassIds.length > 0) {
         setApiStep('classes')
+        // The member is already registered, so a refused booking is reported, not thrown
+        const refused: string[] = []
         for (const classId of selectedClassIds) {
-          try { await bookingsApi.book(primaryId, classId) } catch { /* skip */ }
+          try {
+            await bookingsApi.book(primaryId, classId)
+          } catch (err) {
+            const name = upcomingClasses.find(c => c.id === classId)?.name ?? 'Class'
+            // The server's own line for BKG_011 ("Please upgrade your plan") doesn't say what is wrong
+            const { code, message } = err as ApiError
+            refused.push(`${name}: ${code === 'BKG_011' ? 'the plan does not include group classes' : message}`)
+          }
+        }
+        if (refused.length > 0) {
+          toast.warning(`Member registered. ${refused.length === 1 ? '1 class was' : `${refused.length} classes were`} not booked`, {
+            description: refused.join(' · '),
+            duration: 15000,
+          })
         }
       }
 
@@ -1121,7 +1140,7 @@ export default function AddMemberPage() {
                           <span className="inline-flex items-center mt-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-sky-100 text-sky-700 capitalize">{cls.class_type}</span>
                           <div className="flex items-center gap-1.5 mt-2 text-xs text-muted-foreground">
                             <Clock className="h-3 w-3 shrink-0" />
-                            <span className="truncate">{formatDate(cls.start_time)}</span>
+                            <span className="truncate">{formatDate(cls.start_time, { year: undefined, hour: 'numeric', minute: '2-digit' })}</span>
                           </div>
                           <div className="flex items-center gap-1.5 mt-0.5 text-xs text-muted-foreground">
                             <Users className="h-3 w-3 shrink-0" />

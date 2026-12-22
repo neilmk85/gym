@@ -8,10 +8,11 @@ import { paymentsApi } from '@/api/payments.api'
 import type { Plan } from '@/types/plan.types'
 import type { Subscription } from '@/types/subscription.types'
 import {
-  ArrowLeft, User, CheckCircle2, Calendar, CreditCard,
+  ArrowLeft, IndianRupee, CheckCircle2, Calendar, CreditCard,
   Banknote, Smartphone, Building2, SplitSquareHorizontal,
-  RefreshCw, ChevronDown, ChevronRight,
+  RefreshCw, ChevronDown, ChevronRight, Search, User,
 } from 'lucide-react'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -84,6 +85,8 @@ export default function MembershipRenewalPage() {
   // ── Form state ──────────────────────────────────────────────────────────────
   const [keepPlan, setKeepPlan] = useState(true)
   const [selectedPlanId, setSelectedPlanId] = useState<number | null>(null)
+  const [planPickerOpen, setPlanPickerOpen] = useState(false)
+  const [planSearch, setPlanSearch] = useState('')
   const [startDate, setStartDate] = useState(today())
   const [discountAmount, setDiscountAmount] = useState(0)
   const [promoCode, setPromoCode] = useState('')
@@ -238,11 +241,22 @@ export default function MembershipRenewalPage() {
         <button onClick={() => navigate('/memberships')} className="text-gray-500 hover:text-gray-900 dark:hover:text-gray-100">
           <ArrowLeft className="h-5 w-5" />
         </button>
-        <div className="flex items-center gap-3">
-          <RefreshCw className="h-5 w-5 text-[#007a99]" />
-          <div>
-            <h1 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Renew Membership</h1>
-            <p className="text-xs text-gray-500">Subscription #{subId} · {memberName}</p>
+        <div className="flex items-center gap-3 min-w-0">
+          <RefreshCw className="h-5 w-5 text-[#007a99] flex-shrink-0" />
+          <div className="min-w-0">
+            <div className="flex items-center gap-3 flex-wrap">
+              <h1 className="text-lg font-semibold text-gray-900 dark:text-gray-100 whitespace-nowrap">Renew Membership</h1>
+              <div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 font-medium">
+                <span className="font-semibold text-gray-800 dark:text-gray-200">{memberName}</span>
+                <span className="text-gray-300">·</span>
+                <span>ID {oldSub.member_id}</span>
+                <span className="text-gray-300">·</span>
+                <span>{oldSub.plan?.name}</span>
+                <span className="text-gray-300">·</span>
+                <span>ended {formatDate(oldSub.end_date as string)}</span>
+                <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-red-100 text-red-600 dark:bg-red-900/40 dark:text-red-400">Expired</span>
+              </div>
+            </div>
           </div>
         </div>
         {/* Step indicators */}
@@ -265,30 +279,9 @@ export default function MembershipRenewalPage() {
         {/* ── LEFT COLUMN ──────────────────────────────────────────────── */}
         <div className="space-y-5">
 
-          {/* Expired Subscription Card */}
-          <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-xl p-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-[#0096b4] flex items-center justify-center text-white font-bold text-sm flex-shrink-0">
-                {initials(memberName)}
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="font-semibold text-gray-900 dark:text-gray-100">{memberName}</div>
-                <div className="text-xs text-gray-500">Member ID: {oldSub.member_id}</div>
-              </div>
-              <div className="text-right">
-                <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300">
-                  Expired
-                </span>
-                <div className="text-xs text-gray-500 mt-0.5">
-                  {oldSub.plan?.name} · ended {formatDate(oldSub.end_date as string)}
-                </div>
-              </div>
-            </div>
-          </div>
-
           {/* STEP 1: Plan Selection */}
           <section className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 overflow-hidden">
-            <div className="px-5 py-4 border-b border-gray-100 dark:border-gray-800">
+            <div className="px-5 py-4 border-b border-gray-100 dark:border-gray-800 bg-gray-100 dark:bg-gray-800/70">
               <h2 className="font-semibold text-gray-900 dark:text-gray-100 flex items-center gap-2">
                 <span className="w-6 h-6 rounded-full bg-cyan-100 dark:bg-indigo-900/40 text-[#007a99] text-xs flex items-center justify-center font-bold">1</span>
                 Membership Plan
@@ -309,53 +302,53 @@ export default function MembershipRenewalPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setKeepPlan(false)}
+                  onClick={() => { setKeepPlan(false); setPlanPickerOpen(true) }}
                   className={`p-3 rounded-lg border-2 text-left transition-all ${!keepPlan
                     ? 'border-indigo-600 bg-cyan-50 dark:bg-indigo-900/20'
                     : 'border-gray-200 dark:border-gray-700 hover:border-gray-300'}`}
                 >
                   <div className="font-medium text-sm text-gray-900 dark:text-gray-100">Change plan</div>
-                  <div className="text-xs text-gray-500 mt-0.5">Pick a different membership</div>
+                  <div className="text-xs text-gray-500 mt-0.5">
+                    {!keepPlan && selectedPlanId
+                      ? plans.find(p => p.id === selectedPlanId)?.name ?? 'Pick a different membership'
+                      : 'Pick a different membership'}
+                  </div>
                 </button>
               </div>
 
-              {/* Plan picker when "Change plan" selected */}
-              {!keepPlan && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                  {plans.map(p => (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => setSelectedPlanId(p.id)}
-                      className={`p-3 rounded-lg border-2 text-left transition-all ${selectedPlanId === p.id
-                        ? 'border-indigo-600 bg-cyan-50 dark:bg-indigo-900/20'
-                        : 'border-gray-200 dark:border-gray-700 hover:border-gray-300'}`}
-                    >
-                      <div className="font-medium text-sm text-gray-900 dark:text-gray-100">{p.name}</div>
-                      <div className="text-xs text-gray-500 mt-0.5">
-                        {fmtCurrency(p.price_amount)} · {Math.round(p.billing_period_days / 30)}mo
-                        {p.type !== 'standard' && <span className="ml-1 capitalize text-[#00B4D8]">({p.type})</span>}
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              )}
+              {/* Selected plan chip (when changed) */}
+              {!keepPlan && selectedPlanId && (() => {
+                const p = plans.find(x => x.id === selectedPlanId)
+                return p ? (
+                  <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-cyan-50 dark:bg-indigo-900/20 border border-indigo-200 dark:border-indigo-700">
+                    <div>
+                      <span className="text-sm font-semibold text-[#007a99]">{p.name}</span>
+                      <span className="ml-2 text-xs text-gray-500">{fmtCurrency(p.price_amount)} · {(() => { const mo = Math.round(p.billing_period_days / 30); return mo === 12 ? '12 Months / 1 Year' : `${mo} ${mo === 1 ? 'Month' : 'Months'}` })()}</span>
+                    </div>
+                    <button type="button" onClick={() => setPlanPickerOpen(true)} className="text-xs text-[#007a99] underline">Change</button>
+                  </div>
+                ) : null
+              })()}
 
               {/* Dates */}
               {activePlan && (
                 <div className="grid grid-cols-2 gap-4 pt-1">
                   <div>
-                    <label className="block text-xs font-medium text-gray-500 mb-1">Start Date</label>
+                    <label className="block text-xs font-medium text-gray-500 mb-1 flex items-center gap-1">
+                      <Calendar className="h-3 w-3" /> Start Date
+                    </label>
                     <input
                       type="date"
                       value={startDate}
                       onChange={e => setStartDate(e.target.value)}
-                      className="w-full h-9 px-3 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-[#00B4D8]"
+                      className="w-full h-9 px-3 rounded-lg border-2 border-[#1D9BF0] bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-[#1D9BF0]"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-500 mb-1">End Date</label>
-                    <div className="h-9 px-3 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 text-sm text-gray-700 dark:text-gray-300 flex items-center">
+                    <label className="block text-xs font-medium text-gray-500 mb-1 flex items-center gap-1">
+                      <Calendar className="h-3 w-3" /> End Date
+                    </label>
+                    <div className="h-9 px-3 rounded-lg border-2 border-[#1D9BF0] bg-white dark:bg-gray-800 text-sm text-gray-700 dark:text-gray-300 flex items-center">
                       {formatDate(endDate)} <span className="ml-1 text-xs text-gray-400">({Math.round(billingDays / 30)}mo)</span>
                     </div>
                   </div>
@@ -367,7 +360,7 @@ export default function MembershipRenewalPage() {
           {/* STEP 2: Pricing */}
           {activePlan && (
             <section className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 overflow-hidden">
-              <div className="px-5 py-4 border-b border-gray-100 dark:border-gray-800">
+              <div className="px-5 py-4 border-b border-gray-100 dark:border-gray-800 bg-gray-100 dark:bg-gray-800/70">
                 <h2 className="font-semibold text-gray-900 dark:text-gray-100 flex items-center gap-2">
                   <span className="w-6 h-6 rounded-full bg-cyan-100 dark:bg-indigo-900/40 text-[#007a99] text-xs flex items-center justify-center font-bold">2</span>
                   Pricing
@@ -388,7 +381,7 @@ export default function MembershipRenewalPage() {
                       value={discountAmount || ''}
                       onChange={e => setDiscountAmount(Math.max(0, Number(e.target.value)))}
                       placeholder="0"
-                      className={`w-full h-9 px-3 rounded-lg border bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-[#00B4D8] ${discountAmount > planPrice ? 'border-amber-400 dark:border-amber-500' : 'border-gray-300 dark:border-gray-700'}`}
+                      className={`w-full h-9 px-3 rounded-lg border-2 text-sm text-gray-900 dark:text-gray-100 bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-[#1D9BF0] ${discountAmount > planPrice ? 'border-red-400' : 'border-[#1D9BF0]'}`}
                     />
                     {discountAmount > planPrice && (
                       <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">Discount exceeds plan price — net payable will be ₹0</p>
@@ -406,7 +399,7 @@ export default function MembershipRenewalPage() {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between py-2 bg-cyan-50 dark:bg-indigo-900/20 rounded-lg px-4">
+                <div className="flex items-center justify-between py-2 px-1">
                   <span className="font-semibold text-gray-900 dark:text-gray-100">Net Payable</span>
                   <span className="text-xl font-bold text-[#007a99]">{fmtCurrency(finalAmount)}</span>
                 </div>
@@ -417,7 +410,7 @@ export default function MembershipRenewalPage() {
           {/* STEP 3: Payment */}
           {activePlan && (
             <section className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 overflow-hidden">
-              <div className="px-5 py-4 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between">
+              <div className="px-5 py-4 border-b border-gray-100 dark:border-gray-800 bg-gray-100 dark:bg-gray-800/70 flex items-center justify-between">
                 <h2 className="font-semibold text-gray-900 dark:text-gray-100 flex items-center gap-2">
                   <span className="w-6 h-6 rounded-full bg-cyan-100 dark:bg-indigo-900/40 text-[#007a99] text-xs flex items-center justify-center font-bold">3</span>
                   Payment
@@ -467,7 +460,7 @@ export default function MembershipRenewalPage() {
                           value={pay1Amount}
                           onChange={e => { userEditedPay1.current = true; setPay1Amount(e.target.value === '' ? '' : Number(e.target.value)) }}
                           placeholder={String(finalAmount)}
-                          className="w-full h-9 px-3 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-[#00B4D8]"
+                          className="w-full h-9 px-3 rounded-lg border-2 border-[#1D9BF0] bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-[#1D9BF0]"
                         />
                       </div>
                       <div>
@@ -476,7 +469,7 @@ export default function MembershipRenewalPage() {
                           type="date"
                           value={payDate}
                           onChange={e => setPayDate(e.target.value)}
-                          className="w-full h-9 px-3 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-[#00B4D8]"
+                          className="w-full h-9 px-3 rounded-lg border-2 border-[#1D9BF0] bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-[#1D9BF0]"
                         />
                       </div>
                     </div>
@@ -633,12 +626,12 @@ export default function MembershipRenewalPage() {
           <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 overflow-hidden">
             <div className="px-5 py-4 bg-[#0096b4] text-white">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center font-bold text-sm">
-                  {initials(memberName)}
+                <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center flex-shrink-0">
+                  <IndianRupee className="h-5 w-5 text-white" />
                 </div>
                 <div>
                   <div className="font-semibold">{memberName}</div>
-                  <div className="text-xs text-indigo-200">Renewal Summary</div>
+                  <div className="text-xs font-bold text-white">Renewal Payment Summary</div>
                 </div>
               </div>
             </div>
@@ -725,6 +718,52 @@ export default function MembershipRenewalPage() {
           )}
         </div>
       </div>
+
+      {/* Plan picker modal */}
+      <Dialog open={planPickerOpen} onOpenChange={v => { if (!v) { setPlanPickerOpen(false); if (!selectedPlanId) setKeepPlan(true) } }}>
+        <DialogContent className="max-w-lg max-h-[80vh] flex flex-col">
+          <DialogHeader>
+            <DialogTitle>Select a Membership Plan</DialogTitle>
+          </DialogHeader>
+          <div className="relative mb-3">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+            <input
+              type="text"
+              value={planSearch}
+              onChange={e => setPlanSearch(e.target.value)}
+              placeholder="Search plans…"
+              className="w-full h-9 pl-9 pr-3 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm focus:outline-none focus:ring-2 focus:ring-[#00B4D8]"
+              autoFocus
+            />
+          </div>
+          <div className="overflow-y-auto space-y-2 pr-1">
+            {plans
+              .filter(p => p.name.toLowerCase().includes(planSearch.toLowerCase()))
+              .map(p => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => { setSelectedPlanId(p.id); setPlanPickerOpen(false); setPlanSearch('') }}
+                  className={`w-full p-3 rounded-lg border-2 text-left transition-all flex items-center justify-between ${selectedPlanId === p.id
+                    ? 'border-indigo-600 bg-cyan-50 dark:bg-indigo-900/20'
+                    : 'border-gray-200 dark:border-gray-700 hover:border-[#00B4D8] hover:bg-cyan-50/50'}`}
+                >
+                  <div>
+                    <div className="font-medium text-sm text-gray-900 dark:text-gray-100">{p.name}</div>
+                    <div className="text-sm font-semibold text-gray-600 dark:text-gray-400 mt-0.5">
+                      {(() => { const mo = Math.round(p.billing_period_days / 30); return mo === 12 ? '12 Months / 1 Year' : `${mo} ${mo === 1 ? 'Month' : 'Months'}` })()}
+                      {p.type !== 'standard' && <span className="ml-1.5 text-xs font-normal capitalize text-[#00B4D8]">({p.type})</span>}
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="font-bold text-[#007a99]">{fmtCurrency(p.price_amount)}</div>
+                    {selectedPlanId === p.id && <CheckCircle2 className="h-4 w-4 text-indigo-600 ml-auto mt-1" />}
+                  </div>
+                </button>
+              ))}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

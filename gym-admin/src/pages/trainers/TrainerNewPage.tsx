@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { useForm, Controller, useFieldArray } from 'react-hook-form'
+import { Controller, useFieldArray } from 'react-hook-form'
+import { useValidatedForm } from '@/hooks/useValidatedForm'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { toast } from 'sonner'
@@ -79,18 +80,18 @@ function TimeSelect({ value, onChange }: { value: string; onChange: (v: string) 
 }
 
 const schema = z.object({
-  first_name:      z.string().min(1, 'Required'),
-  last_name:       z.string().min(1, 'Required'),
-  phone:           z.string().min(1, 'Required'),
-  email:           z.union([z.string().email('Invalid email'), z.literal('')]).optional(),
+  first_name:      z.string().min(1, 'First name is required'),
+  last_name:       z.string().min(1, 'Last name is required'),
+  phone:           z.string().min(1, 'Phone is required'),
+  email:           z.union([z.string().email('Enter a valid email'), z.literal('')]).optional(),
   password:        z.string()
     .refine(val => !val || val.length >= 4, 'Minimum 4 characters')
     .optional(),
   schedule_groups: z.array(z.object({
     days:         z.array(z.number()).min(1, 'Select at least one day'),
     shift_type:   z.enum(['single', 'double']),
-    shift1_start: z.string().min(1, 'Required'),
-    shift1_end:   z.string().min(1, 'Required'),
+    shift1_start: z.string().min(1, 'Start time is required'),
+    shift1_end:   z.string().min(1, 'End time is required'),
     shift2_start: z.string().optional(),
     shift2_end:   z.string().optional(),
   })).min(1),
@@ -110,8 +111,8 @@ const schema = z.object({
 }).superRefine((data, ctx) => {
   data.schedule_groups.forEach((g, i) => {
     if (g.shift_type === 'double') {
-      if (!g.shift2_start) ctx.addIssue({ path: ['schedule_groups', i, 'shift2_start'], code: 'custom', message: 'Required' })
-      if (!g.shift2_end)   ctx.addIssue({ path: ['schedule_groups', i, 'shift2_end'],   code: 'custom', message: 'Required' })
+      if (!g.shift2_start) ctx.addIssue({ path: ['schedule_groups', i, 'shift2_start'], code: 'custom', message: 'Start time is required' })
+      if (!g.shift2_end)   ctx.addIssue({ path: ['schedule_groups', i, 'shift2_end'],   code: 'custom', message: 'End time is required' })
     }
   })
 })
@@ -314,7 +315,7 @@ export default function TrainerNewPage() {
   })
   const facilities = facilitiesData?.facilities ?? []
 
-  const { register, control, handleSubmit, watch, setValue, formState: { errors } } = useForm<FormValues>({
+  const { register, control, handleSubmit, watch, setValue, formState: { errors } } = useValidatedForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
       first_name: '', last_name: '', phone: '', email: '', password: '',
@@ -592,7 +593,7 @@ export default function TrainerNewPage() {
                 {errors.hourly_rate && <p className="text-xs text-destructive">{errors.hourly_rate.message}</p>}
               </div>
               <div className="space-y-1.5">
-                <Label>Max Clients/Day</Label>
+                <Label>Max Clients/Day <span className="text-destructive">*</span></Label>
                 <Input {...register('max_clients_per_day')} type="number" min={1} />
                 {errors.max_clients_per_day && <p className="text-xs text-destructive">{errors.max_clients_per_day.message}</p>}
               </div>

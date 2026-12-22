@@ -26,20 +26,21 @@ type CreateClassRequest struct {
 	IsRecurring    bool     `json:"is_recurring"`
 	RecurringDays  []string `json:"recurring_days"`
 	RecurringUntil string   `json:"recurring_until"` // YYYY-MM-DD
-	IsFree         bool     `json:"is_free"`
+	IsFree         *bool     `json:"is_free"`
 	Price          float64  `json:"price"`
 }
 
 type UpdateClassRequest struct {
 	TrainerID    *uint    `json:"trainer_id"`
 	Name         string   `json:"name"`
-	Description  string   `json:"description"`
+	Description  *string  `json:"description"`
 	ClassType    string   `json:"class_type"`
 	DurationMins *int     `json:"duration_mins"`
 	MaxCapacity  *int     `json:"max_capacity"`
 	StartTime    string   `json:"start_time"`
 	IsFree       *bool    `json:"is_free"`
 	Price        *float64 `json:"price"`
+	IsActive     *bool    `json:"is_active"`
 }
 
 // ─── Service ─────────────────────────────────────────────────────────────────
@@ -146,7 +147,8 @@ func (s *classService) Create(req CreateClassRequest, actorID uint, ipAddress st
 		StartTime:    startTime,
 		EndTime:      endTime,
 		IsRecurring:  req.IsRecurring,
-		IsFree:       req.IsFree,
+		IsFree:       yesUnlessNo(req.IsFree),
+		SwitchedOff:  models.ExplicitNo(map[string]*bool{"is_free": req.IsFree}),
 		Price:        req.Price,
 		Status:       models.ClassStatusScheduled,
 		IsActive:     true,
@@ -261,6 +263,7 @@ func (s *classService) generateRecurringInstances(parent *models.Class) []*model
 				Status:            models.ClassStatusScheduled,
 				IsActive:          true,
 				IsFree:            parent.IsFree,
+				SwitchedOff:       parent.SwitchedOff,
 				Price:             parent.Price,
 				CreatedByID:       parent.CreatedByID,
 			})
@@ -308,8 +311,8 @@ func (s *classService) Update(id uint, req UpdateClassRequest, actorID uint, ipA
 	if req.Name != "" {
 		class.Name = req.Name
 	}
-	if req.Description != "" {
-		class.Description = req.Description
+	if req.Description != nil {
+		class.Description = *req.Description
 	}
 	if req.ClassType != "" {
 		if !isValidClassType(req.ClassType) {
@@ -337,6 +340,9 @@ func (s *classService) Update(id uint, req UpdateClassRequest, actorID uint, ipA
 	}
 	if req.IsFree != nil {
 		class.IsFree = *req.IsFree
+	}
+	if req.IsActive != nil {
+		class.IsActive = *req.IsActive
 	}
 	if req.Price != nil {
 		class.Price = *req.Price

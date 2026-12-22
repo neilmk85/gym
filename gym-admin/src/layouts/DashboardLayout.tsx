@@ -3,6 +3,7 @@ import { Sidebar } from '@/components/layout/Sidebar'
 import { useUIStore } from '@/store/ui.store'
 import { useEffect } from 'react'
 import { facilitiesApi } from '@/api/facilities.api'
+import { BiometricScanToast } from '@/components/biometric/BiometricScanToast'
 
 export function DashboardLayout() {
   const { theme, facilityName, setFacilityName } = useUIStore()
@@ -25,6 +26,7 @@ export function DashboardLayout() {
       <main className="flex-1 overflow-y-auto p-6 bg-slate-50">
         <Outlet />
       </main>
+      <BiometricScanToast />
     </div>
   )
 }

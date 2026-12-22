@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useValidatedForm } from '@/hooks/useValidatedForm'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useNavigate, useLocation, Link } from 'react-router-dom'
@@ -13,7 +13,7 @@ import { ApiError } from '@/api/client'
 import { ArrowRight, Eye, EyeOff } from 'lucide-react'
 
 const loginSchema = z.object({
-  email: z.string().email('Invalid email address'),
+  email: z.string().email('Enter a valid email'),
   password: z.string().min(1, 'Password is required'),
 })
 
@@ -31,7 +31,7 @@ export default function LoginPage() {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
-  } = useForm<LoginForm>({
+  } = useValidatedForm<LoginForm>({
     resolver: zodResolver(loginSchema),
   })
 

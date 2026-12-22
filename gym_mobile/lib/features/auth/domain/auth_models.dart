@@ -1,36 +1,38 @@
 class AuthUser {
   final int id;
-  final String email;
   final String firstName;
   final String lastName;
-  final String role;
-  final String? phone;
+  final String phone;
+  final String? email;
   final String? photoUrl;
+  final String memberCode;
+  final String status;
 
   const AuthUser({
     required this.id,
-    required this.email,
     required this.firstName,
     required this.lastName,
-    required this.role,
-    this.phone,
+    required this.phone,
+    this.email,
     this.photoUrl,
+    required this.memberCode,
+    required this.status,
   });
 
   String get fullName => '$firstName $lastName'.trim();
 
   factory AuthUser.fromJson(Map<String, dynamic> j) => AuthUser(
-    id:        j['id'] as int,
-    email:     j['email'] as String,
-    firstName: j['first_name'] as String? ?? '',
-    lastName:  j['last_name'] as String? ?? '',
-    role:      j['role'] as String? ?? 'member',
-    phone:     j['phone'] as String?,
-    photoUrl:  j['profile_photo_url'] as String?,
+    id:         j['id'] as int,
+    firstName:  j['first_name'] as String? ?? '',
+    lastName:   j['last_name'] as String? ?? '',
+    phone:      j['phone'] as String? ?? '',
+    email:      j['email'] as String?,
+    photoUrl:   j['profile_photo_url'] as String?,
+    memberCode: j['member_code'] as String? ?? '',
+    status:     j['membership_status'] as String? ?? j['status'] as String? ?? 'active',
   );
 }
 
-// Member profile returned by GET /api/v1/members/me
 class MemberProfile {
   final int id;
   final String memberCode;
@@ -42,6 +44,7 @@ class MemberProfile {
   final int? daysLeft;
   final String? photoUrl;
   final AuthUser user;
+  final String? trainerName;
 
   const MemberProfile({
     required this.id,
@@ -54,11 +57,11 @@ class MemberProfile {
     this.endDate,
     this.daysLeft,
     this.photoUrl,
+    this.trainerName,
   });
 
   factory MemberProfile.fromJson(Map<String, dynamic> j) {
-    final u   = j['user'] as Map<String, dynamic>? ?? {};
-    final sub = j['current_subscription'] as Map<String, dynamic>?;
+    final sub  = j['current_subscription'] as Map<String, dynamic>?;
     final plan = sub?['plan'] as Map<String, dynamic>?;
 
     final endDateStr = sub?['end_date'] as String?;
@@ -66,24 +69,34 @@ class MemberProfile {
     if (endDateStr != null) {
       final dt = DateTime.tryParse(endDateStr)?.toLocal();
       if (dt != null) {
-        final todayStart = DateTime.now();
-        final todayMidnight = DateTime(todayStart.year, todayStart.month, todayStart.day);
+        final todayMidnight = DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
         final endMidnight = DateTime(dt.year, dt.month, dt.day);
         daysLeft = endMidnight.difference(todayMidnight).inDays;
       }
     }
 
+    // Trainer name from subscription or top-level
+    final trainer = j['trainer'] as Map<String, dynamic>?;
+    final trainerUser = trainer?['user'] as Map<String, dynamic>?;
+    String? trainerName;
+    if (trainerUser != null) {
+      final fn = trainerUser['first_name'] as String? ?? '';
+      final ln = trainerUser['last_name'] as String? ?? '';
+      trainerName = '$fn $ln'.trim().isEmpty ? null : '$fn $ln'.trim();
+    }
+
     return MemberProfile(
-      id:         j['id'] as int,
-      memberCode: j['member_code'] as String? ?? '',
-      status:     j['membership_status'] as String? ?? j['status'] as String? ?? 'active',
-      user:       AuthUser.fromJson(u),
-      planName:   plan?['name'] as String?,
-      planType:   plan?['type'] as String?,
-      startDate:  sub?['start_date'] as String?,
-      endDate:    endDateStr,
-      daysLeft:   daysLeft,
-      photoUrl:   u['profile_photo_url'] as String?,
+      id:          j['id'] as int,
+      memberCode:  j['member_code'] as String? ?? '',
+      status:      j['membership_status'] as String? ?? j['status'] as String? ?? 'active',
+      user:        AuthUser.fromJson(j),
+      planName:    plan?['name'] as String?,
+      planType:    plan?['type'] as String?,
+      startDate:   sub?['start_date'] as String?,
+      endDate:     endDateStr,
+      daysLeft:    daysLeft,
+      photoUrl:    j['profile_photo_url'] as String?,
+      trainerName: trainerName,
     );
   }
 }

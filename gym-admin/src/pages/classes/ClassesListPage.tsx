@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
-import { useForm, Controller } from 'react-hook-form'
+import { Controller } from 'react-hook-form'
+import { useValidatedForm } from '@/hooks/useValidatedForm'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { toast } from 'sonner'
@@ -15,7 +16,6 @@ import { Card } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { classesApi } from '@/api/classes.api'
 import { trainersApi } from '@/api/trainers.api'
-import { facilitiesApi } from '@/api/facilities.api'
 import { QUERY_KEYS } from '@/lib/constants'
 import { formatDateTime, formatCurrency } from '@/lib/utils'
 import { useAuthStore } from '@/store/auth.store'
@@ -27,7 +27,6 @@ import {
 import { PageHeader } from '@/components/shared/PageHeader'
 import type { GymClass } from '@/types/class.types'
 import type { TrainerProfile } from '@/types/trainer.types'
-import type { Facility } from '@/types/facility.types'
 
 const PER_PAGE = 20
 
@@ -47,40 +46,14 @@ const CLASS_TYPE_LABELS: Record<string, string> = {
   hiit:              'HIIT',
   other:             'Other',
 }
-const DAYS_OF_WEEK = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] as const
 
 // ─── Zod schemas ────────────────────────────────────────────────────────────
-
-const createSchema = z.object({
-  facility_id: z.string().min(1, 'Facility is required'),
-  trainer_id: z.string().optional(),
-  name: z.string().min(1, 'Name is required'),
-  description: z.string().optional(),
-  class_type: z.enum(CLASS_TYPES, { required_error: 'Class type is required' }),
-  start_time: z.string().min(1, 'Start time is required'),
-  duration_mins: z.coerce.number().int().positive('Must be a positive number'),
-  max_capacity: z.coerce.number().int().positive('Must be a positive number'),
-  is_free: z.boolean(),
-  price: z.coerce.number().min(0).optional(),
-  is_recurring: z.boolean(),
-  recurring_days: z.array(z.enum(DAYS_OF_WEEK)).optional(),
-  recurring_until: z.string().optional(),
-}).refine((d) => d.is_free || (d.price !== undefined && d.price >= 0), {
-  message: 'Price is required when class is not free',
-  path: ['price'],
-}).refine((d) => !d.is_recurring || (d.recurring_days && d.recurring_days.length > 0), {
-  message: 'Select at least one recurring day',
-  path: ['recurring_days'],
-}).refine((d) => !d.is_recurring || (d.recurring_until && d.recurring_until.length > 0), {
-  message: 'Recurring until date is required',
-  path: ['recurring_until'],
-})
 
 const editSchema = z.object({
   trainer_id: z.string().optional(),
   name: z.string().min(1, 'Name is required'),
   description: z.string().optional(),
-  class_type: z.enum(CLASS_TYPES, { required_error: 'Class type is required' }),
+  class_type: z.enum(CLASS_TYPES, { error: 'Class type is required' }),
   start_time: z.string().min(1, 'Start time is required'),
   duration_mins: z.coerce.number().int().positive('Must be a positive number'),
   max_capacity: z.coerce.number().int().positive('Must be a positive number'),
@@ -91,7 +64,6 @@ const editSchema = z.object({
   path: ['price'],
 })
 
-type CreateFormValues = z.infer<typeof createSchema>
 type EditFormValues = z.infer<typeof editSchema>
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
@@ -101,199 +73,6 @@ function isoToDatetimeLocal(iso: string): string {
   const d = new Date(iso)
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
-}
-
-// ─── Create Form ─────────────────────────────────────────────────────────────
-
-interface CreateFormProps {
-  trainers: TrainerProfile[]
-  facilities: Facility[]
-  onSubmit: (values: CreateFormValues) => void
-  isLoading: boolean
-  onClose: () => void
-}
-
-function CreateClassForm({ trainers, facilities, onSubmit, isLoading, onClose }: CreateFormProps) {
-  const {
-    register,
-    handleSubmit,
-    control,
-    watch,
-    formState: { errors },
-  } = useForm<CreateFormValues>({
-    resolver: zodResolver(createSchema),
-    defaultValues: {
-      is_free: false,
-      is_recurring: false,
-      recurring_days: [],
-    },
-  })
-
-  const isFree = watch('is_free')
-  const isRecurring = watch('is_recurring')
-  const recurringDays = watch('recurring_days') ?? []
-
-  return (
-    <form id="create-class-form" onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-      {/* Facility */}
-      <div className="space-y-1.5">
-        <Label>Facility *</Label>
-        <Controller
-          name="facility_id"
-          control={control}
-          render={({ field }) => (
-            <select value={field.value} onChange={e => field.onChange(e.target.value)}
-              className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-teal-400">
-              <option value="">Select facility…</option>
-              {facilities.map((f) => (
-                <option key={f.id} value={String(f.id)}>{f.name}</option>
-              ))}
-            </select>
-          )}
-        />
-        {errors.facility_id && <p className="text-xs text-destructive">{errors.facility_id.message}</p>}
-      </div>
-
-      {/* Trainer */}
-      <div className="space-y-1.5">
-        <Label>Trainer</Label>
-        <Controller
-          name="trainer_id"
-          control={control}
-          render={({ field }) => (
-            <select value={field.value ?? ''} onChange={e => field.onChange(e.target.value)}
-              className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-teal-400">
-              <option value="none">No trainer (optional)</option>
-              {trainers.map((t) => (
-                <option key={t.id} value={String(t.id)}>
-                  {t.user ? `${t.user.first_name} ${t.user.last_name}` : `Trainer ${t.id}`} ({t.id})
-                </option>
-              ))}
-            </select>
-          )}
-        />
-      </div>
-
-      {/* Name */}
-      <div className="space-y-1.5">
-        <Label>Name *</Label>
-        <Input {...register('name')} placeholder="e.g. Morning Yoga" />
-        {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
-      </div>
-
-      {/* Description */}
-      <div className="space-y-1.5">
-        <Label>Description</Label>
-        <Textarea {...register('description')} placeholder="Brief description…" rows={3} />
-      </div>
-
-      {/* Class type */}
-      <div className="space-y-1.5">
-        <Label>Class Type *</Label>
-        <Controller
-          name="class_type"
-          control={control}
-          render={({ field }) => (
-            <select value={field.value} onChange={e => field.onChange(e.target.value)}
-              className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-teal-400">
-              <option value="">Select type…</option>
-              {CLASS_TYPES.map((t) => (
-                <option key={t} value={t}>{CLASS_TYPE_LABELS[t] ?? t}</option>
-              ))}
-            </select>
-          )}
-        />
-        {errors.class_type && <p className="text-xs text-destructive">{errors.class_type.message}</p>}
-      </div>
-
-      {/* Start time */}
-      <div className="space-y-1.5">
-        <Label>Start Time *</Label>
-        <Input type="datetime-local" {...register('start_time')} />
-        {errors.start_time && <p className="text-xs text-destructive">{errors.start_time.message}</p>}
-      </div>
-
-      {/* Duration & capacity */}
-      <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-1.5">
-          <Label>Duration (mins) *</Label>
-          <Input type="number" {...register('duration_mins')} placeholder="60" min={1} />
-          {errors.duration_mins && <p className="text-xs text-destructive">{errors.duration_mins.message}</p>}
-        </div>
-        <div className="space-y-1.5">
-          <Label>Max Capacity *</Label>
-          <Input type="number" {...register('max_capacity')} placeholder="20" min={1} />
-          {errors.max_capacity && <p className="text-xs text-destructive">{errors.max_capacity.message}</p>}
-        </div>
-      </div>
-
-      {/* Is free */}
-      <div className="flex items-center gap-2">
-        <input type="checkbox" id="create-is-free" {...register('is_free')} className="h-4 w-4 rounded border" />
-        <Label htmlFor="create-is-free">Free class</Label>
-      </div>
-
-      {/* Price (when not free) */}
-      {!isFree && (
-        <div className="space-y-1.5">
-          <Label>Price *</Label>
-          <Input type="number" step="0.01" {...register('price')} placeholder="0.00" min={0} />
-          {errors.price && <p className="text-xs text-destructive">{errors.price.message}</p>}
-        </div>
-      )}
-
-      {/* Is recurring */}
-      <div className="flex items-center gap-2">
-        <input type="checkbox" id="create-is-recurring" {...register('is_recurring')} className="h-4 w-4 rounded border" />
-        <Label htmlFor="create-is-recurring">Recurring class</Label>
-      </div>
-
-      {/* Recurring options */}
-      {isRecurring && (
-        <div className="space-y-3 pl-2 border-l-2 border-muted ml-1">
-          <div className="space-y-1.5">
-            <Label>Recurring Days *</Label>
-            <div className="flex flex-wrap gap-2">
-              {DAYS_OF_WEEK.map((day) => (
-                <label key={day} className="flex items-center gap-1.5 text-sm cursor-pointer capitalize">
-                  <Controller
-                    name="recurring_days"
-                    control={control}
-                    render={({ field }) => (
-                      <input
-                        type="checkbox"
-                        className="h-4 w-4 rounded border"
-                        checked={(field.value ?? []).includes(day)}
-                        onChange={(e) => {
-                          const current = field.value ?? []
-                          field.onChange(
-                            e.target.checked ? [...current, day] : current.filter((d) => d !== day)
-                          )
-                        }}
-                      />
-                    )}
-                  />
-                  {day}
-                </label>
-              ))}
-            </div>
-            {errors.recurring_days && <p className="text-xs text-destructive">{errors.recurring_days.message}</p>}
-          </div>
-
-          <div className="space-y-1.5">
-            <Label>Recurring Until *</Label>
-            <Input type="date" {...register('recurring_until')} />
-            {errors.recurring_until && <p className="text-xs text-destructive">{errors.recurring_until.message}</p>}
-          </div>
-        </div>
-      )}
-
-      <div className="flex justify-end gap-2 pt-2">
-        <Button type="button" variant="outline" onClick={onClose} disabled={isLoading}>Cancel</Button>
-        <Button type="submit" loading={isLoading}>Create Class</Button>
-      </div>
-    </form>
-  )
 }
 
 // ─── Edit Form ────────────────────────────────────────────────────────────────
@@ -313,18 +92,18 @@ function EditClassForm({ gymClass, trainers, onSubmit, isLoading, onClose }: Edi
     control,
     watch,
     formState: { errors },
-  } = useForm<EditFormValues>({
+  } = useValidatedForm<EditFormValues>({
     resolver: zodResolver(editSchema),
     defaultValues: {
       trainer_id: gymClass.trainer_id ? String(gymClass.trainer_id) : 'none',
       name: gymClass.name,
-      description: '',
+      description: gymClass.description ?? '',
       class_type: gymClass.class_type as typeof CLASS_TYPES[number],
       start_time: isoToDatetimeLocal(gymClass.start_time),
       duration_mins: gymClass.duration_mins,
       max_capacity: gymClass.max_capacity,
       is_free: gymClass.is_free,
-      price: 0,
+      price: gymClass.price,
     },
   })
 
@@ -342,6 +121,9 @@ function EditClassForm({ gymClass, trainers, onSubmit, isLoading, onClose }: Edi
             <select value={field.value ?? ''} onChange={e => field.onChange(e.target.value)}
               className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-teal-400">
               <option value="none">No trainer (optional)</option>
+              {gymClass.trainer_id && !trainers.some((t) => t.id === gymClass.trainer_id) && (
+                <option value={String(gymClass.trainer_id)}>Trainer {gymClass.trainer_id} (inactive)</option>
+              )}
               {trainers.map((t) => (
                 <option key={t.id} value={String(t.id)}>
                   {t.user ? `${t.user.first_name} ${t.user.last_name}` : `Trainer ${t.id}`} ({t.id})
@@ -440,7 +222,6 @@ export default function ClassesListPage() {
   const [nameSearch, setNameSearch] = useState('')
 
   // Drawer / modal state
-  const [createOpen, setCreateOpen] = useState(false)
   const [editTarget, setEditTarget] = useState<GymClass | null>(null)
   const [cancelTarget, setCancelTarget] = useState<GymClass | null>(null)
   const [cancelReason, setCancelReason] = useState('')
@@ -464,11 +245,6 @@ export default function ClassesListPage() {
     queryFn: () => trainersApi.list(true),
   })
 
-  const { data: facilitiesData } = useQuery({
-    queryKey: QUERY_KEYS.facilities,
-    queryFn: () => facilitiesApi.list(),
-  })
-
   const classes = (data as { classes?: GymClass[] })?.classes
     ?? (data as { items?: GymClass[] })?.items
     ?? []
@@ -480,9 +256,6 @@ export default function ClassesListPage() {
     (trainersData as { trainers?: TrainerProfile[] })?.trainers ?? []
   const activeTrainers = trainers.filter((t) => t.is_active)
 
-  const facilities: Facility[] =
-    (facilitiesData as { facilities?: Facility[] })?.facilities ?? []
-
   // Build a Map<trainerId, displayName> for the table
   const trainerMap = new Map<number, string>(
     trainers.map((t) => [
@@ -492,16 +265,6 @@ export default function ClassesListPage() {
   )
 
   // ── Mutations ──────────────────────────────────────────────────────────────
-
-  const createMutation = useMutation({
-    mutationFn: (payload: Record<string, unknown>) => classesApi.create(payload),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['classes'] })
-      toast.success('Class created successfully')
-      setCreateOpen(false)
-    },
-    onError: () => toast.error('Failed to create class'),
-  })
 
   const updateMutation = useMutation({
     mutationFn: ({ id, payload }: { id: number; payload: Record<string, unknown> }) =>
@@ -528,41 +291,14 @@ export default function ClassesListPage() {
 
   // ── Handlers ───────────────────────────────────────────────────────────────
 
-  function handleCreate(values: CreateFormValues) {
-    const trainerId =
-      values.trainer_id && values.trainer_id !== 'none'
-        ? Number(values.trainer_id)
-        : null
-
-    const payload: Record<string, unknown> = {
-      facility_id: Number(values.facility_id),
-      trainer_id: trainerId,
-      name: values.name,
-      description: values.description ?? '',
-      class_type: values.class_type,
-      duration_mins: values.duration_mins,
-      max_capacity: values.max_capacity,
-      start_time: new Date(values.start_time).toISOString(),
-      is_free: values.is_free,
-      price: values.is_free ? 0 : (values.price ?? 0),
-      is_recurring: values.is_recurring,
-    }
-
-    if (values.is_recurring) {
-      payload.recurring_days = values.recurring_days
-      payload.recurring_until = values.recurring_until
-    }
-
-    createMutation.mutate(payload)
-  }
-
   function handleEdit(values: EditFormValues) {
     if (!editTarget) return
 
+    // The server reads 0 as "remove the trainer"; null would leave it unchanged.
     const trainerId =
       values.trainer_id && values.trainer_id !== 'none'
         ? Number(values.trainer_id)
-        : null
+        : 0
 
     const payload: Record<string, unknown> = {
       trainer_id: trainerId,
@@ -853,22 +589,6 @@ export default function ClassesListPage() {
           </div>
         )}
       </Card>
-
-      {/* Create drawer */}
-      <FormDrawer
-        isOpen={createOpen}
-        onClose={() => setCreateOpen(false)}
-        title="Create Class"
-        description="Fill in the details to schedule a new gym class."
-      >
-        <CreateClassForm
-          trainers={activeTrainers}
-          facilities={facilities}
-          onSubmit={handleCreate}
-          isLoading={createMutation.isPending}
-          onClose={() => setCreateOpen(false)}
-        />
-      </FormDrawer>
 
       {/* Edit drawer */}
       <FormDrawer

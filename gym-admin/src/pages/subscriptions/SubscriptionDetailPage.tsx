@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { useForm } from 'react-hook-form'
+import { useValidatedForm } from '@/hooks/useValidatedForm'
+import { CANCEL_REASONS } from '@/lib/constants'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { toast } from 'sonner'
@@ -635,7 +636,7 @@ export default function SubscriptionDetailPage() {
 // ─── Pause Form ───────────────────────────────────────────────────────────────
 
 function PauseForm({ subId, onClose }: { subId: number; onClose: () => void }) {
-  const { register, handleSubmit, setValue, watch, formState: { errors } } = useForm<PauseValues>({
+  const { register, handleSubmit, setValue, watch, formState: { errors } } = useValidatedForm<PauseValues>({
     resolver: zodResolver(pauseSchema),
     defaultValues: { days: 30, start_date: new Date().toISOString().slice(0, 10) },
   })
@@ -687,17 +688,8 @@ function PauseForm({ subId, onClose }: { subId: number; onClose: () => void }) {
 
 // ─── Cancel Form ──────────────────────────────────────────────────────────────
 
-const CANCEL_REASONS = [
-  { value: 'member_request',    label: 'Member Request' },
-  { value: 'non_payment',       label: 'Non-Payment' },
-  { value: 'relocation',        label: 'Relocation' },
-  { value: 'health_issue',      label: 'Health Issue' },
-  { value: 'dissatisfied',      label: 'Dissatisfied' },
-  { value: 'other',             label: 'Other' },
-]
-
 function CancelForm({ subId, onClose }: { subId: number; onClose: () => void }) {
-  const { register, handleSubmit, formState: { errors } } = useForm<CancelValues>({
+  const { register, handleSubmit, formState: { errors } } = useValidatedForm<CancelValues>({
     resolver: zodResolver(cancelSchema),
   })
   const mutation = useMutation({

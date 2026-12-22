@@ -6,7 +6,8 @@ export const classesApi = {
   list: (params?: PageParams & { trainer_id?: number; status?: string; date?: string }) =>
     apiFetch<PaginatedData<GymClass>>('/classes', { params }),
 
-  upcoming: () => apiFetch<GymClass[]>('/classes/upcoming'),
+  upcoming: (facilityId: number) =>
+    apiFetch<{ classes: GymClass[] }>('/classes/upcoming', { params: { facility_id: facilityId } }),
 
   getById: (id: number) => apiFetch<GymClass>(`/classes/${id}`),
 

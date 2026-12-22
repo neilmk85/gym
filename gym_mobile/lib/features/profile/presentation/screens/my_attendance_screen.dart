@@ -3,17 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../auth/presentation/providers/auth_provider.dart';
-import 'profile_repository.dart';
+import '../../data/member_portal_repository.dart';
 
 class MyAttendanceScreen extends ConsumerWidget {
   const MyAttendanceScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final profile  = ref.watch(memberProfileProvider);
-    final memberId = profile?.id ?? ref.watch(authUserProvider).valueOrNull?.id ?? 0;
-    final async    = ref.watch(attendanceProvider(memberId));
+    final async = ref.watch(portalAttendanceProvider);
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -26,7 +23,7 @@ class MyAttendanceScreen extends ConsumerWidget {
       ),
       body: async.when(
         loading: () => const Center(child: CircularProgressIndicator(color: AppColors.primary)),
-        error:   (_, __) => const Center(
+        error: (_, __) => const Center(
             child: Text('Could not load attendance', style: TextStyle(color: AppColors.textMuted))),
         data: (records) {
           if (records.isEmpty) {
@@ -44,7 +41,7 @@ class MyAttendanceScreen extends ConsumerWidget {
           }
 
           // Group by month
-          final grouped = <String, List<AttendanceRecord>>{};
+          final grouped = <String, List<PortalAttendance>>{};
           for (final r in records) {
             try {
               final dt = DateTime.parse(r.checkInTime);
@@ -78,28 +75,20 @@ class MyAttendanceScreen extends ConsumerWidget {
 
 class _AttendanceTile extends StatelessWidget {
   const _AttendanceTile({required this.record});
-  final AttendanceRecord record;
+  final PortalAttendance record;
 
   @override
   Widget build(BuildContext context) {
-    String checkIn  = '—';
-    String checkOut = '—';
-    String dayLabel = '';
+    String checkIn = '—';
+    String dayLabel = record.date;
 
     try {
-      final dt = DateTime.parse(record.checkInTime);
-      checkIn  = DateFormat('h:mm a').format(dt);
-      dayLabel = DateFormat('EEE, MMM d').format(dt);
-    } catch (_) {
-      dayLabel = record.date;
-    }
-
-    if (record.checkOutTime != null) {
-      try {
-        final dt = DateTime.parse(record.checkOutTime!);
-        checkOut = DateFormat('h:mm a').format(dt);
-      } catch (_) {}
-    }
+      if (record.checkInTime.isNotEmpty) {
+        final dt = DateTime.parse(record.checkInTime);
+        checkIn  = DateFormat('h:mm a').format(dt);
+        dayLabel = DateFormat('EEE, MMM d').format(dt);
+      }
+    } catch (_) {}
 
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
@@ -125,45 +114,16 @@ class _AttendanceTile extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(dayLabel,
-                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: AppColors.textPrimary)),
+                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500,
+                        color: AppColors.textPrimary)),
                 const SizedBox(height: 2),
-                Text('In $checkIn${checkOut != '—' ? '  ·  Out $checkOut' : ''}',
+                Text('Check-in: $checkIn',
                     style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
               ],
             ),
           ),
-          if (record.checkOutTime != null) ...[
-            _DurationChip(checkIn: record.checkInTime, checkOut: record.checkOutTime!),
-          ],
         ],
       ),
     );
-  }
-}
-
-class _DurationChip extends StatelessWidget {
-  const _DurationChip({required this.checkIn, required this.checkOut});
-  final String checkIn;
-  final String checkOut;
-
-  @override
-  Widget build(BuildContext context) {
-    try {
-      final dur = DateTime.parse(checkOut).difference(DateTime.parse(checkIn));
-      final h = dur.inHours;
-      final m = dur.inMinutes % 60;
-      final label = h > 0 ? '${h}h ${m}m' : '${m}m';
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        decoration: BoxDecoration(
-          color: AppColors.primary.withOpacity(0.1),
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Text(label,
-            style: const TextStyle(color: AppColors.primary, fontSize: 11, fontWeight: FontWeight.w600)),
-      );
-    } catch (_) {
-      return const SizedBox.shrink();
-    }
   }
 }

@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { retentionApi, type BodyMeasurement } from '@/api/retention.api'
 import { formatDate } from '@/lib/utils'
+import { confirmAction } from '@/components/shared/confirmAction'
 
 export default function BodyMeasurementsPage() {
   const navigate = useNavigate()
@@ -76,7 +77,7 @@ export default function BodyMeasurementsPage() {
                     <td className="px-4 py-3">{m.waist_cm ?? '—'}</td>
                     <td className="px-4 py-3">
                       <Button size="sm" variant="outline" className="text-destructive"
-                        onClick={() => deleteMutation.mutate(m.id)} disabled={deleteMutation.isPending}>
+                        onClick={async () => { if (await confirmAction({ title: 'Delete this measurement?', description: `The record from ${formatDate(m.measured_at)} will be removed.`, confirmLabel: 'Delete' })) deleteMutation.mutate(m.id) }} disabled={deleteMutation.isPending}>
                         Delete
                       </Button>
                     </td>
