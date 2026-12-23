@@ -42,6 +42,8 @@ type Config struct {
 	MappingFile  string `json:"mapping_file"`
 	StateFile    string `json:"state_file"`
 	TimeZone     string `json:"timezone"` // e.g. "Asia/Kolkata"
+	// Serial numbers of the machines to answer; empty accepts any (see devices.go).
+	DeviceSerials []string `json:"device_serials"`
 }
 
 type Mapping map[string]uint // device_user_id → member_id
@@ -85,10 +87,20 @@ func main() {
 
 	loadState()
 
+	log.Printf("ADMS server on :%s | api=%s facility=%d", cfg.Port, cfg.APIURL, cfg.FacilityID)
+	if len(cfg.DeviceSerials) == 0 {
+		log.Printf("WARNING: device_serials is not set in the config, so any machine is accepted")
+	} else {
+		log.Printf("accepting %d listed machine(s) only", len(cfg.DeviceSerials))
+	}
+	log.Fatal(http.ListenAndServe(":"+cfg.Port, newMux()))
+}
+
+func newMux() *http.ServeMux {
 	mux := http.NewServeMux()
-	mux.HandleFunc("/iclock/cdata.aspx", handleCdata)
-	mux.HandleFunc("/iclock/getrequest.aspx", handleGetRequest)
-	mux.HandleFunc("/iclock/devicecmd.aspx", handleDeviceCmd)
+	mux.HandleFunc("/iclock/cdata.aspx", knownDevice(handleCdata))
+	mux.HandleFunc("/iclock/getrequest.aspx", knownDevice(handleGetRequest))
+	mux.HandleFunc("/iclock/devicecmd.aspx", knownDevice(handleDeviceCmd))
 	mux.HandleFunc("/iclock/ping", func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, "OK")
 	})
@@ -96,9 +108,7 @@ func main() {
 		log.Printf("UNKNOWN: %s %s from %s", r.Method, r.URL.String(), r.RemoteAddr)
 		fmt.Fprint(w, "OK")
 	})
-
-	log.Printf("ADMS server on :%s | api=%s facility=%d", cfg.Port, cfg.APIURL, cfg.FacilityID)
-	log.Fatal(http.ListenAndServe(":"+cfg.Port, mux))
+	return mux
 }
 
 // ─── ADMS handlers ────────────────────────────────────────────────────────────
