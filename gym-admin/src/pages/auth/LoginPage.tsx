@@ -38,6 +38,10 @@ export default function LoginPage() {
   const onSubmit = async (data: LoginForm) => {
     try {
       const res = await authApi.login(data.email, data.password)
+      if (res.user.role === 'member') {
+        toast.error('This site is for gym staff. Please use the member app.')
+        return
+      }
       localStorage.setItem('gym_refresh_token', res.tokens.refresh_token)
       setAuth(res.user, res.tokens.access_token)
       toast.success(`Welcome back, ${res.user.first_name}!`)

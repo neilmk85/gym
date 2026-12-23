@@ -3,6 +3,7 @@ package router
 import (
 	"log/slog"
 	"net/http"
+	"slices"
 
 	"gorm.io/gorm"
 
@@ -150,8 +151,12 @@ func New(
 		middleware.RateLimit(cfg.RateLimit.Requests, cfg.RateLimit.Window),
 	}
 
-	// Authenticated middleware stack (adds JWT validation).
-	authMW := append(globalMW, middleware.Authenticate(authSvc))
+	// Any signed-in account, members included: only for a user's own account.
+	ownAccountMW := append(globalMW, middleware.Authenticate(authSvc))
+
+	// Everything else that needs a sign-in is for staff. Member logins use the
+	// member portal, which has its own routes further down.
+	authMW := append(slices.Clip(ownAccountMW), middleware.RequireRoles(constants.StaffRoles...))
 
 	// Shorthand for role-gated authenticated routes.
 	adminOnly      := func(h http.Handler) http.Handler { return middleware.RequireRoles(constants.RoleOwner)(h) }
@@ -159,6 +164,9 @@ func New(
 		return middleware.RequireRoles(constants.RoleOwner, constants.RoleReception, constants.RoleManager)(h)
 	}
 	superAdminOnly := func(h http.Handler) http.Handler { return middleware.RequireRoles(constants.RoleSuperAdmin)(h) }
+
+	// Calls only the machine service on this server makes.
+	machineOnly := append(slices.Clip(globalMW), middleware.LocalOnly)
 
 	// OPTIONS preflight catch-all for every sub-path under /api/v1/
 	mux.Handle("OPTIONS /api/", chain(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -171,8 +179,8 @@ func New(
 	// ── Health ────────────────────────────────────────────────────────────────
 	mux.Handle("GET /health", chain(http.HandlerFunc(healthH.Health), globalMW...))
 
-	// ── Public invoice viewer (no auth required, for WhatsApp links) ──────────
-	mux.Handle("GET /public/invoice/{number}", chain(http.HandlerFunc(billingH.GetPublicInvoice), globalMW...))
+	// ── Public invoice viewer (no sign-in; the link carries an unguessable code) ─
+	mux.Handle("GET /api/v1/public/invoice/{ref}", chain(http.HandlerFunc(billingH.GetPublicInvoice), globalMW...))
 
 	// ── Auth (public) ─────────────────────────────────────────────────────────
 	mux.Handle("POST /api/v1/auth/signup",              chain(http.HandlerFunc(authH.Signup), globalMW...))
@@ -184,10 +192,10 @@ func New(
 	mux.Handle("POST /api/v1/auth/reset-password",      chain(http.HandlerFunc(authH.ResetPassword), globalMW...))
 
 	// ── Auth (protected) ──────────────────────────────────────────────────────
-	mux.Handle("POST /api/v1/auth/logout",          chain(http.HandlerFunc(authH.Logout), authMW...))
-	mux.Handle("POST /api/v1/auth/change-password", chain(http.HandlerFunc(authH.ChangePassword), authMW...))
-	mux.Handle("GET /api/v1/auth/me",               chain(http.HandlerFunc(authH.Me), authMW...))
-	mux.Handle("PATCH /api/v1/auth/me",             chain(http.HandlerFunc(authH.UpdateMe), authMW...))
+	mux.Handle("POST /api/v1/auth/logout",          chain(http.HandlerFunc(authH.Logout), ownAccountMW...))
+	mux.Handle("POST /api/v1/auth/change-password", chain(http.HandlerFunc(authH.ChangePassword), ownAccountMW...))
+	mux.Handle("GET /api/v1/auth/me",               chain(http.HandlerFunc(authH.Me), ownAccountMW...))
+	mux.Handle("PATCH /api/v1/auth/me",             chain(http.HandlerFunc(authH.UpdateMe), ownAccountMW...))
 
 	// ── Members ───────────────────────────────────────────────────────────────
 	// Admin/manager: create, list, manage any member.
@@ -204,8 +212,8 @@ func New(
 	mux.Handle("PATCH /api/v1/members/{id}/assign-trainer",
 		chain(http.HandlerFunc(memberH.AssignTrainer), append(authMW, adminManager)...))
 
-	// All authenticated users: view/update member profile.
-	mux.Handle("GET /api/v1/members/me",             chain(http.HandlerFunc(memberH.Me), authMW...))
+	// Members may read their own record; the rest is for staff.
+	mux.Handle("GET /api/v1/members/me",             chain(http.HandlerFunc(memberH.Me), ownAccountMW...))
 	mux.Handle("GET /api/v1/members/device-mappings", chain(http.HandlerFunc(memberH.GetDeviceMappings), authMW...))
 	mux.Handle("GET /api/v1/members/{id}",           chain(http.HandlerFunc(memberH.GetByID), authMW...))
 	mux.Handle("PATCH /api/v1/members/{id}",         chain(http.HandlerFunc(memberH.Update), authMW...))
@@ -213,17 +221,19 @@ func New(
 	mux.Handle("GET /api/v1/members/{id}/timeline",  chain(http.HandlerFunc(reportH.MemberTimeline), authMW...))
 
 	// ── Biometric ──────────────────────────────────────────────────────────────
-	// No-auth: internal calls from ADMS server on same VPS.
-	mux.Handle("POST /api/v1/biometric/notify-scan",      chain(http.HandlerFunc(biometricH.NotifyScan), globalMW...))
-	mux.Handle("GET /api/v1/biometric/scan-requested",   chain(http.HandlerFunc(biometricH.ScanRequested), globalMW...))
-	mux.Handle("POST /api/v1/biometric/device-heartbeat", chain(http.HandlerFunc(biometricH.DeviceHeartbeat), globalMW...))
+	// Machine service only, from this server.
+	mux.Handle("POST /api/v1/biometric/notify-scan",      chain(http.HandlerFunc(biometricH.NotifyScan), machineOnly...))
+	mux.Handle("GET /api/v1/biometric/scan-requested",   chain(http.HandlerFunc(biometricH.ScanRequested), machineOnly...))
+	mux.Handle("POST /api/v1/biometric/device-heartbeat", chain(http.HandlerFunc(biometricH.DeviceHeartbeat), machineOnly...))
 	mux.Handle("GET /api/v1/biometric/device-status",     chain(http.HandlerFunc(biometricH.DeviceStatus), authMW...))
-	// No-auth: enrollment and delete handshake between ADMS server and backend.
-	mux.Handle("GET /api/v1/biometric/enroll-requested",  chain(http.HandlerFunc(biometricH.EnrollRequested), globalMW...))
+	// Enrollment and delete handshake with the machine service. enroll-complete
+	// stays open: the gym PC program sends it without signing in, and the handler
+	// ignores anything but the enrollment that is waiting.
+	mux.Handle("GET /api/v1/biometric/enroll-requested",  chain(http.HandlerFunc(biometricH.EnrollRequested), machineOnly...))
 	mux.Handle("POST /api/v1/biometric/enroll-complete",  chain(http.HandlerFunc(biometricH.EnrollComplete), globalMW...))
-	mux.Handle("GET /api/v1/biometric/delete-requested",  chain(http.HandlerFunc(biometricH.DeleteRequested), globalMW...))
-	// No-auth: kiosk display screen polls this to show last scan.
-	mux.Handle("GET /api/v1/biometric/last-scan",      chain(http.HandlerFunc(biometricH.GetLastScan), globalMW...))
+	mux.Handle("GET /api/v1/biometric/delete-requested",  chain(http.HandlerFunc(biometricH.DeleteRequested), machineOnly...))
+	// The check-in popup and the display screen show the member's details.
+	mux.Handle("GET /api/v1/biometric/last-scan",      chain(http.HandlerFunc(biometricH.GetLastScan), authMW...))
 	mux.Handle("POST /api/v1/biometric/request-scan",  chain(http.HandlerFunc(biometricH.RequestScan), authMW...))
 	mux.Handle("POST /api/v1/biometric/enroll",               chain(http.HandlerFunc(biometricH.RequestEnroll), authMW...))
 	mux.Handle("GET /api/v1/biometric/enroll-status",         chain(http.HandlerFunc(biometricH.EnrollStatus), authMW...))
@@ -234,10 +244,10 @@ func New(
 	mux.Handle("POST /api/v1/biometric/open-door",         chain(http.HandlerFunc(biometricH.RequestOpenDoor), authMW...))
 	mux.Handle("GET /api/v1/biometric/open-door-pending",  chain(http.HandlerFunc(biometricH.OpenDoorPending), authMW...))
 	mux.Handle("POST /api/v1/biometric/delete-device-user",   chain(http.HandlerFunc(biometricH.QueueDeleteDeviceUser), authMW...))
-	mux.Handle("POST /api/v1/biometric/sync-device-user",         chain(http.HandlerFunc(biometricH.QueueSyncDeviceUser), globalMW...))
-	mux.Handle("GET /api/v1/biometric/sync-device-user-requested", chain(http.HandlerFunc(biometricH.SyncDeviceUserRequested), globalMW...))
-	mux.Handle("GET /api/v1/biometric/access-requested",  chain(http.HandlerFunc(biometricH.AccessRequested), globalMW...))
-	mux.Handle("POST /api/v1/biometric/access-result",    chain(http.HandlerFunc(biometricH.AccessResult), globalMW...))
+	mux.Handle("POST /api/v1/biometric/sync-device-user",         chain(http.HandlerFunc(biometricH.QueueSyncDeviceUser), authMW...))
+	mux.Handle("GET /api/v1/biometric/sync-device-user-requested", chain(http.HandlerFunc(biometricH.SyncDeviceUserRequested), machineOnly...))
+	mux.Handle("GET /api/v1/biometric/access-requested",  chain(http.HandlerFunc(biometricH.AccessRequested), machineOnly...))
+	mux.Handle("POST /api/v1/biometric/access-result",    chain(http.HandlerFunc(biometricH.AccessResult), machineOnly...))
 	mux.Handle("POST /api/v1/biometric/device-access",     chain(http.HandlerFunc(biometricH.QueueDeviceAccess), append(authMW, superAdminOnly)...))
 	mux.Handle("GET /api/v1/biometric/device-access/log",  chain(http.HandlerFunc(biometricH.AccessLog), append(authMW, superAdminOnly)...))
 	mux.Handle("GET /api/v1/biometric/expired-scans",             chain(http.HandlerFunc(gymSettingsH.GetExpiredScanStats), append(authMW, superAdminOnly)...))
@@ -247,9 +257,9 @@ func New(
 	mux.Handle("PATCH /api/v1/settings/biometric", chain(http.HandlerFunc(gymSettingsH.UpdateBiometricSettings), append(authMW, superAdminOnly)...))
 
 	// ── Trainer Punches ───────────────────────────────────────────────────────
-	// No-auth: device-mappings and punch recording are internal ADMS calls.
-	mux.Handle("GET /api/v1/trainers/device-mappings", chain(http.HandlerFunc(trainerPunchH.DeviceMappings), globalMW...))
-	mux.Handle("POST /api/v1/trainer-punches",         chain(http.HandlerFunc(trainerPunchH.RecordPunch), globalMW...))
+	// Machine service only, from this server.
+	mux.Handle("GET /api/v1/trainers/device-mappings", chain(http.HandlerFunc(trainerPunchH.DeviceMappings), machineOnly...))
+	mux.Handle("POST /api/v1/trainer-punches",         chain(http.HandlerFunc(trainerPunchH.RecordPunch), machineOnly...))
 	// Auth required: frontend reads trainer punch history.
 	mux.Handle("GET /api/v1/trainers/{id}/punches",    chain(http.HandlerFunc(trainerPunchH.GetPunches), authMW...))
 
@@ -279,7 +289,7 @@ func New(
 	mux.Handle("GET /api/v1/subscriptions/transfers",
 		chain(http.HandlerFunc(subH.ListTransfers), append(authMW, adminManager)...))
 
-	// All authenticated: view subscription details.
+	// Staff: view subscription details.
 	mux.Handle("GET /api/v1/subscriptions/{id}",
 		chain(http.HandlerFunc(subH.GetByID), authMW...))
 
@@ -325,11 +335,11 @@ func New(
 	// QR code generation — members get their own, staff get any member's.
 	mux.Handle("GET /api/v1/members/{id}/qr-code",
 		chain(http.HandlerFunc(attendanceH.GenerateQRCode), authMW...))
-	// QR kiosk check-in — unauthenticated, used by the reception tablet kiosk
+	// QR kiosk check-in — the reception tablet, signed in with a staff login.
 	mux.Handle("POST /api/v1/attendance/qr-kiosk-checkin",
-		chain(http.HandlerFunc(attendanceH.QRKioskCheckIn), globalMW...))
+		chain(http.HandlerFunc(attendanceH.QRKioskCheckIn), authMW...))
 
-	// Check-in / check-out — any authenticated user.
+	// Check-in / check-out — staff.
 	mux.Handle("POST /api/v1/attendance/check-in",
 		chain(http.HandlerFunc(attendanceH.CheckIn), authMW...))
 	mux.Handle("POST /api/v1/attendance/check-out",
@@ -971,7 +981,7 @@ func New(
 	mux.Handle("PUT /api/v1/superadmin/entitlements",
 		chain(http.HandlerFunc(superAdminH.UpdateEntitlements), append(authMW, superAdminOnly)...))
 	mux.Handle("GET /api/v1/auth/my-permissions",
-		chain(http.HandlerFunc(superAdminH.MyPermissions), authMW...))
+		chain(http.HandlerFunc(superAdminH.MyPermissions), ownAccountMW...))
 	mux.Handle("GET /api/v1/superadmin/users",
 		chain(http.HandlerFunc(superAdminH.ListUsers), append(authMW, superAdminOnly)...))
 	mux.Handle("POST /api/v1/superadmin/users",

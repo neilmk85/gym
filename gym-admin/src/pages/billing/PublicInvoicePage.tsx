@@ -38,10 +38,7 @@ interface Invoice {
   lines: InvoiceLine[]
 }
 
-const PUBLIC_BASE = (() => {
-  const base = (import.meta.env.VITE_API_BASE_URL as string) ?? '/api/v1'
-  return base.replace(/\/api\/v1$/, '')
-})()
+const BASE_URL = (import.meta.env.VITE_API_BASE_URL as string) ?? '/api/v1'
 
 function fmt(n: number) {
   return new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n)
@@ -52,14 +49,14 @@ function fmtDate(d: string) {
 }
 
 export default function PublicInvoicePage() {
-  const { invoiceNumber } = useParams<{ invoiceNumber: string }>()
+  const { invoiceRef } = useParams<{ invoiceRef: string }>()
   const [invoice, setInvoice] = useState<Invoice | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!invoiceNumber) return
-    fetch(`${PUBLIC_BASE}/public/invoice/${encodeURIComponent(invoiceNumber)}`)
+    if (!invoiceRef) return
+    fetch(`${BASE_URL}/public/invoice/${encodeURIComponent(invoiceRef)}`)
       .then(r => r.json())
       .then(body => {
         if (!body.success) throw new Error(body.error?.message ?? 'Invoice not found')
@@ -67,7 +64,7 @@ export default function PublicInvoicePage() {
       })
       .catch(e => setError(e.message))
       .finally(() => setLoading(false))
-  }, [invoiceNumber])
+  }, [invoiceRef])
 
   if (loading) {
     return (

@@ -20,9 +20,11 @@ async function bootstrap() {
       localStorage.setItem('gym_refresh_token', tokenRes.refresh_token)
       useAuthStore.setState({ accessToken: tokenRes.access_token })
       const user = await authApi.me()
+      if (user.role === 'member') throw new Error('this site is for gym staff')
       setAuth(user, tokenRes.access_token)
     } catch {
       localStorage.removeItem('gym_refresh_token')
+      useAuthStore.setState({ accessToken: null })
     }
   }
 

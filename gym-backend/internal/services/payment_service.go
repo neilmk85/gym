@@ -260,7 +260,7 @@ func (s *paymentService) sendWhatsAppPaymentNotification(member *models.Member, 
 	invoiceURL := ""
 	if s.invoiceRepo != nil {
 		if inv, err := s.invoiceRepo.FindLatestBySubscription(subID); err == nil && inv != nil {
-			invoiceURL = inv.InvoiceNumber
+			invoiceURL = InvoiceLinkRef(inv.ID) // the button adds this to its address
 		}
 	}
 
@@ -291,7 +291,7 @@ func (s *paymentService) sendEmailPaymentReceipt(member *models.Member, subID ui
 	invoiceURL := ""
 	if s.invoiceRepo != nil {
 		if inv, err := s.invoiceRepo.FindLatestBySubscription(subID); err == nil && inv != nil {
-			invoiceURL = inv.InvoiceNumber
+			invoiceURL = InvoiceLinkURL(inv.ID)
 		}
 	}
 	if err := s.emailSvc.SendPaymentReceipt(email, member.User.FirstName, member.MemberCode, planName, amount, invoiceURL); err != nil {

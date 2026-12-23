@@ -137,12 +137,14 @@ export const router = createBrowserRouter([
   { path: '/', element: <Navigate to="/dashboard" replace /> },
 
   // Public invoice viewer — no auth required (sent via WhatsApp)
-  { path: '/invoice/:invoiceNumber', element: wrap(<PublicInvoicePage />) },
+  { path: '/invoice/:invoiceRef', element: wrap(<PublicInvoicePage />) },
 
-  // QR check-in kiosk — no auth required (runs on tablet at reception)
-  { path: '/qr-kiosk', element: wrap(<QRKioskPage />) },
-  // Biometric scan display — no auth required (runs on TV/monitor at reception)
-  { path: '/biometric-display', element: wrap(<BiometricDisplayPage />) },
+  // QR check-in kiosk (runs on tablet at reception). It records visits, so the
+  // tablet has to be signed in with a staff login.
+  { path: '/qr-kiosk', element: <ProtectedRoute>{wrap(<QRKioskPage />)}</ProtectedRoute> },
+  // Biometric scan display (runs on TV/monitor at reception). It shows member
+  // details, so that screen has to be signed in with a staff login.
+  { path: '/biometric-display', element: <ProtectedRoute>{wrap(<BiometricDisplayPage />)}</ProtectedRoute> },
   { path: '/subscriptions', element: <Navigate to="/memberships" replace /> },
   { path: '/subscriptions/new', element: <Navigate to="/memberships/new" replace /> },
 

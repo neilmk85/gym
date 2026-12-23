@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Html5Qrcode } from 'html5-qrcode'
+import { apiFetch } from '@/api/client'
 
 type CheckInStatus = 'idle' | 'scanning' | 'processing' | 'success' | 'expired' | 'not_found' | 'error'
 
@@ -10,8 +11,6 @@ interface KioskResult {
   status: 'ok' | 'expired' | 'not_found'
   message: string
 }
-
-const BASE_URL = (import.meta.env.VITE_API_BASE_URL as string) ?? '/api/v1'
 
 export default function QRKioskPage() {
   const scannerRef = useRef<Html5Qrcode | null>(null)
@@ -51,12 +50,10 @@ export default function QRKioskPage() {
     setResult(null)
 
     try {
-      const res = await fetch(`${BASE_URL}/attendance/qr-kiosk-checkin`, {
+      const data = await apiFetch<KioskResult>('/attendance/qr-kiosk-checkin', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ member_code: memberCode }),
       })
-      const data: KioskResult = await res.json()
       setResult(data)
       setStatus(data.status === 'ok' ? 'success' : data.status === 'expired' ? 'expired' : 'not_found')
     } catch {

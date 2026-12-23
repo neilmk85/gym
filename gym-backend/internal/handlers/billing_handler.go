@@ -6,6 +6,7 @@ import (
 
 	"gym-backend/internal/apperrors"
 	"gym-backend/internal/middleware"
+	"gym-backend/internal/models"
 	"gym-backend/internal/response"
 	"gym-backend/internal/services"
 	"gym-backend/internal/utils"
@@ -110,18 +111,19 @@ func (h *BillingHandler) UpdateTaxRate(w http.ResponseWriter, r *http.Request) {
 
 // ── Public Invoice ────────────────────────────────────────────────────────────
 
-// GET /public/invoice/{number} — no auth, for WhatsApp links
+// GET /api/v1/public/invoice/{ref} — no sign-in: the link itself is the key.
 func (h *BillingHandler) GetPublicInvoice(w http.ResponseWriter, r *http.Request) {
-	number := r.PathValue("number")
-	if number == "" {
-		response.Error(w, r, apperrors.ErrValidation("invoice number is required"))
+	id, ok := services.InvoiceIDFromLinkRef(r.PathValue("ref"))
+	if !ok {
+		response.Error(w, r, apperrors.New(http.StatusNotFound, "INV_001", "Invoice not found", ""))
 		return
 	}
-	inv, err := h.billingSvc.GetInvoiceByNumber(number)
+	inv, err := h.billingSvc.GetInvoice(id)
 	if err != nil {
 		response.Error(w, r, err)
 		return
 	}
+	inv.Member, inv.Payment = models.Member{}, nil // the link shows the invoice only
 	response.JSON(w, r, http.StatusOK, inv)
 }
 
