@@ -40,7 +40,8 @@ func NewGymSettingRepository(db *gorm.DB) GymSettingRepository {
 
 func (r *gymSettingRepository) Get(key string) (string, error) {
 	var s models.GymSetting
-	err := r.db.Where("key = ?", key).First(&s).Error
+	// A struct condition gets the column quoted: KEY is a reserved word in MySQL.
+	err := r.db.Where(&models.GymSetting{Key: key}).First(&s).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return "", nil
 	}
@@ -49,7 +50,8 @@ func (r *gymSettingRepository) Get(key string) (string, error) {
 
 func (r *gymSettingRepository) Set(key, value string) error {
 	return r.db.Where(models.GymSetting{Key: key}).
-		Assign(models.GymSetting{Value: value, UpdatedAt: time.Now()}).
+		// A map, so that an empty value is written too.
+		Assign(map[string]any{"value": value, "updated_at": time.Now()}).
 		FirstOrCreate(&models.GymSetting{}).Error
 }
 

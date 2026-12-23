@@ -15,10 +15,10 @@ func TestBuildAccessCmd(t *testing.T) {
 		cmd  accessCommand
 		want string
 	}{
-		{"auth block", accessCommand{ID: 7, DeviceUserID: "50027", Action: "block", Method: "auth"},
-			"C:ACC7:DATA DELETE USERAUTHORIZE Pin=50027\r\n"},
-		{"auth allow", accessCommand{ID: 8, DeviceUserID: "50027", Action: "allow", Method: "auth"},
-			"C:ACC8:DATA UPDATE USERAUTHORIZE Pin=50027\tAuthorizeTimezoneId=1\tAuthorizeDoorId=1\r\n"},
+		{"auth block", accessCommand{ID: 7, DeviceUserID: "1027", Action: "block", Method: "auth"},
+			"C:ACC7:DATA DELETE USERAUTHORIZE Pin=1027\r\n"},
+		{"auth allow", accessCommand{ID: 8, DeviceUserID: "1027", Action: "allow", Method: "auth"},
+			"C:ACC8:DATA UPDATE USERAUTHORIZE Pin=1027\tAuthorizeTimezoneId=1\tAuthorizeDoorId=1\r\n"},
 		{"verify_kv block", accessCommand{ID: 9, DeviceUserID: "12", Name: "Asha Rao", Action: "block", Method: "verify_kv"},
 			"C:ACC9:DATA UPDATE USERINFO PIN=12\tName=Asha Rao\tPasswd=\tCard=\tGrp=1\tTZ=0000000000000000\tPri=0\tVerify=4\r\n"},
 		{"verify_kv allow", accessCommand{ID: 10, DeviceUserID: "12", Name: "Asha Rao", Action: "allow", Method: "verify_kv"},

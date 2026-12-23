@@ -49,6 +49,8 @@ type Mapping map[string]uint // device_user_id → member_id
 type State struct {
 	Stamps  map[string]string `json:"stamps"`  // SN → last ATTLOG stamp
 	Seen    map[string]bool   `json:"seen"`    // "SN:userID:timestamp" dedup keys
+	// IDs whose fingerprint the device holds under raw bytes (see scrambled.go).
+	Scrambled map[string]bool `json:"scrambled,omitempty"`
 }
 
 // ─── globals ──────────────────────────────────────────────────────────────────
@@ -467,6 +469,9 @@ func notifyEnrollComplete(deviceUserID string, success bool) {
 func processAttLog(sn, stamp, body string, w http.ResponseWriter) {
 	mapping := loadMapping()
 	trainerMapping := loadTrainerMapping()
+	raw, scrambled := unscrambleAttLog([]byte(body))
+	body = string(raw)
+	rememberIDForm(body, scrambled)
 	lines := strings.Split(strings.TrimSpace(body), "\n")
 
 	ok, skipped, dups, unknown := 0, 0, 0, 0
@@ -988,7 +993,7 @@ func getAccessRequested() *accessCommand {
 // The command id "ACC<n>" lets us match the device's reply (ID=ACC<n>&Return=..).
 func buildAccessCmd(a *accessCommand) string {
 	id := fmt.Sprintf("ACC%d", a.ID)
-	pin := a.DeviceUserID
+	pin := devicePIN(a.DeviceUserID)
 	name := a.Name
 	if name == "" {
 		name = "Member"
