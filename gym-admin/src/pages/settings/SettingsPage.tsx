@@ -623,7 +623,9 @@ const ACCESS_METHODS = [
 function DeviceAccessCard({ settings }: { settings?: { enforce_device_access: boolean; device_access_method: string } }) {
   const qc = useQueryClient()
   const [deviceId, setDeviceId] = useState('')
-  const [method, setMethod] = useState(settings?.device_access_method ?? 'auth')
+  // The saved method arrives after first render, so fall back to it until one is picked
+  const [picked, setMethod] = useState<string>()
+  const method = picked ?? settings?.device_access_method ?? 'auth'
   const enforce = settings?.enforce_device_access ?? false
 
   const { data: log } = useQuery({
