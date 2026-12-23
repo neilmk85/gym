@@ -90,6 +90,9 @@ export async function apiFetch<T>(path: string, options: FetchOptions = {}): Pro
     return apiFetch<T>(path, { ...options, isRetry: true })
   }
 
+  // Some saves answer with no body at all
+  if (res.status === 204) return undefined as T
+
   // Parse JSON envelope
   const body = await res.json()
 

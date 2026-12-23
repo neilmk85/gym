@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../auth/domain/auth_models.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../profile/data/member_portal_repository.dart';
 
@@ -23,8 +24,7 @@ class HomeScreen extends ConsumerWidget {
     final attendanceAsync = ref.watch(portalAttendanceProvider);
 
     final firstName  = profile?.user.firstName ?? 'there';
-    final daysLeft   = profile?.daysLeft ?? 0;
-    final isExpiring = daysLeft <= 7 && daysLeft >= 0 && profile != null;
+    final warning    = profile?.renewalWarning;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -58,7 +58,7 @@ class HomeScreen extends ConsumerWidget {
             ),
 
             // ── Expiry warning ───────────────────────────────────────────
-            if (isExpiring)
+            if (warning != null)
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
@@ -76,9 +76,7 @@ class HomeScreen extends ConsumerWidget {
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            daysLeft == 0
-                                ? 'Your membership expires today! Contact gym to renew.'
-                                : 'Your membership expires in $daysLeft days. Contact gym to renew.',
+                            warning,
                             style: const TextStyle(color: AppColors.warning, fontSize: 13),
                           ),
                         ),
@@ -237,13 +235,12 @@ class _AvatarButton extends StatelessWidget {
 // ── Membership card ───────────────────────────────────────────────────────────
 class _MembershipCard extends StatelessWidget {
   const _MembershipCard({required this.profile});
-  final dynamic profile;
+  final MemberProfile? profile;
 
   @override
   Widget build(BuildContext context) {
-    final planName  = profile?.planName  ?? 'Standard Plan';
-    final daysLeft  = profile?.daysLeft  ?? 0;
-    final status    = profile?.status    ?? 'active';
+    final planName  = profile?.planName  ?? 'Membership';
+    final status    = profile?.status    ?? 'unknown';
     final memberCode = profile?.memberCode ?? '—';
     final endDate   = profile?.endDate;
 
@@ -251,11 +248,12 @@ class _MembershipCard extends StatelessWidget {
     if (endDate != null) {
       try {
         final dt = DateTime.parse(endDate);
-        expiry = 'Expires ${DateFormat('MMM d, y').format(dt)}';
+        final verb = (profile?.daysLeft ?? 0) < 0 ? 'Expired' : 'Expires';
+        expiry = '$verb ${DateFormat('MMM d, y').format(dt)}';
       } catch (_) {}
     }
 
-    final isExpiring = daysLeft <= 7 && daysLeft >= 0;
+    final isExpiring = profile?.renewalWarning != null;
 
     return Container(
       padding: const EdgeInsets.all(24),
@@ -303,7 +301,7 @@ class _MembershipCard extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           Text(
-            daysLeft > 0 ? '$daysLeft days left' : 'Expired',
+            profile?.timeLeftLabel ?? '',
             style: const TextStyle(color: Colors.white, fontSize: 36,
                 fontWeight: FontWeight.w800),
           ),

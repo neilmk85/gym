@@ -41,7 +41,7 @@ export default function BodyMeasurementFormPage() {
   const mutation = useMutation({
     mutationFn: (data: FormValues) => retentionApi.recordMeasurement(data),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['retention', 'measurements'] })
+      qc.invalidateQueries({ queryKey: ['body-measurements'] })
       toast.success('Measurement recorded')
       navigate('/retention/measurements')
     },

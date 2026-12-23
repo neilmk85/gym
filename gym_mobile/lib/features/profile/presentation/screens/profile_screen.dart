@@ -17,9 +17,8 @@ class ProfileScreen extends ConsumerWidget {
 
     final fullName   = profile?.user.fullName ?? '';
     final memberCode = profile?.memberCode ?? '—';
-    final planName   = profile?.planName ?? 'Standard Plan';
-    final status     = profile?.status ?? 'active';
-    final daysLeft   = profile?.daysLeft ?? 0;
+    final planName   = profile?.planName ?? 'Membership';
+    final status     = profile?.status ?? 'unknown';
     final startDate  = profile?.startDate;
     final endDate    = profile?.endDate;
     final phone      = profile?.user.phone ?? '';
@@ -128,8 +127,10 @@ class ProfileScreen extends ConsumerWidget {
                           Text(planName,
                               style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600,
                                   color: AppColors.textPrimary)),
-                          Text('$daysLeft days left',
-                              style: const TextStyle(fontSize: 13, color: AppColors.primary,
+                          Text(profile?.timeLeftLabel ?? '',
+                              style: TextStyle(fontSize: 13,
+                                  color: (profile?.hasLapsed ?? false)
+                                      ? AppColors.error : AppColors.primary,
                                   fontWeight: FontWeight.w600)),
                         ],
                       ),
@@ -155,15 +156,6 @@ class ProfileScreen extends ConsumerWidget {
                                 style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
                         ],
                       ),
-                      if (profile?.trainerName != null) ...[
-                        const SizedBox(height: 10),
-                        Row(children: [
-                          const Icon(Icons.person_outline, size: 14, color: AppColors.textMuted),
-                          const SizedBox(width: 6),
-                          Text('Trainer: ${profile!.trainerName}',
-                              style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
-                        ]),
-                      ],
                     ],
                   ),
                 ),
@@ -291,14 +283,14 @@ class ProfileScreen extends ConsumerWidget {
   void _showAbout(BuildContext context) {
     showDialog(
       context: context,
-      builder: (_) => AlertDialog(
+      builder: (dialog) => AlertDialog(
         backgroundColor: AppColors.card,
         title: const Text('StayFit', style: TextStyle(color: AppColors.textPrimary)),
         content: const Text('Member app v1.0\n\nStayFit Health Club',
             style: TextStyle(color: AppColors.textSecondary)),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(dialog),
             child: const Text('OK'),
           ),
         ],
@@ -309,19 +301,19 @@ class ProfileScreen extends ConsumerWidget {
   void _confirmLogout(BuildContext context, WidgetRef ref) {
     showDialog(
       context: context,
-      builder: (_) => AlertDialog(
+      builder: (dialog) => AlertDialog(
         backgroundColor: AppColors.card,
         title: const Text('Sign Out', style: TextStyle(color: AppColors.textPrimary)),
         content: const Text('Are you sure you want to sign out?',
             style: TextStyle(color: AppColors.textSecondary)),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(dialog),
             child: const Text('Cancel', style: TextStyle(color: AppColors.textMuted)),
           ),
           TextButton(
             onPressed: () async {
-              Navigator.pop(context);
+              Navigator.pop(dialog);
               await ref.read(memberProfileProvider.notifier).logout();
             },
             child: const Text('Sign Out', style: TextStyle(color: AppColors.error)),

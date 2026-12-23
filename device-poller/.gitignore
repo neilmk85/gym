@@ -1,1 +1,3 @@
-device-poller/adms-server
+/adms-server
+/raw-probe
+/test-device

@@ -1,6 +1,6 @@
 import { useState, useMemo, useCallback, useRef } from 'react'
 import * as XLSX from 'xlsx'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ChevronLeft,
   ChevronRight,
@@ -255,6 +255,7 @@ function DetailDrawer({
   const [editingSalary, setEditingSalary] = useState(false)
   const [salaryInput, setSalaryInput] = useState('')
   const [savingSalary, setSavingSalary] = useState(false)
+  const qc = useQueryClient()
   const salaryRef = useRef<HTMLInputElement>(null)
 
   const startEditSalary = () => {
@@ -269,6 +270,7 @@ function DetailDrawer({
     setSavingSalary(true)
     try {
       await trainersApi.update(trainer.id, { hourly_rate: val })
+      qc.invalidateQueries({ queryKey: ['trainers'] })
       onSalaryUpdated(trainer.id, val)
     } finally {
       setSavingSalary(false)

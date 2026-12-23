@@ -310,7 +310,7 @@ func (m *MockMemberRepo) NextMemberCode(facilityID uint) (string, error) {
 	return "GYM-TEST-000001", nil
 }
 
-func (m *MockMemberRepo) FindMembersWithBirthdayToday() ([]*models.Member, error) {
+func (m *MockMemberRepo) FindMembersWithBirthdayOn(_ time.Time) ([]*models.Member, error) {
 	return nil, nil
 }
 
@@ -853,6 +853,10 @@ type MockNotifService struct {
 func (m *MockNotifService) Dispatch(ev services.DispatchEvent) error {
 	m.Dispatched = append(m.Dispatched, ev)
 	return nil
+}
+
+func (m *MockNotifService) Deliver(ev services.DispatchEvent) (bool, error) {
+	return true, m.Dispatch(ev)
 }
 
 func (m *MockNotifService) DispatchBulk(userIDs []uint, ev services.DispatchEvent) error {

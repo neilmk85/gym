@@ -2,6 +2,7 @@ package repositories
 
 import (
 	"errors"
+	"time"
 
 	"gorm.io/gorm"
 
@@ -18,7 +19,7 @@ type NotificationRepository interface {
 	UnreadCount(userID uint) (int64, error)
 	// ExistsForResource returns true if a notification of the given type was
 	// already sent to userID for the specified resource (dedup guard).
-	ExistsForResource(userID uint, notifType string, resourceType string, resourceID uint) (bool, error)
+	ExistsForResource(userID uint, notifType string, resourceType string, resourceID uint, since time.Time) (bool, error)
 
 	// Preferences
 	FindPreference(userID uint) (*models.NotificationPreference, error)
@@ -100,12 +101,15 @@ func (r *notificationRepository) UnreadCount(userID uint) (int64, error) {
 	return count, err
 }
 
-func (r *notificationRepository) ExistsForResource(userID uint, notifType, resourceType string, resourceID uint) (bool, error) {
+func (r *notificationRepository) ExistsForResource(userID uint, notifType, resourceType string, resourceID uint, since time.Time) (bool, error) {
 	var count int64
-	err := r.db.Model(&models.Notification{}).
+	q := r.db.Model(&models.Notification{}).
 		Where("user_id = ? AND type = ? AND resource_type = ? AND resource_id = ?",
-			userID, notifType, resourceType, resourceID).
-		Count(&count).Error
+			userID, notifType, resourceType, resourceID)
+	if !since.IsZero() {
+		q = q.Where("created_at >= ?", since)
+	}
+	err := q.Count(&count).Error
 	return count > 0, err
 }
 
@@ -125,6 +129,7 @@ func (r *notificationRepository) FindPreference(userID uint) (*models.Notificati
 				ClassAlerts:      true,
 				ClassReminders:   true,
 				MembershipAlerts: true,
+				BirthdayAlerts:   true,
 			}, nil
 		}
 		return nil, err

@@ -23,6 +23,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { SearchInput } from '@/components/shared/SearchInput'
 import { Label } from '@/components/ui/label'
+import { NativeSelect } from '@/components/ui/native-select'
 import { Badge } from '@/components/ui/badge'
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
@@ -140,7 +141,7 @@ function ConvertToMemberModal({ pass, onClose }: ConvertModalProps) {
     },
     onSuccess: () => {
       toast.success('Guest successfully converted to member!')
-      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.members })
+      queryClient.invalidateQueries({ queryKey: ['members'] })
       onClose()
     },
     onError: (err: Error) => {
@@ -211,12 +212,12 @@ function ConvertToMemberModal({ pass, onClose }: ConvertModalProps) {
                   name="gender"
                   control={form.control}
                   render={({ field }) => (
-                    <Select value={field.value ?? ''} onValueChange={field.onChange} className="w-full h-9">
+                    <NativeSelect value={field.value ?? ''} onValueChange={field.onChange} className="w-full h-9">
                       <option value="">Select…</option>
                       <option value="male">Male</option>
                       <option value="female">Female</option>
                       <option value="other">Other</option>
-                    </Select>
+                    </NativeSelect>
                   )}
                 />
                 {form.formState.errors.gender && <p className="text-xs text-destructive">{form.formState.errors.gender.message}</p>}

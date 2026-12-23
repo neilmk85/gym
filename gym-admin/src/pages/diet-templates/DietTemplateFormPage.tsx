@@ -14,18 +14,61 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { dietTemplatesApi } from '@/api/diet-templates.api'
 import { QUERY_KEYS } from '@/lib/constants'
 
+// The categories the list page filters and colours by
+const CATEGORIES = [
+  { value: 'weight_loss', label: 'Weight Loss' },
+  { value: 'muscle_gain', label: 'Muscle Gain' },
+  { value: 'maintenance', label: 'Maintenance' },
+  { value: 'vegetarian', label: 'Vegetarian' },
+  { value: 'vegan', label: 'Vegan' },
+  { value: 'keto', label: 'Keto' },
+  { value: 'paleo', label: 'Paleo' },
+  { value: 'custom', label: 'Custom' },
+]
+
+// Number boxes hand over text, and a blank one is allowed
+const grams = z.string().refine(v => v === '' || Number(v) >= 0, 'Enter 0 or more')
+
 const schema = z.object({
-  name: z.string().min(1, 'Name is required'),
-  goal: z.string().optional(),
-  calories_target: z.coerce.number().int().min(0).optional().or(z.literal('')),
-  protein_target: z.coerce.number().min(0).optional().or(z.literal('')),
-  carbs_target: z.coerce.number().min(0).optional().or(z.literal('')),
-  fat_target: z.coerce.number().min(0).optional().or(z.literal('')),
-  description: z.string().optional(),
-  notes: z.string().optional(),
+  name: z.string().trim().min(1, 'Name is required'),
+  category: z.string().min(1, 'Choose a category'),
+  total_calories: z.string().refine(
+    v => v === '' || (Number.isInteger(Number(v)) && Number(v) >= 0), 'Enter a whole number'),
+  protein_g: grams,
+  carbs_g: grams,
+  fat_g: grams,
+  description: z.string(),
+  meal_plan: z.string(),
 })
 
 type FormValues = z.infer<typeof schema>
+
+type DietTemplate = {
+  name: string
+  category: string
+  description: string
+  total_calories: number
+  protein_g: number
+  carbs_g: number
+  fat_g: number
+  meal_plan: string
+}
+
+const EMPTY: FormValues = {
+  name: '', category: '', total_calories: '', protein_g: '', carbs_g: '', fat_g: '',
+  description: '', meal_plan: '',
+}
+
+const blankIfZero = (n?: number) => (n ? String(n) : '')
+
+// The server takes numbers; a blank box is sent as zero
+const toPayload = (v: FormValues) => ({
+  ...v,
+  total_calories: Number(v.total_calories),
+  protein_g: Number(v.protein_g),
+  carbs_g: Number(v.carbs_g),
+  fat_g: Number(v.fat_g),
+})
 
 export default function DietTemplateFormPage() {
   const navigate = useNavigate()
@@ -33,46 +76,46 @@ export default function DietTemplateFormPage() {
   const { id } = useParams<{ id: string }>()
   const isEdit = Boolean(id)
 
-  const { data, isLoading } = useQuery({
-    queryKey: [QUERY_KEYS.dietTemplates, id],
-    queryFn: () => dietTemplatesApi.getTemplate(Number(id)),
+  const { data, isLoading, isLoadingError } = useQuery({
+    queryKey: QUERY_KEYS.dietTemplate(Number(id)),
+    queryFn: () => dietTemplatesApi.getById(Number(id)),
     enabled: isEdit,
   })
-  const template = (data as any)?.diet_template
+  const template = data as DietTemplate | undefined
 
   const { register, handleSubmit, formState: { errors } } = useValidatedForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { name: '', goal: '', description: '', notes: '' },
+    defaultValues: EMPTY,
     values: template ? {
       name: template.name ?? '',
-      goal: template.goal ?? '',
-      calories_target: template.calories_target ?? '',
-      protein_target: template.protein_target ?? '',
-      carbs_target: template.carbs_target ?? '',
-      fat_target: template.fat_target ?? '',
+      category: template.category ?? '',
+      total_calories: blankIfZero(template.total_calories),
+      protein_g: blankIfZero(template.protein_g),
+      carbs_g: blankIfZero(template.carbs_g),
+      fat_g: blankIfZero(template.fat_g),
       description: template.description ?? '',
-      notes: template.notes ?? '',
+      meal_plan: template.meal_plan ?? '',
     } : undefined,
   })
 
   const createMutation = useMutation({
-    mutationFn: (data: FormValues) => dietTemplatesApi.createTemplate(data),
+    mutationFn: (data: FormValues) => dietTemplatesApi.create(toPayload(data)),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: [QUERY_KEYS.dietTemplates] })
+      qc.invalidateQueries({ queryKey: ['diet-templates'] })
       toast.success('Diet template created')
       navigate('/diet-templates')
     },
-    onError: (err: any) => toast.error(err?.response?.data?.error ?? 'Failed to create template'),
+    onError: (err: Error) => toast.error(err.message || 'Failed to create template'),
   })
 
   const updateMutation = useMutation({
-    mutationFn: (data: FormValues) => dietTemplatesApi.updateTemplate(Number(id), data),
+    mutationFn: (data: FormValues) => dietTemplatesApi.update(Number(id), toPayload(data)),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: [QUERY_KEYS.dietTemplates] })
+      qc.invalidateQueries({ queryKey: ['diet-templates'] })
       toast.success('Diet template updated')
       navigate('/diet-templates')
     },
-    onError: (err: any) => toast.error(err?.response?.data?.error ?? 'Failed to update template'),
+    onError: (err: Error) => toast.error(err.message || 'Failed to update template'),
   })
 
   const activeMutation = isEdit ? updateMutation : createMutation
@@ -81,6 +124,13 @@ export default function DietTemplateFormPage() {
     <div className="max-w-lg mx-auto space-y-4">
       <Skeleton className="h-8 w-48" />
       <Skeleton className="h-64 w-full" />
+    </div>
+  )
+
+  if (isLoadingError) return (
+    <div className="max-w-lg mx-auto space-y-4">
+      <p className="text-sm text-destructive">Could not load this template.</p>
+      <Button variant="outline" onClick={() => navigate('/diet-templates')}>Back to templates</Button>
     </div>
   )
 
@@ -108,26 +158,34 @@ export default function DietTemplateFormPage() {
             </div>
 
             <div className="space-y-1.5">
-              <Label>Goal</Label>
-              <Input {...register('goal')} placeholder="e.g. Weight loss, Muscle gain, Maintenance" />
+              <Label>Category <span className="text-destructive">*</span></Label>
+              <select className="w-full border rounded-md px-3 py-2 text-sm bg-background" {...register('category')}>
+                <option value="">Select a category</option>
+                {CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
+              </select>
+              {errors.category && <p className="text-xs text-destructive">{errors.category.message}</p>}
             </div>
 
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <Label>Calories Target (kcal)</Label>
-                <Input type="number" min="0" {...register('calories_target')} placeholder="2000" />
+                <Label>Calories (kcal)</Label>
+                <Input type="number" min="0" {...register('total_calories')} placeholder="2000" />
+                {errors.total_calories && <p className="text-xs text-destructive">{errors.total_calories.message}</p>}
               </div>
               <div className="space-y-1.5">
-                <Label>Protein Target (g)</Label>
-                <Input type="number" min="0" step="0.1" {...register('protein_target')} placeholder="150" />
+                <Label>Protein (g)</Label>
+                <Input type="number" min="0" step="0.1" {...register('protein_g')} placeholder="150" />
+                {errors.protein_g && <p className="text-xs text-destructive">{errors.protein_g.message}</p>}
               </div>
               <div className="space-y-1.5">
-                <Label>Carbs Target (g)</Label>
-                <Input type="number" min="0" step="0.1" {...register('carbs_target')} placeholder="200" />
+                <Label>Carbs (g)</Label>
+                <Input type="number" min="0" step="0.1" {...register('carbs_g')} placeholder="200" />
+                {errors.carbs_g && <p className="text-xs text-destructive">{errors.carbs_g.message}</p>}
               </div>
               <div className="space-y-1.5">
-                <Label>Fat Target (g)</Label>
-                <Input type="number" min="0" step="0.1" {...register('fat_target')} placeholder="65" />
+                <Label>Fat (g)</Label>
+                <Input type="number" min="0" step="0.1" {...register('fat_g')} placeholder="65" />
+                {errors.fat_g && <p className="text-xs text-destructive">{errors.fat_g.message}</p>}
               </div>
             </div>
 
@@ -137,8 +195,8 @@ export default function DietTemplateFormPage() {
             </div>
 
             <div className="space-y-1.5">
-              <Label>Notes</Label>
-              <Textarea {...register('notes')} rows={2} placeholder="Special instructions or notes…" />
+              <Label>Meal Plan</Label>
+              <Textarea {...register('meal_plan')} rows={6} placeholder="Breakfast, lunch, dinner and snacks…" />
             </div>
 
             <div className="flex justify-end gap-2 pt-2">

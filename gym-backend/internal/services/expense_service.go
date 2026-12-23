@@ -42,15 +42,17 @@ type CreateExpenseRequest struct {
 	Notes         string  `json:"notes"`
 }
 
+// In an update a field left out is kept. An empty vendor or notes clears it, and
+// category_id 0 removes the category.
 type UpdateExpenseRequest struct {
 	CategoryID    *uint    `json:"category_id"`
 	Title         string   `json:"title"`
 	Amount        *float64 `json:"amount"`
 	ExpenseDate   string   `json:"expense_date"`
 	PaymentMethod string   `json:"payment_method"`
-	Vendor        string   `json:"vendor"`
+	Vendor        *string  `json:"vendor"`
 	ReceiptURL    string   `json:"receipt_url"`
-	Notes         string   `json:"notes"`
+	Notes         *string  `json:"notes"`
 	Status        string   `json:"status"`
 }
 
@@ -214,6 +216,10 @@ func (s *expenseService) Create(req CreateExpenseRequest, createdByID uint) (*mo
 		return nil, apperrors.ErrValidation("payment_method must be one of: cash, card, transfer, other")
 	}
 
+	if req.CategoryID != nil && *req.CategoryID == 0 {
+		req.CategoryID = nil
+	}
+
 	e := &models.Expense{
 		FacilityID:    req.FacilityID,
 		CategoryID:    req.CategoryID,
@@ -278,17 +284,22 @@ func (s *expenseService) Update(id uint, req UpdateExpenseRequest) (*models.Expe
 		}
 		e.PaymentMethod = req.PaymentMethod
 	}
-	if req.Vendor != "" {
-		e.Vendor = req.Vendor
+	if req.Vendor != nil {
+		e.Vendor = *req.Vendor
 	}
 	if req.ReceiptURL != "" {
 		e.ReceiptURL = req.ReceiptURL
 	}
-	if req.Notes != "" {
-		e.Notes = req.Notes
+	if req.Notes != nil {
+		e.Notes = *req.Notes
 	}
 	if req.CategoryID != nil {
 		e.CategoryID = req.CategoryID
+		if *req.CategoryID == 0 {
+			e.CategoryID = nil
+		}
+		// The loaded category would otherwise be saved back over the new choice.
+		e.Category = nil
 	}
 	if req.Status != "" {
 		switch req.Status {

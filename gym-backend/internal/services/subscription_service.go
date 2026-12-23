@@ -587,15 +587,18 @@ func (s *subscriptionService) applyPromoCode(code string, memberID uint, plan *m
 		return nil, 0, apperrors.New(http.StatusNotFound, "PRO_001", "Promo code not found or inactive", "")
 	}
 
-	now := time.Now()
-	if promo.ValidFrom != nil && now.Before(*promo.ValidFrom) {
+	if promoNotStarted(promo) {
 		return nil, 0, apperrors.New(http.StatusConflict, "PRO_002", "Promo code not yet valid", "")
 	}
-	if promo.ValidUntil != nil && now.After(*promo.ValidUntil) {
+	if promoExpired(promo) {
 		return nil, 0, apperrors.New(http.StatusConflict, "PRO_003", "Promo code has expired", "")
 	}
 	if promo.MaxUses != nil && promo.CurrentUses >= *promo.MaxUses {
 		return nil, 0, apperrors.New(http.StatusConflict, "PRO_004", "Promo code usage limit reached", "")
+	}
+
+	if !promoCoversPlan(promo, plan.ID) {
+		return nil, 0, apperrors.New(http.StatusConflict, "PRO_008", "Promo code is not applicable to this plan", "")
 	}
 
 	// Per-member usage check.

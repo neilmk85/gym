@@ -36,6 +36,9 @@ type DispatchEvent struct {
 	ResourceType string
 	ResourceID   *uint
 	Dedup        bool // if true, skip if already sent for this resource
+	// DedupSince makes Dedup count only notifications created from this time,
+	// for a resource that comes due again when its date is moved.
+	DedupSince time.Time
 }
 
 // ─── Interface ────────────────────────────────────────────────────────────────
@@ -44,6 +47,10 @@ type NotificationService interface {
 	// Dispatch creates an in-app notification and optionally sends an email.
 	// Respects user preferences and dedup rules.
 	Dispatch(ev DispatchEvent) error
+
+	// Deliver is Dispatch that also reports whether a notification was created:
+	// false when the user has it already or has that kind switched off.
+	Deliver(ev DispatchEvent) (bool, error)
 
 	// DispatchBulk sends the same event to multiple users.
 	DispatchBulk(userIDs []uint, ev DispatchEvent) error
@@ -80,6 +87,11 @@ func NewNotificationService(
 }
 
 func (s *notificationService) Dispatch(ev DispatchEvent) error {
+	_, err := s.Deliver(ev)
+	return err
+}
+
+func (s *notificationService) Deliver(ev DispatchEvent) (bool, error) {
 	// Resolve channel default.
 	channel := ev.Channel
 	if channel == "" {
@@ -88,11 +100,11 @@ func (s *notificationService) Dispatch(ev DispatchEvent) error {
 
 	// Dedup guard: skip if we already sent this event for this resource.
 	if ev.Dedup && ev.ResourceID != nil && ev.ResourceType != "" {
-		exists, err := s.notifRepo.ExistsForResource(ev.UserID, ev.Type, ev.ResourceType, *ev.ResourceID)
+		exists, err := s.notifRepo.ExistsForResource(ev.UserID, ev.Type, ev.ResourceType, *ev.ResourceID, ev.DedupSince)
 		if err != nil {
 			s.logger.Error("notification dedup check failed", "err", err)
 		} else if exists {
-			return nil // already sent, skip silently
+			return false, nil // already sent, skip silently
 		}
 	}
 
@@ -109,7 +121,7 @@ func (s *notificationService) Dispatch(ev DispatchEvent) error {
 
 	// Check event category opt-in.
 	if !s.isEventEnabled(pref, ev.Type) {
-		return nil
+		return false, nil
 	}
 
 	now := time.Now()
@@ -128,7 +140,7 @@ func (s *notificationService) Dispatch(ev DispatchEvent) error {
 	}
 	if err := s.notifRepo.Create(notif); err != nil {
 		s.logger.Error("create in-app notification failed", "err", err, "type", ev.Type)
-		return err
+		return false, err
 	}
 
 	// Optionally send email.
@@ -136,7 +148,7 @@ func (s *notificationService) Dispatch(ev DispatchEvent) error {
 		go s.sendEmail(ev)
 	}
 
-	return nil
+	return true, nil
 }
 
 func (s *notificationService) DispatchBulk(userIDs []uint, ev DispatchEvent) error {
@@ -338,7 +350,7 @@ func BookingConfirmedEvent(userID uint, bookingID uint, className string, startT
 		UserID:       userID,
 		Type:         models.NotifBookingConfirmed,
 		Title:        "Class Booking Confirmed",
-		Body:         fmt.Sprintf("You're booked for %s on %s.", className, startTime.Format("Mon, Jan 2 at 3:04 PM")),
+		Body:         fmt.Sprintf("You're booked for %s on %s.", className, utils.InIndia(startTime).Format("Mon, Jan 2 at 3:04 PM")),
 		Channel:      models.ChannelInApp,
 		Data:         models.JSONMap{"booking_id": bookingID, "class_name": className},
 		ResourceType: "booking",
@@ -392,18 +404,23 @@ func ClassCancelledEvent(userID uint, classID uint, className string) DispatchEv
 	}
 }
 
+// ClassReminderLead is how long before a class its reminder can go out.
+const ClassReminderLead = 65 * time.Minute
+
 func ClassReminderEvent(userID uint, classID uint, className string, startTime time.Time) DispatchEvent {
 	rid := classID
 	return DispatchEvent{
 		UserID:       userID,
 		Type:         models.NotifClassReminder,
 		Title:        "Class Starting Soon",
-		Body:         fmt.Sprintf("%s starts at %s — see you there!", className, startTime.Format("3:04 PM")),
+		Body:         fmt.Sprintf("%s starts at %s — see you there!", className, utils.InIndia(startTime).Format("3:04 PM")),
 		Channel:      models.ChannelInApp,
 		Data:         models.JSONMap{"class_id": classID, "class_name": className},
 		ResourceType: "class",
 		ResourceID:   &rid,
 		Dedup:        true,
+		// A class moved to a later time is due a reminder again.
+		DedupSince: startTime.Add(-ClassReminderLead - time.Minute),
 	}
 }
 
@@ -449,15 +466,18 @@ func WelcomeEvent(userID uint, firstName string) DispatchEvent {
 	}
 }
 
-func BirthdayReminderEvent(userID uint, firstName string) DispatchEvent {
+func BirthdayReminderEvent(userID uint, firstName string, year int) DispatchEvent {
+	rid := uint(year) // one wish per user per year
 	return DispatchEvent{
-		UserID:  userID,
-		Type:    models.NotifBirthdayReminder,
-		Title:   "🎂 Happy Birthday!",
-		Body:    fmt.Sprintf("Wishing you a fantastic birthday, %s! Hope you treat yourself to a great workout today 💪", firstName),
-		Channel: models.ChannelInApp,
-		Data:    models.JSONMap{"user_id": userID},
-		Dedup:   false,
+		UserID:       userID,
+		Type:         models.NotifBirthdayReminder,
+		Title:        "🎂 Happy Birthday!",
+		Body:         fmt.Sprintf("Wishing you a fantastic birthday, %s! Hope you treat yourself to a great workout today 💪", firstName),
+		Channel:      models.ChannelInApp,
+		Data:         models.JSONMap{"user_id": userID},
+		Dedup:        true,
+		ResourceType: "birthday",
+		ResourceID:   &rid,
 	}
 }
 

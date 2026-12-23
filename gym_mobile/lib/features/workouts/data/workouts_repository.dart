@@ -2,89 +2,45 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/api/api_client.dart';
 
-class WorkoutExercise {
-  final String name;
-  final int sets;
-  final int reps;
-  final String? weight;
-  final String? notes;
-  final int order;
-
-  const WorkoutExercise({
-    required this.name,
-    required this.sets,
-    required this.reps,
-    this.weight,
-    this.notes,
-    required this.order,
-  });
-
-  factory WorkoutExercise.fromJson(Map<String, dynamic> j) {
-    final exercise = j['exercise'] as Map? ?? j;
-    return WorkoutExercise(
-      name:   exercise['name'] as String? ?? j['name'] as String? ?? 'Exercise',
-      sets:   j['sets'] as int? ?? 3,
-      reps:   j['reps'] as int? ?? 10,
-      weight: j['weight']?.toString(),
-      notes:  j['notes'] as String?,
-      order:  j['order'] as int? ?? 0,
-    );
-  }
-}
-
-class WorkoutDay {
-  final String dayOfWeek; // Monday, Tuesday, ...
-  final String? focus;
-  final List<WorkoutExercise> exercises;
-
-  const WorkoutDay({
-    required this.dayOfWeek,
-    this.focus,
-    required this.exercises,
-  });
-
-  factory WorkoutDay.fromJson(Map<String, dynamic> j) {
-    final exerciseList = j['exercises'] as List? ?? [];
-    return WorkoutDay(
-      dayOfWeek: j['day_of_week'] as String? ?? j['day'] as String? ?? '',
-      focus:     j['focus'] as String? ?? j['muscle_group'] as String?,
-      exercises: exerciseList
-          .map((e) => WorkoutExercise.fromJson(e as Map<String, dynamic>))
-          .toList()
-        ..sort((a, b) => a.order.compareTo(b.order)),
-    );
-  }
-}
-
+/// The plan a trainer assigned, from GET /workout-plan. The trainer writes it
+/// as free text.
 class WorkoutPlan {
   final int id;
-  final String name;
+  final String title;
   final String? trainerName;
+  final String? difficulty;
+  final int durationWeeks;
+  final int sessionsPerWeek;
+  final String details;
   final String? notes;
-  final List<WorkoutDay> days;
 
   const WorkoutPlan({
     required this.id,
-    required this.name,
+    required this.title,
     this.trainerName,
+    this.difficulty,
+    this.durationWeeks = 0,
+    this.sessionsPerWeek = 0,
+    required this.details,
     this.notes,
-    required this.days,
   });
 
   factory WorkoutPlan.fromJson(Map<String, dynamic> j) {
-    final trainer = j['trainer'] as Map? ?? {};
-    final trainerUser = trainer['user'] as Map? ?? {};
-    final trainerName = '${trainerUser['first_name'] ?? ''} ${trainerUser['last_name'] ?? ''}'.trim();
-    final dayList = j['days'] as List? ?? j['workout_days'] as List? ?? [];
+    final t = j['template'] as Map<String, dynamic>? ?? const {};
+    String? filled(Object? text) =>
+        text is String && text.trim().isNotEmpty ? text.trim() : null;
 
     return WorkoutPlan(
-      id:          j['id'] as int,
-      name:        j['name'] as String? ?? 'My Workout Plan',
-      trainerName: trainerName.isEmpty ? null : trainerName,
-      notes:       j['notes'] as String?,
-      days: dayList
-          .map((d) => WorkoutDay.fromJson(d as Map<String, dynamic>))
-          .toList(),
+      id:              j['id'] as int,
+      title:           filled(j['title']) ?? 'My Workout Plan',
+      trainerName:     filled(j['trainer_name']),
+      difficulty:      filled(t['difficulty']),
+      durationWeeks:   (t['duration_weeks'] as num?)?.toInt() ?? 0,
+      sessionsPerWeek: (t['sessions_per_week'] as num?)?.toInt() ?? 0,
+      details: [filled(j['description']), filled(t['workout_plan'])]
+          .whereType<String>()
+          .join('\n\n'),
+      notes:           filled(j['notes']),
     );
   }
 }
@@ -94,18 +50,9 @@ class WorkoutsRepository {
   final Dio _dio;
 
   Future<WorkoutPlan?> getWorkoutPlan() async {
-    try {
-      final res = await _dio.get('/workout-plan');
-      final body = res.data as Map? ?? {};
-      final data = body['data'] as Map? ?? body;
-      // Response can be a plan directly, or wrapped in assignment/plan key
-      final plan = data['plan'] as Map? ?? data['workout_plan'] as Map? ??
-          data['assignment'] as Map? ?? (data.containsKey('id') ? data : null);
-      if (plan == null || plan.isEmpty) return null;
-      return WorkoutPlan.fromJson(Map<String, dynamic>.from(plan));
-    } catch (_) {
-      return null;
-    }
+    final res = await _dio.get('/workout-plan');
+    final plan = unwrap(res)['data'] as Map<String, dynamic>?;
+    return plan == null ? null : WorkoutPlan.fromJson(plan);
   }
 }
 

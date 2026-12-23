@@ -6,7 +6,7 @@
 //   JWT_SECRET=... ./import-members /path/to/stayfit_active_members.csv
 //
 // What it creates per row:
-//   • users   (email = phone@stayfit.local, password = "Welcome@1234", role = member)
+//   • users   (email = phone@stayfit.local, password = random per account, role = member)
 //   • members (member_code = SF-<old_id>, joined_date = First Join Date)
 //   • subscriptions (start = Last Renewed On, end = Expiry Date, status = active)
 //   • payments (amount = Amount Paid, method = cash, status = completed)
@@ -16,6 +16,8 @@
 package main
 
 import (
+	"crypto/rand"
+	"encoding/base64"
 	"encoding/csv"
 	"fmt"
 	"log"
@@ -215,12 +217,6 @@ func main() {
 		adminID = adminUser.ID
 	}
 
-	// ── bcrypt default password ────────────────────────────────────────────────
-	hash, err := bcrypt.GenerateFromPassword([]byte("Welcome@1234"), bcrypt.DefaultCost)
-	if err != nil {
-		log.Fatalf("bcrypt: %v", err)
-	}
-	defaultPassword := string(hash)
 	facilityID := uint(1)
 
 	// ── read CSV ───────────────────────────────────────────────────────────────
@@ -321,11 +317,19 @@ func main() {
 			firstName, lastName := splitName(fullName)
 			gender := genderFromPlan(planRaw)
 
-			// 1. User
+			// 1. User, with a password of its own that nobody is told
+			secret := make([]byte, 32)
+			if _, err := rand.Read(secret); err != nil {
+				return fmt.Errorf("generate password: %w", err)
+			}
+			hash, err := bcrypt.GenerateFromPassword([]byte(base64.RawURLEncoding.EncodeToString(secret)), bcrypt.DefaultCost)
+			if err != nil {
+				return fmt.Errorf("hash password: %w", err)
+			}
 			u := User{
 				Email:        email,
 				Phone:        phone,
-				PasswordHash: defaultPassword,
+				PasswordHash: string(hash),
 				FirstName:    firstName,
 				LastName:     lastName,
 				Gender:       &gender,
@@ -412,7 +416,7 @@ func main() {
 	fmt.Printf("  Skipped : %d (duplicates)\n", skipped)
 	fmt.Printf("  Failed  : %d (see logs above)\n", failed)
 	fmt.Printf("──────────────────────────────────────\n")
-	fmt.Printf("\nDefault password for all imported members: Welcome@1234\n")
+	fmt.Println("Imported members have no known password. They need a password reset before signing in.")
 }
 
 func getEnv(key, fallback string) string {

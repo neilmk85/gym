@@ -62,18 +62,21 @@ export default function ExpenseFormPage() {
   const { id } = useParams<{ id: string }>()
   const isEdit = Boolean(id)
 
-  const { data: catData } = useQuery({
-    queryKey: [QUERY_KEYS.expenseCategories ?? 'expense-categories'],
+  const { data: catData, isLoading: loadingCategories } = useQuery({
+    queryKey: [...QUERY_KEYS.expenseCategories, 'active'],
     queryFn: () => expenseCategoriesApi.list(true),
   })
-  const categories: ExpenseCategory[] = (catData as any)?.categories ?? []
 
-  const { data, isLoading } = useQuery({
-    queryKey: [QUERY_KEYS.expenses, id],
+  const { data: expense, isLoading, isLoadingError } = useQuery({
+    queryKey: QUERY_KEYS.expense(Number(id)),
     queryFn: () => expensesApi.getById(Number(id)),
     enabled: isEdit,
   })
-  const expense = (data as any)?.expense
+
+  // Keep the saved category on offer even if it has since been switched off
+  const active: ExpenseCategory[] = catData?.categories ?? []
+  const saved = expense?.category
+  const categories = saved && !active.some(c => c.id === saved.id) ? [...active, saved] : active
 
   const { register, handleSubmit, formState: { errors } } = useValidatedForm<FormValues>({
     resolver: zodResolver(schema),
@@ -100,31 +103,44 @@ export default function ExpenseFormPage() {
   })
 
   const createMutation = useMutation({
-    mutationFn: (data: FormValues) => expensesApi.create({ ...data, facility_id: 1 }),
+    mutationFn: ({ category_id, ...data }: FormValues) => expensesApi.create({
+      ...data,
+      category_id: category_id ? Number(category_id) : undefined,
+      facility_id: 1,
+    }),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: [QUERY_KEYS.expenses] })
+      qc.invalidateQueries({ queryKey: ['expenses'] })
       toast.success('Expense recorded')
       navigate('/expenses')
     },
-    onError: (err: any) => toast.error(err?.response?.data?.error ?? 'Failed to record expense'),
+    onError: (err: Error) => toast.error(err.message || 'Failed to record expense'),
   })
 
   const updateMutation = useMutation({
-    mutationFn: (data: FormValues) => expensesApi.update(Number(id), data),
+    // category_id 0 removes the category
+    mutationFn: ({ category_id, ...data }: FormValues) =>
+      expensesApi.update(Number(id), { ...data, category_id: Number(category_id || 0) }),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: [QUERY_KEYS.expenses] })
+      qc.invalidateQueries({ queryKey: ['expenses'] })
       toast.success('Expense updated')
       navigate('/expenses')
     },
-    onError: (err: any) => toast.error(err?.response?.data?.error ?? 'Failed to update expense'),
+    onError: (err: Error) => toast.error(err.message || 'Failed to update expense'),
   })
 
   const activeMutation = isEdit ? updateMutation : createMutation
 
-  if (isEdit && isLoading) return (
+  if (isEdit && (isLoading || loadingCategories)) return (
     <div className="space-y-4">
       <Skeleton className="h-10 w-64" />
       <Skeleton className="h-96 w-full" />
+    </div>
+  )
+
+  if (isEdit && isLoadingError) return (
+    <div className="space-y-4">
+      <p className="text-sm text-destructive">Could not load this expense.</p>
+      <Button variant="outline" onClick={() => navigate('/expenses')}>Back to expenses</Button>
     </div>
   )
 

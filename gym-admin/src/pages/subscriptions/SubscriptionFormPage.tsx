@@ -53,7 +53,7 @@ export default function SubscriptionFormPage() {
   }, [watchedPlanId])
 
   const { data: planData } = useQuery({
-    queryKey: [QUERY_KEYS.plans, planIdInput],
+    queryKey: QUERY_KEYS.plan(planIdInput ?? 0),
     queryFn: () => plansApi.getById(planIdInput!),
     enabled: !!planIdInput && planIdInput > 0,
   })
@@ -76,7 +76,7 @@ export default function SubscriptionFormPage() {
       })
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: [QUERY_KEYS.subscriptions] })
+      qc.invalidateQueries({ queryKey: ['subscriptions'] })
       toast.success('Subscription created')
       navigate('/memberships')
     },

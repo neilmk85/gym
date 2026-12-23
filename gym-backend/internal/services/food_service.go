@@ -1,8 +1,11 @@
 package services
 
 import (
+	"errors"
 	"log/slog"
 	"net/http"
+
+	"github.com/go-sql-driver/mysql"
 
 	"gym-backend/internal/apperrors"
 	"gym-backend/internal/models"
@@ -37,6 +40,15 @@ type UpdateFoodRequest struct {
 }
 
 // ─── Service ─────────────────────────────────────────────────────────────────
+
+// foodSaveError says so when the name is taken; food names are unique.
+func foodSaveError(err error) error {
+	var dup *mysql.MySQLError
+	if errors.As(err, &dup) && dup.Number == 1062 {
+		return apperrors.New(http.StatusConflict, "FOOD_002", "A food with this name already exists", "")
+	}
+	return apperrors.ErrInternal
+}
 
 type BulkImportResult struct {
 	Imported int `json:"imported"`
@@ -100,7 +112,7 @@ func (s *foodService) Create(req CreateFoodRequest) (*models.Food, error) {
 
 	if err := s.repo.Create(f); err != nil {
 		s.logger.Error("create food failed", "err", err)
-		return nil, apperrors.ErrInternal
+		return nil, foodSaveError(err)
 	}
 	return f, nil
 }
@@ -162,7 +174,7 @@ func (s *foodService) Update(id uint, req UpdateFoodRequest) (*models.Food, erro
 
 	if err := s.repo.Update(f); err != nil {
 		s.logger.Error("update food failed", "err", err)
-		return nil, apperrors.ErrInternal
+		return nil, foodSaveError(err)
 	}
 	return f, nil
 }

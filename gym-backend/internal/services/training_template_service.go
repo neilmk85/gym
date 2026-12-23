@@ -29,10 +29,10 @@ type UpdateTrainingTemplateRequest struct {
 	Name            string   `json:"name"`
 	Category        string   `json:"category"`
 	Difficulty      string   `json:"difficulty"`
-	Description     string   `json:"description"`
+	Description     *string  `json:"description"`
 	DurationWeeks   *int     `json:"duration_weeks"`
 	SessionsPerWeek *int     `json:"sessions_per_week"`
-	WorkoutPlan     string   `json:"workout_plan"`
+	WorkoutPlan     *string  `json:"workout_plan"`
 	Equipment       []string `json:"equipment"`
 	Tags            []string `json:"tags"`
 	IsActive        *bool    `json:"is_active"`
@@ -127,8 +127,8 @@ func (s *trainingTemplateService) Update(id uint, req UpdateTrainingTemplateRequ
 	if req.Difficulty != "" {
 		t.Difficulty = req.Difficulty
 	}
-	if req.Description != "" {
-		t.Description = req.Description
+	if req.Description != nil {
+		t.Description = *req.Description
 	}
 	if req.DurationWeeks != nil {
 		t.DurationWeeks = *req.DurationWeeks
@@ -136,8 +136,8 @@ func (s *trainingTemplateService) Update(id uint, req UpdateTrainingTemplateRequ
 	if req.SessionsPerWeek != nil {
 		t.SessionsPerWeek = *req.SessionsPerWeek
 	}
-	if req.WorkoutPlan != "" {
-		t.WorkoutPlan = req.WorkoutPlan
+	if req.WorkoutPlan != nil {
+		t.WorkoutPlan = *req.WorkoutPlan
 	}
 	if req.Equipment != nil {
 		t.Equipment = models.StringSlice(req.Equipment)

@@ -2,6 +2,7 @@ package services
 
 import (
 	"crypto/rand"
+	"encoding/base64"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -134,8 +135,12 @@ func (s *authService) SignupStaff(req SignupRequest) (*UserInfo, error) {
 	}
 	password := req.Password
 	if password == "" {
-		// Generate a random 8-char password; the owner can reset it later.
-		password = randomPassword()
+		generated, err := randomPassword()
+		if err != nil {
+			s.logger.Error("could not generate a password", "err", err)
+			return nil, apperrors.ErrInternal
+		}
+		password = generated
 	} else if len(password) < 4 {
 		return nil, apperrors.ErrValidation("password must be at least 4 characters")
 	}
@@ -221,6 +226,14 @@ func (s *authService) ResendVerification(email string) error {
 	}
 	if user.EmailVerified {
 		return nil
+	}
+	// Each new code brings fresh guesses, so limit how often one can be requested.
+	count, err := s.otpRepo.CountRecentByUserAndPurpose(user.ID, models.OTPPurposeEmailVerification, time.Now().Add(-time.Hour))
+	if err != nil {
+		return apperrors.ErrInternal
+	}
+	if count >= maxOTPRequestsPerHr {
+		return apperrors.New(http.StatusTooManyRequests, "AUTH_008", "Too many verification requests", "Max 3 codes per hour")
 	}
 	return s.sendEmailVerificationOTP(user)
 }
@@ -605,13 +618,15 @@ func validateSignupRequest(req SignupRequest) error {
 	return validatePassword(req.Password)
 }
 
-func randomPassword() string {
-	const chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
-	b := make([]byte, 10)
-	for i := range b {
-		b[i] = chars[i%len(chars)]
+// randomPassword makes a password nobody knows, for an account created without
+// one. An admin sets one the person can use.
+func randomPassword() (string, error) {
+	b := make([]byte, 24)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
 	}
-	return string(b)
+	// The suffix meets validatePassword: upper case, digit and symbol.
+	return base64.RawURLEncoding.EncodeToString(b) + "aA1!", nil
 }
 
 func validatePassword(p string) error {

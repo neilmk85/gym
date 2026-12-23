@@ -1,8 +1,14 @@
-import { QueryClient } from '@tanstack/react-query'
+import { MutationCache, QueryClient } from '@tanstack/react-query'
 import { ApiError } from '@/api/client'
 import { toast } from 'sonner'
 
-export const queryClient = new QueryClient({
+export const queryClient: QueryClient = new QueryClient({
+  // One save often changes several lists (a renewal touches members, subscriptions and
+  // payments), so after any successful save the data on screen is fetched again and the
+  // rest is marked out of date. A save made without useMutation has to refresh by hand.
+  mutationCache: new MutationCache({
+    onSuccess: () => { queryClient.invalidateQueries() },
+  }),
   defaultOptions: {
     queries: {
       staleTime: 1000 * 60 * 2,

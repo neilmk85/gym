@@ -54,7 +54,7 @@ export default function InvoiceFormPage() {
     enabled: !selectedMember && memberSearch.length > 0,
   })
   const { data: taxRatesData } = useQuery({
-    queryKey: ['tax-rates'],
+    queryKey: QUERY_KEYS.taxRates,
     queryFn: () => billingApi.listTaxRates(),
   })
   const { data: plansData } = useQuery({

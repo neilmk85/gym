@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../workouts/data/workouts_repository.dart';
-import '../../../workouts/presentation/screens/workouts_screen.dart';
 import '../../../profile/data/member_portal_repository.dart';
 
 class FitnessScreen extends ConsumerStatefulWidget {
@@ -106,192 +105,25 @@ class _WorkoutsTab extends ConsumerWidget {
 
     return planAsync.when(
       loading: () => const Center(child: CircularProgressIndicator(color: AppColors.primary)),
-      error: (_, __) => _EmptyState(
-        icon: Icons.fitness_center_outlined,
-        title: 'No workout plan assigned',
-        message: 'Your trainer will assign a plan soon.',
-      ),
+      error: (_, __) => const _LoadFailed(Icons.fitness_center_outlined),
       data: (plan) => plan == null
           ? _EmptyState(
               icon: Icons.fitness_center_outlined,
               title: 'No workout plan assigned',
               message: 'Your trainer will assign a plan soon.',
             )
-          : _PlanView(plan: plan),
-    );
-  }
-}
-
-class _PlanView extends StatelessWidget {
-  const _PlanView({required this.plan});
-  final WorkoutPlan plan;
-
-  static const _dayOrder = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
-
-  @override
-  Widget build(BuildContext context) {
-    final sortedDays = [...plan.days]..sort((a, b) {
-      final ai = _dayOrder.indexOf(a.dayOfWeek);
-      final bi = _dayOrder.indexOf(b.dayOfWeek);
-      return ai.compareTo(bi);
-    });
-    final today = _dayOrder[DateTime.now().weekday - 1];
-
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-      children: [
-        if (plan.trainerName != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Row(
-              children: [
-                const Icon(Icons.person_outline, size: 14, color: AppColors.textMuted),
-                const SizedBox(width: 4),
-                Text('Assigned by ${plan.trainerName}',
-                    style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+          : _AssignedPlan(
+              title: plan.title,
+              trainerName: plan.trainerName,
+              facts: [
+                if (plan.difficulty != null)
+                  '${plan.difficulty![0].toUpperCase()}${plan.difficulty!.substring(1)}',
+                if (plan.durationWeeks > 0) '${plan.durationWeeks} weeks',
+                if (plan.sessionsPerWeek > 0) '${plan.sessionsPerWeek} sessions a week',
               ],
+              details: plan.details,
+              notes: plan.notes,
             ),
-          ),
-        ...sortedDays.map((d) => _DayCard(day: d, isToday: d.dayOfWeek == today)),
-      ],
-    );
-  }
-}
-
-class _DayCard extends StatefulWidget {
-  const _DayCard({required this.day, required this.isToday});
-  final WorkoutDay day;
-  final bool isToday;
-  @override
-  State<_DayCard> createState() => _DayCardState();
-}
-
-class _DayCardState extends State<_DayCard> {
-  late bool _expanded;
-  @override
-  void initState() { super.initState(); _expanded = widget.isToday; }
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () => setState(() => _expanded = !_expanded),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 10),
-        decoration: BoxDecoration(
-          color: AppColors.card,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: widget.isToday ? AppColors.primary.withOpacity(0.4) : AppColors.divider,
-          ),
-        ),
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  Container(
-                    width: 36, height: 36,
-                    decoration: BoxDecoration(
-                      color: widget.isToday ? AppColors.primary : AppColors.cardElevated,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Center(
-                      child: Text(
-                        widget.day.dayOfWeek.substring(0, 3).toUpperCase(),
-                        style: TextStyle(
-                          fontSize: 10, fontWeight: FontWeight.w700,
-                          color: widget.isToday ? Colors.black : AppColors.textMuted,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(children: [
-                          Text(widget.day.dayOfWeek,
-                              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600,
-                                  color: AppColors.textPrimary)),
-                          if (widget.isToday) ...[
-                            const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                              decoration: BoxDecoration(
-                                  color: AppColors.primary, borderRadius: BorderRadius.circular(20)),
-                              child: const Text('Today',
-                                  style: TextStyle(color: Colors.black, fontSize: 10,
-                                      fontWeight: FontWeight.w700)),
-                            ),
-                          ],
-                        ]),
-                        if (widget.day.focus != null)
-                          Text(widget.day.focus!,
-                              style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
-                      ],
-                    ),
-                  ),
-                  Row(children: [
-                    Text('${widget.day.exercises.length} exercises',
-                        style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
-                    const SizedBox(width: 6),
-                    Icon(
-                      _expanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
-                      color: AppColors.textMuted, size: 20,
-                    ),
-                  ]),
-                ],
-              ),
-            ),
-            if (_expanded && widget.day.exercises.isNotEmpty) ...[
-              const Divider(color: AppColors.divider, height: 1),
-              ...widget.day.exercises.map((ex) => _ExTile(ex: ex)),
-              const SizedBox(height: 8),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ExTile extends StatelessWidget {
-  const _ExTile({required this.ex});
-  final WorkoutExercise ex;
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 28, height: 28,
-            decoration: BoxDecoration(
-              color: AppColors.primary.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: const Icon(Icons.fitness_center, size: 14, color: AppColors.primary),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(ex.name,
-                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500,
-                      color: AppColors.textPrimary)),
-              const SizedBox(height: 2),
-              Text('${ex.sets} sets × ${ex.reps} reps',
-                  style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-              if (ex.notes != null && ex.notes!.isNotEmpty)
-                Text(ex.notes!,
-                    style: const TextStyle(fontSize: 11, color: AppColors.textMuted,
-                        fontStyle: FontStyle.italic)),
-            ]),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -304,110 +136,107 @@ class _DietTab extends ConsumerWidget {
     final planAsync = ref.watch(dietPlanProvider);
     return planAsync.when(
       loading: () => const Center(child: CircularProgressIndicator(color: AppColors.primary)),
-      error: (_, __) => _EmptyState(
-        icon: Icons.restaurant_menu_outlined,
-        title: 'No diet plan assigned',
-        message: 'Your trainer will assign a diet plan soon.',
-      ),
+      error: (_, __) => const _LoadFailed(Icons.restaurant_menu_outlined),
       data: (plan) => plan == null
           ? _EmptyState(
               icon: Icons.restaurant_menu_outlined,
               title: 'No diet plan assigned',
               message: 'Your trainer will assign a diet plan soon.',
             )
-          : _DietPlanView(plan: plan),
+          : _AssignedPlan(
+              title: plan.title,
+              trainerName: plan.trainerName,
+              facts: [
+                if (plan.calories > 0) '${plan.calories} kcal',
+                if (plan.proteinG > 0) 'Protein ${plan.proteinG.round()} g',
+                if (plan.carbsG > 0) 'Carbs ${plan.carbsG.round()} g',
+                if (plan.fatG > 0) 'Fat ${plan.fatG.round()} g',
+              ],
+              details: plan.details,
+              notes: plan.notes,
+            ),
     );
   }
 }
 
-class _DietPlanView extends StatelessWidget {
-  const _DietPlanView({required this.plan});
-  final DietPlan plan;
+// ── Assigned plan (workout or diet) ──────────────────────────────────────────
+class _AssignedPlan extends StatelessWidget {
+  const _AssignedPlan({
+    required this.title,
+    required this.trainerName,
+    required this.facts,
+    required this.details,
+    required this.notes,
+  });
+  final String title;
+  final String? trainerName;
+  final List<String> facts;
+  final String details;
+  final String? notes;
+
+  Widget _card(Widget child) => Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppColors.card,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppColors.divider),
+        ),
+        child: child,
+      );
+
   @override
   Widget build(BuildContext context) {
+    const body = TextStyle(fontSize: 14, height: 1.5, color: AppColors.textPrimary);
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
       children: [
-        if (plan.trainerName != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Row(children: [
-              const Icon(Icons.person_outline, size: 14, color: AppColors.textMuted),
-              const SizedBox(width: 4),
-              Text('Assigned by ${plan.trainerName}',
-                  style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
-            ]),
-          ),
-        ...plan.meals.map((m) => _MealCard(meal: m)),
-      ],
-    );
-  }
-}
-
-class _MealCard extends StatelessWidget {
-  const _MealCard({required this.meal});
-  final DietMeal meal;
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.divider),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
-            child: Row(children: [
-              Container(
-                width: 36, height: 36,
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(Icons.restaurant_menu_outlined, size: 18, color: AppColors.primary),
-              ),
-              const SizedBox(width: 12),
-              Expanded(child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(meal.mealName, style: const TextStyle(fontSize: 15,
-                      fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
-                  if (meal.timeSuggestion != null)
-                    Text(meal.timeSuggestion!, style: const TextStyle(fontSize: 12,
-                        color: AppColors.textMuted)),
-                ],
-              )),
-              Text('${meal.items.length} items', style: const TextStyle(
-                  fontSize: 12, color: AppColors.textMuted)),
-            ]),
-          ),
-          if (meal.items.isNotEmpty) ...[
-            const Divider(color: AppColors.divider, height: 1),
-            ...meal.items.map((item) => Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-              child: Row(children: [
-                const Icon(Icons.circle, size: 5, color: AppColors.textMuted),
-                const SizedBox(width: 10),
-                Expanded(child: Text(item.foodName, style: const TextStyle(
-                    fontSize: 13, color: AppColors.textPrimary))),
-                if (item.quantity != null)
-                  Text(item.quantity!, style: const TextStyle(
-                      fontSize: 12, color: AppColors.textMuted)),
-                if (item.calories != null) ...[
-                  const SizedBox(width: 8),
-                  Text('${item.calories} kcal', style: const TextStyle(
-                      fontSize: 11, color: AppColors.primary)),
-                ],
-              ]),
-            )),
-            const SizedBox(height: 10),
-          ],
+        Text(title,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary)),
+        if (trainerName != null) ...[
+          const SizedBox(height: 4),
+          Row(children: [
+            const Icon(Icons.person_outline, size: 14, color: AppColors.textMuted),
+            const SizedBox(width: 4),
+            Text('Assigned by $trainerName',
+                style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+          ]),
         ],
-      ),
+        if (facts.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8, runSpacing: 8,
+            children: [
+              for (final fact in facts)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(fact,
+                      style: const TextStyle(fontSize: 12, color: AppColors.primary,
+                          fontWeight: FontWeight.w600)),
+                ),
+            ],
+          ),
+        ],
+        const SizedBox(height: 14),
+        if (details.isNotEmpty) _card(Text(details, style: body)),
+        if (notes != null)
+          _card(Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Notes',
+                  style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+              const SizedBox(height: 4),
+              Text(notes!, style: body),
+            ],
+          )),
+      ],
     );
   }
 }
@@ -420,11 +249,7 @@ class _PTSessionsTab extends ConsumerWidget {
     final sessionsAsync = ref.watch(ptSessionsProvider);
     return sessionsAsync.when(
       loading: () => const Center(child: CircularProgressIndicator(color: AppColors.primary)),
-      error: (_, __) => _EmptyState(
-        icon: Icons.sports_martial_arts_outlined,
-        title: 'No PT sessions',
-        message: 'Book personal training sessions at the gym.',
-      ),
+      error: (_, __) => const _LoadFailed(Icons.sports_martial_arts_outlined),
       data: (sessions) => sessions.isEmpty
           ? _EmptyState(
               icon: Icons.sports_martial_arts_outlined,
@@ -512,11 +337,7 @@ class _ProgressTab extends ConsumerWidget {
     final measAsync = ref.watch(measurementsProvider);
     return measAsync.when(
       loading: () => const Center(child: CircularProgressIndicator(color: AppColors.primary)),
-      error: (_, __) => _EmptyState(
-        icon: Icons.show_chart_outlined,
-        title: 'No progress data yet',
-        message: 'Your trainer will log your body measurements.',
-      ),
+      error: (_, __) => const _LoadFailed(Icons.show_chart_outlined),
       data: (measurements) => measurements.isEmpty
           ? _EmptyState(
               icon: Icons.show_chart_outlined,
@@ -606,6 +427,18 @@ class _MeasurementCard extends StatelessWidget {
       ),
     );
   }
+}
+
+class _LoadFailed extends StatelessWidget {
+  const _LoadFailed(this.icon);
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => _EmptyState(
+        icon: icon,
+        title: 'Could not load this',
+        message: 'Check your connection and try again.',
+      );
 }
 
 // ── Shared empty state ────────────────────────────────────────────────────────

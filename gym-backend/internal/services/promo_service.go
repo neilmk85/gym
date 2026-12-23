@@ -29,11 +29,13 @@ type CreatePromoCodeRequest struct {
 	ApplicableRoles  []string `json:"applicable_roles"`
 }
 
+// In an update a field left out is kept. max_uses 0 removes the limit, and an
+// empty date removes that date.
 type UpdatePromoCodeRequest struct {
 	MaxUses          *int     `json:"max_uses"`
 	MaxUsesPerMember *int     `json:"max_uses_per_member"`
-	ValidFrom        string   `json:"valid_from"`
-	ValidUntil       string   `json:"valid_until"`
+	ValidFrom        *string  `json:"valid_from"`
+	ValidUntil       *string  `json:"valid_until"`
 	ApplicablePlans  []string `json:"applicable_plans"`
 	IsActive         *bool    `json:"is_active"`
 }
@@ -167,23 +169,32 @@ func (s *promoService) Update(id uint, req UpdatePromoCodeRequest) (*models.Prom
 
 	if req.MaxUses != nil {
 		pc.MaxUses = req.MaxUses
+		if *req.MaxUses <= 0 {
+			pc.MaxUses = nil
+		}
 	}
 	if req.MaxUsesPerMember != nil && *req.MaxUsesPerMember > 0 {
 		pc.MaxUsesPerMember = *req.MaxUsesPerMember
 	}
-	if req.ValidFrom != "" {
-		t, err := time.Parse("2006-01-02", req.ValidFrom)
-		if err != nil {
-			return nil, apperrors.ErrValidation("invalid valid_from; use YYYY-MM-DD")
+	for _, d := range []struct {
+		name  string
+		given *string
+		into  **time.Time
+	}{{"valid_from", req.ValidFrom, &pc.ValidFrom}, {"valid_until", req.ValidUntil, &pc.ValidUntil}} {
+		switch {
+		case d.given == nil:
+		case *d.given == "":
+			*d.into = nil
+		default:
+			t, err := time.Parse("2006-01-02", *d.given)
+			if err != nil {
+				return nil, apperrors.ErrValidation("invalid " + d.name + "; use YYYY-MM-DD")
+			}
+			*d.into = &t
 		}
-		pc.ValidFrom = &t
 	}
-	if req.ValidUntil != "" {
-		t, err := time.Parse("2006-01-02", req.ValidUntil)
-		if err != nil {
-			return nil, apperrors.ErrValidation("invalid valid_until; use YYYY-MM-DD")
-		}
-		pc.ValidUntil = &t
+	if pc.ValidFrom != nil && pc.ValidUntil != nil && pc.ValidFrom.After(*pc.ValidUntil) {
+		return nil, apperrors.ErrValidation("valid_from must be before valid_until")
 	}
 	if req.ApplicablePlans != nil {
 		pc.ApplicablePlans = models.StringSlice(req.ApplicablePlans)
@@ -232,11 +243,10 @@ func (s *promoService) ValidateForPlan(code string, planID uint) (*PromoValidati
 		return nil, apperrors.New(http.StatusConflict, "PRO_004", "Promo code is not active", "")
 	}
 
-	now := time.Now()
-	if pc.ValidFrom != nil && now.Before(*pc.ValidFrom) {
+	if promoNotStarted(pc) {
 		return nil, apperrors.New(http.StatusConflict, "PRO_005", "Promo code is not yet valid", "")
 	}
-	if pc.ValidUntil != nil && now.After(pc.ValidUntil.Add(24*time.Hour-time.Second)) {
+	if promoExpired(pc) {
 		return nil, apperrors.New(http.StatusConflict, "PRO_006", "Promo code has expired", "")
 	}
 	if pc.MaxUses != nil && pc.CurrentUses >= *pc.MaxUses {
@@ -251,19 +261,8 @@ func (s *promoService) ValidateForPlan(code string, planID uint) (*PromoValidati
 		return nil, apperrors.New(http.StatusNotFound, "PLN_001", "Plan not found", "")
 	}
 
-	// If the promo is restricted to specific plans, validate membership.
-	if len(pc.ApplicablePlans) > 0 {
-		planIDStr := fmt.Sprintf("%d", planID)
-		found := false
-		for _, id := range pc.ApplicablePlans {
-			if id == planIDStr {
-				found = true
-				break
-			}
-		}
-		if !found {
-			return nil, apperrors.New(http.StatusConflict, "PRO_008", "Promo code is not applicable to this plan", "")
-		}
+	if !promoCoversPlan(pc, planID) {
+		return nil, apperrors.New(http.StatusConflict, "PRO_008", "Promo code is not applicable to this plan", "")
 	}
 
 	originalPrice := plan.PriceAmount
@@ -289,6 +288,29 @@ func (s *promoService) ValidateForPlan(code string, planID uint) (*PromoValidati
 		DiscountAmount: discountAmount,
 		FinalPrice:     math.Max(0, originalPrice-discountAmount),
 	}, nil
+}
+
+// A code works on every day from valid_from to valid_until inclusive, by the gym's calendar.
+func promoNotStarted(pc *models.PromoCode) bool {
+	return pc.ValidFrom != nil && utils.NowInIndia().Format("2006-01-02") < pc.ValidFrom.Format("2006-01-02")
+}
+
+func promoExpired(pc *models.PromoCode) bool {
+	return pc.ValidUntil != nil && utils.NowInIndia().Format("2006-01-02") > pc.ValidUntil.Format("2006-01-02")
+}
+
+// A code with no plans listed works on all of them.
+func promoCoversPlan(pc *models.PromoCode, planID uint) bool {
+	if len(pc.ApplicablePlans) == 0 {
+		return true
+	}
+	want := fmt.Sprintf("%d", planID)
+	for _, id := range pc.ApplicablePlans {
+		if id == want {
+			return true
+		}
+	}
+	return false
 }
 
 func isValidDiscountType(t string) bool {

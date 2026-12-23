@@ -67,20 +67,19 @@ export default function FoodFormPage() {
   const isEdit = Boolean(id)
   const [lookingUp, setLookingUp] = useState(false)
 
-  const { data, isLoading } = useQuery({
-    queryKey: [QUERY_KEYS.foods, id],
-    queryFn: () => foodsApi.getFood(Number(id)),
+  const { data: food, isLoading, isLoadingError } = useQuery({
+    queryKey: QUERY_KEYS.food(Number(id)),
+    queryFn: () => foodsApi.getById(Number(id)),
     enabled: isEdit,
   })
-  const food = (data as any)?.food_item
 
   const { register, handleSubmit, watch, setValue, formState: { errors } } = useValidatedForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: { category: 'grains', unit: 'g', per_unit: 100, default_qty: 100 },
     values: food ? {
       name: food.name ?? '',
-      category: food.category ?? 'grains',
-      unit: food.unit ?? 'g',
+      category: (food.category ?? 'grains') as FormValues['category'],
+      unit: (food.unit ?? 'g') as FormValues['unit'],
       per_unit: food.per_unit ?? 100,
       cal_per: food.cal_per,
       protein_per: food.protein_per,
@@ -112,23 +111,31 @@ export default function FoodFormPage() {
   }
 
   const createMutation = useMutation({
-    mutationFn: (data: FormValues) => foodsApi.createFood(data),
+    mutationFn: (data: FormValues) => foodsApi.create(data),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: [QUERY_KEYS.foods] })
+      qc.invalidateQueries({ queryKey: ['foods'] })
       toast.success('Food item added')
       navigate('/foods')
     },
-    onError: (err: any) => toast.error(err?.response?.data?.error ?? 'Failed to add food'),
+    onError: (err: Error) => toast.error(err.message || 'Failed to add food'),
   })
 
   const updateMutation = useMutation({
-    mutationFn: (data: FormValues) => foodsApi.updateFood(Number(id), data),
+    // A box emptied while editing means zero; left out, the old figure would stay
+    mutationFn: (data: FormValues) => foodsApi.update(Number(id), {
+      ...data,
+      cal_per: data.cal_per ?? 0,
+      protein_per: data.protein_per ?? 0,
+      carbs_per: data.carbs_per ?? 0,
+      fat_per: data.fat_per ?? 0,
+      default_qty: data.default_qty ?? 0,
+    }),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: [QUERY_KEYS.foods] })
+      qc.invalidateQueries({ queryKey: ['foods'] })
       toast.success('Food item updated')
       navigate('/foods')
     },
-    onError: (err: any) => toast.error(err?.response?.data?.error ?? 'Failed to update food'),
+    onError: (err: Error) => toast.error(err.message || 'Failed to update food'),
   })
 
   const activeMutation = isEdit ? updateMutation : createMutation
@@ -137,6 +144,13 @@ export default function FoodFormPage() {
     <div className="max-w-lg mx-auto space-y-4">
       <Skeleton className="h-8 w-48" />
       <Skeleton className="h-64 w-full" />
+    </div>
+  )
+
+  if (isEdit && isLoadingError) return (
+    <div className="space-y-4">
+      <p className="text-sm text-destructive">Could not load this food item.</p>
+      <Button variant="outline" onClick={() => navigate('/foods')}>Back to foods</Button>
     </div>
   )
 

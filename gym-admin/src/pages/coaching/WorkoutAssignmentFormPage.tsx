@@ -11,11 +11,14 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Card, CardContent } from '@/components/ui/card'
 import { coachingApi } from '@/api/coaching.api'
+import { trainingTemplatesApi } from '@/api/training-templates.api'
+import { TemplateSelect } from '@/components/shared/TemplateSelect'
 
 const schema = z.object({
   member_id: z.coerce.number().int().positive('Member ID required'),
   trainer_id: z.coerce.number().int().positive('Trainer ID required'),
   title: z.string().min(1, 'Title required'),
+  training_template_id: z.string().optional(),
   description: z.string().optional(),
   start_date: z.string().min(1, 'Start date required'),
   end_date: z.string().optional(),
@@ -36,13 +39,17 @@ export default function WorkoutAssignmentFormPage() {
   })
 
   const mutation = useMutation({
-    mutationFn: (data: FormValues) => coachingApi.createWorkoutAssignment(data),
+    mutationFn: ({ training_template_id, ...data }: FormValues) => coachingApi.createWorkoutAssignment({
+      ...data,
+      training_template_id: training_template_id ? Number(training_template_id) : undefined,
+    }),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['coaching', 'workouts'] })
+      qc.invalidateQueries({ queryKey: ['workout-assignments-trainer'] })
+      qc.invalidateQueries({ queryKey: ['workout-assignments-member'] })
       toast.success('Workout assignment created')
       navigate('/coaching/workouts')
     },
-    onError: (err: any) => toast.error(err?.response?.data?.error ?? 'Failed to create assignment'),
+    onError: (err: Error) => toast.error(err.message || 'Failed to create assignment'),
   })
 
   return (
@@ -78,6 +85,14 @@ export default function WorkoutAssignmentFormPage() {
               <Input {...register('title')} placeholder="e.g. 12-Week Strength Program" />
               {errors.title && <p className="text-xs text-destructive">{errors.title.message}</p>}
             </div>
+
+            <TemplateSelect
+              label="Workout template"
+              queryKey={['training-templates', 'picker']}
+              load={() => trainingTemplatesApi.list({ per_page: 100 }).then(r => r.training_templates as { id: number; name: string }[])}
+              registration={register('training_template_id')}
+              hint="The member sees the template's workout plan in the app, below your description."
+            />
 
             <div className="space-y-1.5">
               <Label>Description</Label>

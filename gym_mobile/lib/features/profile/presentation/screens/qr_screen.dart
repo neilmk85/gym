@@ -14,8 +14,8 @@ class QRScreen extends ConsumerWidget {
     final profile    = ref.watch(memberProfileProvider).valueOrNull;
     final fullName   = profile?.user.fullName ?? 'Member';
     final memberCode = profile?.memberCode ?? (profile?.id.toString() ?? '0');
-    final planName   = profile?.planName ?? 'Standard Plan';
-    final status     = profile?.status ?? 'active';
+    final planName   = profile?.planName ?? 'Membership';
+    final status     = profile?.status ?? 'unknown';
     final qrData     = memberCode;
 
     SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(

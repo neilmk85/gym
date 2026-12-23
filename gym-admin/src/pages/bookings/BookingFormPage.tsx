@@ -11,7 +11,6 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent } from '@/components/ui/card'
 import { bookingsApi } from '@/api/bookings.api'
-import { QUERY_KEYS } from '@/lib/constants'
 
 const memberSchema = z.object({
   member_id: z.coerce.number().int().positive('Member ID must be a positive number'),
@@ -44,7 +43,7 @@ export default function BookingFormPage() {
   const mutation = useMutation({
     mutationFn: (data: MemberFormValues | DayPassFormValues) => bookingsApi.bookClass(data),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: [QUERY_KEYS.bookings] })
+      qc.invalidateQueries({ queryKey: ['bookings'] })
       toast.success('Booking created')
       navigate('/bookings')
     },

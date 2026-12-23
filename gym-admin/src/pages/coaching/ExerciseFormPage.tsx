@@ -175,6 +175,7 @@ export default function ExerciseFormPage() {
     const filled = photos.filter(p => p.trim())
     if (filled.length) saveExercisePhotos(exerciseId, filled)
     qc.invalidateQueries({ queryKey: ['coaching', 'exercises'] })
+    qc.invalidateQueries({ queryKey: ['exercises'] })
     navigate('/coaching/exercises')
   }
 
@@ -200,6 +201,7 @@ export default function ExerciseFormPage() {
         savePhotosAndNavigate(exId)
       } else {
         qc.invalidateQueries({ queryKey: ['coaching', 'exercises'] })
+        qc.invalidateQueries({ queryKey: ['exercises'] })
         navigate('/coaching/exercises')
       }
     },
@@ -225,6 +227,7 @@ export default function ExerciseFormPage() {
       if (filled.length) saveExercisePhotos(Number(id), filled)
       toast.success('Exercise updated')
       qc.invalidateQueries({ queryKey: ['coaching', 'exercises'] })
+      qc.invalidateQueries({ queryKey: ['exercises'] })
       navigate('/coaching/exercises')
     },
     onError: (err: any) => toast.error(err?.response?.data?.error ?? 'Failed to update exercise'),

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"gym-backend/internal/repositories"
+	"gym-backend/internal/utils"
 )
 
 // SchedulerService runs periodic background jobs (renewal reminders, birthday wishes, etc.).
@@ -35,20 +36,35 @@ func (s *SchedulerService) Start() {
 	go s.runDaily(s.sendBirthdayWishes, "birthday-wishes")
 }
 
-// runDaily runs the given job once per day, starting at the next midnight.
+// runDaily runs the given job every day at 9 AM server time.
 func (s *SchedulerService) runDaily(job func(), name string) {
+	next := nextDailyRun(time.Now())
 	for {
-		now := time.Now()
-		next := time.Date(now.Year(), now.Month(), now.Day()+1, 9, 0, 0, 0, now.Location()) // 9 AM next day
 		time.Sleep(time.Until(next))
 		s.logger.Info("scheduler: running job", "job", name)
 		job()
+		// Count on from the slot just run too, so a clock step cannot run it twice.
+		after := time.Now()
+		if after.Before(next) {
+			after = next
+		}
+		next = nextDailyRun(after)
 	}
+}
+
+// nextDailyRun is the first 9 AM after the given time. A restart earlier in the
+// day must still run that day.
+func nextDailyRun(after time.Time) time.Time {
+	next := time.Date(after.Year(), after.Month(), after.Day(), 9, 0, 0, 0, after.Location())
+	if !next.After(after) {
+		next = next.AddDate(0, 0, 1)
+	}
+	return next
 }
 
 // sendBirthdayWishes sends birthday WhatsApp messages to all active members whose birthday is today.
 func (s *SchedulerService) sendBirthdayWishes() {
-	members, err := s.memberRepo.FindMembersWithBirthdayToday()
+	members, err := s.memberRepo.FindMembersWithBirthdayOn(utils.NowInIndia())
 	if err != nil {
 		s.logger.Error("scheduler: failed to fetch birthday members", "err", err)
 		return

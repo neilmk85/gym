@@ -188,7 +188,7 @@ export default function CreateClassPage() {
       }
       if (data.is_recurring) {
         payload.recurring_days  = data.recurring_days
-        payload.recurring_until = data.recurring_until ? new Date(data.recurring_until).toISOString() : undefined
+        payload.recurring_until = data.recurring_until // a date input already gives YYYY-MM-DD
       }
       return classesApi.create(payload)
     },

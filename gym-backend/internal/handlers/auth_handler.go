@@ -26,6 +26,10 @@ func (h *AuthHandler) Signup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Anyone can call this, so the role is not theirs to choose. Staff accounts
+	// are created through the routes that require signing in.
+	req.Role = ""
+
 	user, err := h.authSvc.Signup(req)
 	if err != nil {
 		response.Error(w, r, err)

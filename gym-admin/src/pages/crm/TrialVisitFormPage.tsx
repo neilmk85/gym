@@ -41,7 +41,7 @@ export default function TrialVisitFormPage() {
       notes: data.notes,
     }),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['trials-by-enquiry'] })
+      qc.invalidateQueries({ queryKey: ['trials-by-lead'] })
       qc.invalidateQueries({ queryKey: ['upcoming-trials'] })
       toast.success('Trial visit scheduled')
       navigate('/crm/trials')

@@ -9,6 +9,14 @@ gym-backend/server
 gym-backend/stayfit-server
 *.exe
 
+# Compiled Go programs: build them, never commit them
+gym-backend/bin/
+gym-backend/import-members
+gym-backend/posseed
+gym-backend/richseed
+gym-backend/seed
+gym-local-agent/agent
+
 # Mobile
 gym_mobile_admin/
 gym_mobile/.dart_tool

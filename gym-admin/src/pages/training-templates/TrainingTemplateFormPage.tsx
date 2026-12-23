@@ -19,19 +19,40 @@ import { QUERY_KEYS } from '@/lib/constants'
 const CATEGORIES = ['strength', 'cardio', 'hiit', 'yoga', 'flexibility', 'sports'] as const
 const DIFFICULTIES = ['beginner', 'intermediate', 'advanced'] as const
 
+// Number boxes hand over text: blank, or a whole number from 1 up to `max`
+const count = (max: number, message: string) => z.string().refine(
+  v => v === '' || (Number.isInteger(Number(v)) && Number(v) >= 1 && Number(v) <= max), message)
+
 const schema = z.object({
-  name: z.string().min(1, 'Name is required'),
+  name: z.string().trim().min(1, 'Name is required'),
   category: z.enum(CATEGORIES),
   difficulty: z.enum(DIFFICULTIES),
-  description: z.string().optional(),
-  duration_weeks: z.coerce.number().int().min(1).optional().or(z.literal('')),
-  sessions_per_week: z.coerce.number().int().min(1).max(7).optional().or(z.literal('')),
-  workout_plan: z.string().optional(),
-  equipment: z.array(z.string()).optional(),
-  tags: z.array(z.string()).optional(),
+  description: z.string(),
+  duration_weeks: count(Infinity, 'Enter a whole number, 1 or more'),
+  sessions_per_week: count(7, 'Enter a number from 1 to 7'),
+  workout_plan: z.string(),
+  equipment: z.array(z.string()),
+  tags: z.array(z.string()),
 })
 
 type FormValues = z.infer<typeof schema>
+
+type TrainingTemplate = Omit<FormValues, 'duration_weeks' | 'sessions_per_week'> & {
+  duration_weeks: number
+  sessions_per_week: number
+}
+
+const EMPTY: FormValues = {
+  name: '', category: 'strength', difficulty: 'beginner', description: '',
+  duration_weeks: '', sessions_per_week: '', workout_plan: '', equipment: [], tags: [],
+}
+
+// The server takes numbers; a blank box is sent as zero
+const toPayload = (v: FormValues) => ({
+  ...v,
+  duration_weeks: Number(v.duration_weeks),
+  sessions_per_week: Number(v.sessions_per_week),
+})
 
 function TagInput({ value, onChange, placeholder }: { value: string[]; onChange: (v: string[]) => void; placeholder?: string }) {
   const [input, setInput] = useState('')
@@ -69,23 +90,23 @@ export default function TrainingTemplateFormPage() {
   const { id } = useParams<{ id: string }>()
   const isEdit = Boolean(id)
 
-  const { data, isLoading } = useQuery({
-    queryKey: [QUERY_KEYS.trainingTemplates, id],
-    queryFn: () => trainingTemplatesApi.getTemplate(Number(id)),
+  const { data, isLoading, isLoadingError } = useQuery({
+    queryKey: QUERY_KEYS.trainingTemplate(Number(id)),
+    queryFn: () => trainingTemplatesApi.getById(Number(id)),
     enabled: isEdit,
   })
-  const template = (data as any)?.training_template
+  const template = data as TrainingTemplate | undefined
 
   const { register, handleSubmit, control, formState: { errors } } = useValidatedForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { category: 'strength', difficulty: 'beginner', equipment: [], tags: [] },
+    defaultValues: EMPTY,
     values: template ? {
       name: template.name ?? '',
       category: template.category ?? 'strength',
       difficulty: template.difficulty ?? 'beginner',
       description: template.description ?? '',
-      duration_weeks: template.duration_weeks ?? '',
-      sessions_per_week: template.sessions_per_week ?? '',
+      duration_weeks: template.duration_weeks ? String(template.duration_weeks) : '',
+      sessions_per_week: template.sessions_per_week ? String(template.sessions_per_week) : '',
       workout_plan: template.workout_plan ?? '',
       equipment: template.equipment ?? [],
       tags: template.tags ?? [],
@@ -93,23 +114,23 @@ export default function TrainingTemplateFormPage() {
   })
 
   const createMutation = useMutation({
-    mutationFn: (data: FormValues) => trainingTemplatesApi.createTemplate(data),
+    mutationFn: (data: FormValues) => trainingTemplatesApi.create(toPayload(data)),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: [QUERY_KEYS.trainingTemplates] })
+      qc.invalidateQueries({ queryKey: ['training-templates'] })
       toast.success('Training template created')
       navigate('/training-templates')
     },
-    onError: (err: any) => toast.error(err?.response?.data?.error ?? 'Failed to create template'),
+    onError: (err: Error) => toast.error(err.message || 'Failed to create template'),
   })
 
   const updateMutation = useMutation({
-    mutationFn: (data: FormValues) => trainingTemplatesApi.updateTemplate(Number(id), data),
+    mutationFn: (data: FormValues) => trainingTemplatesApi.update(Number(id), toPayload(data)),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: [QUERY_KEYS.trainingTemplates] })
+      qc.invalidateQueries({ queryKey: ['training-templates'] })
       toast.success('Training template updated')
       navigate('/training-templates')
     },
-    onError: (err: any) => toast.error(err?.response?.data?.error ?? 'Failed to update template'),
+    onError: (err: Error) => toast.error(err.message || 'Failed to update template'),
   })
 
   const activeMutation = isEdit ? updateMutation : createMutation
@@ -118,6 +139,13 @@ export default function TrainingTemplateFormPage() {
     <div className="max-w-lg mx-auto space-y-4">
       <Skeleton className="h-8 w-48" />
       <Skeleton className="h-64 w-full" />
+    </div>
+  )
+
+  if (isLoadingError) return (
+    <div className="max-w-lg mx-auto space-y-4">
+      <p className="text-sm text-destructive">Could not load this template.</p>
+      <Button variant="outline" onClick={() => navigate('/training-templates')}>Back to templates</Button>
     </div>
   )
 
@@ -163,10 +191,12 @@ export default function TrainingTemplateFormPage() {
               <div className="space-y-1.5">
                 <Label>Duration (weeks)</Label>
                 <Input type="number" min="1" {...register('duration_weeks')} placeholder="12" />
+                {errors.duration_weeks && <p className="text-xs text-destructive">{errors.duration_weeks.message}</p>}
               </div>
               <div className="space-y-1.5">
                 <Label>Sessions per Week</Label>
                 <Input type="number" min="1" max="7" {...register('sessions_per_week')} placeholder="4" />
+                {errors.sessions_per_week && <p className="text-xs text-destructive">{errors.sessions_per_week.message}</p>}
               </div>
             </div>
 

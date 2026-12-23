@@ -2,9 +2,9 @@ import { apiFetch } from './client'
 import type { Plan } from '@/types/plan.types'
 
 export const plansApi = {
-  list: (activeOnly?: boolean) =>
+  list: (activeOnly?: boolean, perPage?: number) =>
     apiFetch<{ plans: Plan[]; meta: unknown }>('/plans', {
-      params: activeOnly !== undefined ? { active_only: activeOnly } : undefined,
+      params: { active_only: activeOnly, per_page: perPage },
     }),
 
   getById: (id: number) => apiFetch<Plan>(`/plans/${id}`),

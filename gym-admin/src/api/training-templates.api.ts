@@ -1,7 +1,7 @@
 import { apiFetch } from './client'
 
 export const trainingTemplatesApi = {
-  list: (params?: { category?: string; difficulty?: string; active_only?: boolean }) =>
+  list: (params?: { category?: string; difficulty?: string; active_only?: boolean; per_page?: number }) =>
     apiFetch<{ training_templates: unknown[]; meta: unknown }>('/training-templates', { params }),
   getById: (id: number) => apiFetch<unknown>(`/training-templates/${id}`),
   create: (data: Record<string, unknown>) =>

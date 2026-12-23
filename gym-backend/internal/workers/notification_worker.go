@@ -12,6 +12,10 @@ import (
 	"gym-backend/internal/utils"
 )
 
+// classReminderInterval is shorter than the other checks: a class reminder is due
+// in the hour before the start, and classes start at any minute.
+const classReminderInterval = 5 * time.Minute
+
 // NotificationWorker fires time-based notifications:
 //   - Subscription expiry warnings at 7 days and 3 days before end
 //   - Subscription expired on day-of
@@ -57,11 +61,15 @@ func (w *NotificationWorker) Start(ctx context.Context) {
 
 	ticker := time.NewTicker(w.interval)
 	defer ticker.Stop()
+	classTicker := time.NewTicker(classReminderInterval)
+	defer classTicker.Stop()
 
 	for {
 		select {
 		case <-ticker.C:
 			w.run()
+		case <-classTicker.C:
+			w.processClassReminders()
 		case <-ctx.Done():
 			w.logger.Info("notification worker stopped")
 			return
@@ -108,8 +116,18 @@ func (w *NotificationWorker) notifyExpiryBatch(from, to time.Time, daysLeft int)
 			continue
 		}
 		ev := services.SubExpiryEvent(member.UserID, daysLeft, sub.ID)
-		if err := w.notifSvc.Dispatch(ev); err != nil {
+		// A freeze or pause moves the end date on the same subscription, which is
+		// then due reminders again: only count those sent for this date.
+		ev.DedupSince = sub.EndDate.AddDate(0, 0, -(daysLeft + 1))
+		// This runs every hour and at each restart, so email only when the
+		// reminder is new. A member with expiry alerts off gets neither.
+		sent, err := w.notifSvc.Deliver(ev)
+		if err != nil {
 			w.logger.Error("notif worker: dispatch expiry failed", "sub_id", sub.ID, "err", err)
+			continue
+		}
+		if !sent {
+			continue
 		}
 		// Also send email if member has an email address
 		if email := member.User.Email; email != "" && daysLeft > 0 {
@@ -129,10 +147,9 @@ func (w *NotificationWorker) notifyExpiryBatch(from, to time.Time, daysLeft int)
 
 func (w *NotificationWorker) processClassReminders() {
 	now := time.Now()
-	from := now.Add(55 * time.Minute)
-	to := now.Add(65 * time.Minute)
-
-	classes, err := w.classRepo.ListStartingBetween(from, to)
+	// Everything not yet started, so a class missed by a restart or booked late
+	// is still reminded. The saved notification stops repeats.
+	classes, err := w.classRepo.ListStartingBetween(now, now.Add(services.ClassReminderLead))
 	if err != nil {
 		w.logger.Error("notif worker: list classes for reminder failed", "err", err)
 		return
@@ -165,7 +182,8 @@ func (w *NotificationWorker) processClassReminders() {
 // ─── Birthday reminders ───────────────────────────────────────────────────────
 
 func (w *NotificationWorker) processBirthdayReminders() {
-	members, err := w.memberRepo.FindMembersWithBirthdayToday()
+	today := utils.NowInIndia()
+	members, err := w.memberRepo.FindMembersWithBirthdayOn(today)
 	if err != nil {
 		w.logger.Error("notif worker: find birthday members failed", "err", err)
 		return
@@ -173,13 +191,19 @@ func (w *NotificationWorker) processBirthdayReminders() {
 
 	for _, member := range members {
 		firstName := member.User.FirstName
-		ev := services.BirthdayReminderEvent(member.UserID, firstName)
-		if err := w.notifSvc.Dispatch(ev); err != nil {
+		ev := services.BirthdayReminderEvent(member.UserID, firstName, today.Year())
+		// This runs every hour and at each restart. The saved notification is what
+		// shows the wish has gone, so nothing else is sent unless it is new.
+		sent, err := w.notifSvc.Deliver(ev)
+		if err != nil {
 			w.logger.Error("notif worker: dispatch birthday failed",
 				"member_id", member.ID, "err", err)
-		} else {
-			w.logger.Info("notif worker: birthday sent", "member_id", member.ID, "name", firstName)
+			continue
 		}
+		if !sent {
+			continue
+		}
+		w.logger.Info("notif worker: birthday sent", "member_id", member.ID, "name", firstName)
 		if email := member.User.Email; email != "" {
 			if err := w.emailSvc.SendBirthdayWish(email, firstName); err != nil {
 				w.logger.Error("notif worker: email birthday failed", "member_id", member.ID, "err", err)

@@ -304,7 +304,7 @@ export default function MemberDetailPage() {
     try {
       await membersApi.update(memberId, { profile_photo_url: camCapture })
       setLocalPhotoUrl(camCapture)
-      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.member(memberId) })
+      queryClient.invalidateQueries({ queryKey: ['members'] })
       toast.success('Photo saved')
       stopCamera()
       setCamOpen(false)
@@ -2729,7 +2729,8 @@ export default function MemberDetailPage() {
                         ...(recPayNotes ? { notes: recPayNotes }           : {}),
                         status: 'completed',
                       })
-                      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.memberPayments(memberId) })
+                      queryClient.invalidateQueries({ queryKey: ['members'] })
+                      queryClient.invalidateQueries({ queryKey: ['payments'] })
                       setRecPayOpen(false)
                       toast.success(`₹${amount.toLocaleString('en-IN')} recorded`)
                     } catch {
@@ -3471,7 +3472,7 @@ export default function MemberDetailPage() {
                       },
                     },
                   })
-                  queryClient.invalidateQueries({ queryKey: QUERY_KEYS.member(memberId) })
+                  queryClient.invalidateQueries({ queryKey: ['members'] })
                   toast.success(isEdit ? 'PT plan updated' : `${ptTrainerName} assigned with PT plan`)
                   setPtSetupOpen(false)
                 } catch {
@@ -3576,8 +3577,8 @@ export default function MemberDetailPage() {
                             notes: `PT Plan${trainerLabel}`,
                           }),
                         ])
-                        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.member(memberId) })
-                        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.memberPayments(memberId) })
+                        queryClient.invalidateQueries({ queryKey: ['members'] })
+                        queryClient.invalidateQueries({ queryKey: ['payments'] })
                         setPtPaymentInput('')
                         setPtPayOpen(false)
                         toast.success(`₹${amount.toLocaleString('en-IN')} recorded`)

@@ -131,7 +131,7 @@ func New(
 	portalPaymentRepo := repositories.NewPaymentRepository(db)
 	portalOTPRepo     := repositories.NewOTPRepository(db)
 	portalWASvc       := services.NewWhatsAppService(cfg.WhatsApp.PhoneNumberID, cfg.WhatsApp.AccessToken, cfg.WhatsApp.BaseURL, logger)
-	memberPortalH     := handlers.NewMemberPortalHandler(db, userRepo, memberRepo, attendanceRepo, portalPaymentRepo, portalOTPRepo, portalWASvc, cfg.JWT.Secret, logger)
+	memberPortalH     := handlers.NewMemberPortalHandler(db, userRepo, memberRepo, attendanceRepo, portalPaymentRepo, portalOTPRepo, portalWASvc, bookingSvc, cfg.JWT.Secret, logger)
 
 	// Wire expired-scan callback and start background auto-unlink goroutine.
 	biometricH.InitEnrollCounter()

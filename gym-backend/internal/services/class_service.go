@@ -230,18 +230,22 @@ func (s *classService) generateRecurringInstances(parent *models.Class) []*model
 		return nil
 	}
 
-	until := *parent.RecurringUntil
-	// Extend until to end of that day so the last day is inclusive.
-	until = time.Date(until.Year(), until.Month(), until.Day(), 23, 59, 59, 0, until.Location())
+	// Weekdays and dates are the gym's, not the server's: 5 AM on a Monday in
+	// India is still Sunday in UTC.
+	first := utils.InIndia(parent.StartTime)
+
+	// RecurringUntil is a date, and classes on the whole of that day are included.
+	year, month, day := parent.RecurringUntil.Date()
+	until := time.Date(year, month, day, 23, 59, 59, 0, first.Location())
 
 	duration := time.Duration(parent.DurationMins) * time.Minute
-	h, m, sec := parent.StartTime.Clock()
+	h, m, sec := first.Clock()
 
 	const maxInstances = 500
 	var instances []*models.Class
 
 	// Start from the day after the parent to avoid duplicating it.
-	cursor := parent.StartTime.AddDate(0, 0, 1)
+	cursor := first.AddDate(0, 0, 1)
 	for !cursor.After(until) && len(instances) < maxInstances {
 		if targetDays[cursor.Weekday()] {
 			instanceStart := time.Date(
@@ -286,8 +290,14 @@ func (s *classService) GetByID(id uint) (*models.Class, error) {
 
 func (s *classService) List(req utils.PageRequest, facilityID *uint, trainerID *uint, status string, date string) ([]*models.Class, int64, error) {
 	if date != "" {
-		req.Filters["from"] = date + "T00:00:00Z"
-		req.Filters["to"] = date + "T23:59:59Z"
+		day, err := utils.IndiaDay(date)
+		if err != nil {
+			return nil, 0, apperrors.ErrValidation("invalid date; use YYYY-MM-DD")
+		}
+		// The database holds server-local times, so give it the day's ends that way.
+		const layout = "2006-01-02 15:04:05.000"
+		req.Filters["from"] = day.In(time.Local).Format(layout)
+		req.Filters["to"] = day.AddDate(0, 0, 1).Add(-time.Millisecond).In(time.Local).Format(layout)
 	}
 	return s.classRepo.List(req, facilityID, trainerID, status)
 }
@@ -424,7 +434,8 @@ func isValidClassType(t string) bool {
 	switch t {
 	case models.ClassTypeYoga, models.ClassTypeCardio, models.ClassTypeStrength,
 		models.ClassTypeZumba, models.ClassTypePilates, models.ClassTypeCrossfit,
-		models.ClassTypeSpin, models.ClassTypeHIIT, models.ClassTypeOther:
+		models.ClassTypeSpin, models.ClassTypeHIIT, models.ClassTypeOther,
+		models.ClassTypeBollyfitDance, models.ClassTypeFunctionalBatch, models.ClassTypeSteamBath:
 		return true
 	}
 	return false

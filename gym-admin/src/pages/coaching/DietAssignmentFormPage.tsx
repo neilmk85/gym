@@ -11,11 +11,14 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Card, CardContent } from '@/components/ui/card'
 import { coachingApi } from '@/api/coaching.api'
+import { dietTemplatesApi } from '@/api/diet-templates.api'
+import { TemplateSelect } from '@/components/shared/TemplateSelect'
 
 const schema = z.object({
   member_id: z.coerce.number().int().positive('Member ID required'),
   trainer_id: z.coerce.number().int().positive('Trainer ID required'),
   title: z.string().min(1, 'Title required'),
+  diet_template_id: z.string().optional(),
   description: z.string().optional(),
   start_date: z.string().min(1, 'Start date required'),
   end_date: z.string().optional(),
@@ -34,13 +37,16 @@ export default function DietAssignmentFormPage() {
   })
 
   const mutation = useMutation({
-    mutationFn: (data: FormValues) => coachingApi.createDietAssignment(data),
+    mutationFn: ({ diet_template_id, ...data }: FormValues) => coachingApi.createDietAssignment({
+      ...data,
+      diet_template_id: diet_template_id ? Number(diet_template_id) : undefined,
+    }),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['coaching', 'diet'] })
+      qc.invalidateQueries({ queryKey: ['diet-assignments'] })
       toast.success('Diet assignment created')
       navigate('/coaching/diet')
     },
-    onError: (err: any) => toast.error(err?.response?.data?.error ?? 'Failed to create assignment'),
+    onError: (err: Error) => toast.error(err.message || 'Failed to create assignment'),
   })
 
   return (
@@ -76,6 +82,14 @@ export default function DietAssignmentFormPage() {
               <Input {...register('title')} placeholder="e.g. High Protein Diet Plan" />
               {errors.title && <p className="text-xs text-destructive">{errors.title.message}</p>}
             </div>
+
+            <TemplateSelect
+              label="Diet template"
+              queryKey={['diet-templates', 'picker']}
+              load={() => dietTemplatesApi.list({ per_page: 100 }).then(r => r.diet_templates as { id: number; name: string }[])}
+              registration={register('diet_template_id')}
+              hint="The member sees the template's meal plan in the app, below your description."
+            />
 
             <div className="space-y-1.5">
               <Label>Description</Label>

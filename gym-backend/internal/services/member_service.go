@@ -147,7 +147,12 @@ func (s *memberService) Create(req CreateMemberRequest, createdByUserID uint, ip
 		role = "member"
 	}
 	if req.Password == "" {
-		req.Password = "TempPass@123" // temporary, member should reset
+		generated, err := randomPassword()
+		if err != nil {
+			s.logger.Error("could not generate a password", "error", err)
+			return nil, apperrors.ErrInternal
+		}
+		req.Password = generated
 	}
 
 	// Create user account.

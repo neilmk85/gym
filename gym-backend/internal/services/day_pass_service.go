@@ -23,14 +23,18 @@ type CreateDayPassRequest struct {
 	ValidUntil string  `json:"valid_until,omitempty"` // optional override; defaults to pass_date
 	Price      float64 `json:"price"`
 	Notes      string  `json:"notes"`
+
+	PaymentMethod string `json:"payment_method"` // cash|upi|card|complimentary
+	Purpose       string `json:"purpose"`
 }
 
+// In an update a field left out is kept; an empty email, phone or notes clears it.
 type UpdateDayPassRequest struct {
 	GuestName  string   `json:"guest_name"`
-	GuestEmail string   `json:"guest_email"`
-	GuestPhone string   `json:"guest_phone"`
+	GuestEmail *string  `json:"guest_email"`
+	GuestPhone *string  `json:"guest_phone"`
 	Price      *float64 `json:"price"`
-	Notes      string   `json:"notes"`
+	Notes      *string  `json:"notes"`
 	Status     string   `json:"status"`
 }
 
@@ -83,9 +87,13 @@ func (s *dayPassService) Create(req CreateDayPassRequest, createdByID uint) (*mo
 		return nil, apperrors.ErrValidation("pass_date must be in YYYY-MM-DD format")
 	}
 
-	// A day pass is valid for exactly one day; derive valid_from/valid_until from pass_date.
-	validFrom := passDate
-	validUntil := passDate
+	// A day pass is good for the whole of its date at the gym: midnight to midnight in India.
+	dayStart, err := utils.IndiaDay(req.PassDate)
+	if err != nil {
+		return nil, apperrors.ErrValidation("pass_date must be in YYYY-MM-DD format")
+	}
+	validFrom := dayStart
+	validUntil := dayStart.Add(24*time.Hour - time.Second)
 	if req.ValidFrom != "" {
 		if t, err := parseDateFlexible(req.ValidFrom); err == nil {
 			validFrom = t
@@ -113,6 +121,9 @@ func (s *dayPassService) Create(req CreateDayPassRequest, createdByID uint) (*mo
 		Status:      models.DayPassStatusActive,
 		Notes:       req.Notes,
 		CreatedByID: &createdByID,
+
+		PaymentMethod: req.PaymentMethod,
+		Purpose:       req.Purpose,
 	}
 
 	if err := s.repo.Create(p); err != nil {
@@ -157,11 +168,11 @@ func (s *dayPassService) Update(id uint, req UpdateDayPassRequest) (*models.DayP
 	if req.GuestName != "" {
 		p.GuestName = req.GuestName
 	}
-	if req.GuestEmail != "" {
-		p.GuestEmail = req.GuestEmail
+	if req.GuestEmail != nil {
+		p.GuestEmail = *req.GuestEmail
 	}
-	if req.GuestPhone != "" {
-		p.GuestPhone = req.GuestPhone
+	if req.GuestPhone != nil {
+		p.GuestPhone = *req.GuestPhone
 	}
 	if req.Price != nil {
 		if *req.Price < 0 {
@@ -169,8 +180,8 @@ func (s *dayPassService) Update(id uint, req UpdateDayPassRequest) (*models.DayP
 		}
 		p.Price = *req.Price
 	}
-	if req.Notes != "" {
-		p.Notes = req.Notes
+	if req.Notes != nil {
+		p.Notes = *req.Notes
 	}
 
 	if err := s.repo.Update(p); err != nil {

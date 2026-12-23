@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"gorm.io/gorm"
 
@@ -20,7 +21,7 @@ type MemberRepository interface {
 	UpdateStatus(memberID uint, status string) error
 	UpdateCurrentSubscription(memberID uint, planID, subID *uint) error
 	NextMemberCode(facilityID uint) (string, error)
-	FindMembersWithBirthdayToday() ([]*models.Member, error)
+	FindMembersWithBirthdayOn(date time.Time) ([]*models.Member, error)
 	FindAllActive() ([]*models.Member, error)
 	FindActiveWithNoActiveSub() ([]*models.Member, error)
 	AssignTrainer(memberID uint, trainerID *uint) error
@@ -170,12 +171,11 @@ func (r *memberRepository) NextMemberCode(facilityID uint) (string, error) {
 	return fmt.Sprintf("SF-%d", maxNum+1), nil
 }
 
-// FindMembersWithBirthdayToday returns active members whose date_of_birth
-// month and day match today's date (year-agnostic).
-func (r *memberRepository) FindMembersWithBirthdayToday() ([]*models.Member, error) {
-	now := utils.TodayUTC()
-	month := now.Month()
-	day := now.Day()
+// FindMembersWithBirthdayOn returns active members whose date_of_birth month and
+// day match the given date (year-agnostic).
+func (r *memberRepository) FindMembersWithBirthdayOn(date time.Time) ([]*models.Member, error) {
+	month := date.Month()
+	day := date.Day()
 
 	var members []*models.Member
 	err := r.db.

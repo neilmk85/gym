@@ -44,7 +44,7 @@ export default function WorkoutLogFormPage() {
       return coachingApi.createWorkoutLog(payload)
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['coaching', 'logs'] })
+      qc.invalidateQueries({ queryKey: ['workout-logs'] })
       toast.success('Workout logged')
       navigate('/coaching/logs')
     },

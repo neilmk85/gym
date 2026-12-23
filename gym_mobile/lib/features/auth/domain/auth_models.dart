@@ -1,3 +1,7 @@
+import 'package:intl/intl.dart';
+
+// What GET /me sends: see Me() in gym-backend/internal/handlers/member_portal_handler.go.
+
 class AuthUser {
   final int id;
   final String firstName;
@@ -21,16 +25,24 @@ class AuthUser {
 
   String get fullName => '$firstName $lastName'.trim();
 
-  factory AuthUser.fromJson(Map<String, dynamic> j) => AuthUser(
-    id:         j['id'] as int,
-    firstName:  j['first_name'] as String? ?? '',
-    lastName:   j['last_name'] as String? ?? '',
-    phone:      j['phone'] as String? ?? '',
-    email:      j['email'] as String?,
-    photoUrl:   j['profile_photo_url'] as String?,
-    memberCode: j['member_code'] as String? ?? '',
-    status:     j['membership_status'] as String? ?? j['status'] as String? ?? 'active',
-  );
+  factory AuthUser.fromJson(Map<String, dynamic> j) {
+    // One "name" field. Some stored names have stray spaces, which would break
+    // the initials on the avatar.
+    final words = (j['name'] as String? ?? '')
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .toList();
+    return AuthUser(
+      id:         j['id'] as int,
+      firstName:  words.isEmpty ? '' : words.first,
+      lastName:   words.skip(1).join(' '),
+      phone:      j['phone'] as String? ?? '',
+      email:      j['email'] as String?,
+      photoUrl:   j['photo'] as String?,
+      memberCode: j['memberCode'] as String? ?? '',
+      status:     j['membershipStatus'] as String? ?? 'unknown',
+    );
+  }
 }
 
 class MemberProfile {
@@ -44,7 +56,6 @@ class MemberProfile {
   final int? daysLeft;
   final String? photoUrl;
   final AuthUser user;
-  final String? trainerName;
 
   const MemberProfile({
     required this.id,
@@ -57,46 +68,61 @@ class MemberProfile {
     this.endDate,
     this.daysLeft,
     this.photoUrl,
-    this.trainerName,
   });
 
+  bool get hasLapsed => status == 'expired' || (daysLeft ?? 0) < 0;
+
+  String get timeLeftLabel {
+    if (hasLapsed) return 'Expired';
+    final d = daysLeft;
+    if (d == null) return 'No active plan';
+    if (d == 0) return 'Expires today';
+    return d == 1 ? '1 day left' : '$d days left';
+  }
+
+  /// Set when the member should be told to renew.
+  String? get renewalWarning {
+    if (hasLapsed) return 'Your membership has expired. Contact gym to renew.';
+    final d = daysLeft;
+    if (d == null || d > 7) return null;
+    final when = d == 0 ? 'today' : d == 1 ? 'tomorrow' : 'in $d days';
+    return 'Your membership expires $when. Contact gym to renew.';
+  }
+
   factory MemberProfile.fromJson(Map<String, dynamic> j) {
-    final sub  = j['current_subscription'] as Map<String, dynamic>?;
-    final plan = sub?['plan'] as Map<String, dynamic>?;
+    final sub  = j['subscription'] as Map<String, dynamic>?;
+    final end  = _day(sub?['endDate']);
+    final plan = sub?['planName'] as String? ?? '';
 
-    final endDateStr = sub?['end_date'] as String?;
-    int? daysLeft;
-    if (endDateStr != null) {
-      final dt = DateTime.tryParse(endDateStr)?.toLocal();
-      if (dt != null) {
-        final todayMidnight = DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
-        final endMidnight = DateTime(dt.year, dt.month, dt.day);
-        daysLeft = endMidnight.difference(todayMidnight).inDays;
-      }
-    }
-
-    // Trainer name from subscription or top-level
-    final trainer = j['trainer'] as Map<String, dynamic>?;
-    final trainerUser = trainer?['user'] as Map<String, dynamic>?;
-    String? trainerName;
-    if (trainerUser != null) {
-      final fn = trainerUser['first_name'] as String? ?? '';
-      final ln = trainerUser['last_name'] as String? ?? '';
-      trainerName = '$fn $ln'.trim().isEmpty ? null : '$fn $ln'.trim();
-    }
+    // Counted here from the end date: the server's daysLeft rounds down and
+    // never goes below zero, so a lapsed member would read "expires today".
+    final now = DateTime.now();
+    final daysLeft = end == null
+        ? null
+        : DateTime.utc(end.year, end.month, end.day)
+            .difference(DateTime.utc(now.year, now.month, now.day))
+            .inDays;
 
     return MemberProfile(
-      id:          j['id'] as int,
-      memberCode:  j['member_code'] as String? ?? '',
-      status:      j['membership_status'] as String? ?? j['status'] as String? ?? 'active',
-      user:        AuthUser.fromJson(j),
-      planName:    plan?['name'] as String?,
-      planType:    plan?['type'] as String?,
-      startDate:   sub?['start_date'] as String?,
-      endDate:     endDateStr,
-      daysLeft:    daysLeft,
-      photoUrl:    j['profile_photo_url'] as String?,
-      trainerName: trainerName,
+      id:         j['id'] as int,
+      memberCode: j['memberCode'] as String? ?? '',
+      status:     j['membershipStatus'] as String? ?? 'unknown',
+      user:       AuthUser.fromJson(j),
+      planName:   plan.isEmpty ? null : plan,
+      startDate:  _day(sub?['startDate'])?.toIso8601String(),
+      endDate:    end?.toIso8601String(),
+      daysLeft:   daysLeft,
+      photoUrl:   j['photo'] as String?,
     );
+  }
+
+  // Dates arrive written out, as "02 Jan 2006".
+  static DateTime? _day(Object? text) {
+    if (text is! String) return null;
+    try {
+      return DateFormat('dd MMM yyyy').parse(text);
+    } on FormatException {
+      return null;
+    }
   }
 }

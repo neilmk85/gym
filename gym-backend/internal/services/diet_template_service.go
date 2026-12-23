@@ -29,12 +29,12 @@ type CreateDietTemplateRequest struct {
 type UpdateDietTemplateRequest struct {
 	Name          string   `json:"name"`
 	Category      string   `json:"category"`
-	Description   string   `json:"description"`
+	Description   *string  `json:"description"`
 	TotalCalories *int     `json:"total_calories"`
 	ProteinG      *float64 `json:"protein_g"`
 	CarbsG        *float64 `json:"carbs_g"`
 	FatG          *float64 `json:"fat_g"`
-	MealPlan      string   `json:"meal_plan"`
+	MealPlan      *string  `json:"meal_plan"`
 	MealSections  string   `json:"meal_sections"`
 	Tags          []string `json:"tags"`
 	IsActive      *bool    `json:"is_active"`
@@ -124,8 +124,8 @@ func (s *dietTemplateService) Update(id uint, req UpdateDietTemplateRequest) (*m
 	if req.Category != "" {
 		t.Category = req.Category
 	}
-	if req.Description != "" {
-		t.Description = req.Description
+	if req.Description != nil {
+		t.Description = *req.Description
 	}
 	if req.TotalCalories != nil {
 		t.TotalCalories = *req.TotalCalories
@@ -139,8 +139,8 @@ func (s *dietTemplateService) Update(id uint, req UpdateDietTemplateRequest) (*m
 	if req.FatG != nil {
 		t.FatG = *req.FatG
 	}
-	if req.MealPlan != "" {
-		t.MealPlan = req.MealPlan
+	if req.MealPlan != nil {
+		t.MealPlan = *req.MealPlan
 	}
 	if req.MealSections != "" {
 		t.MealSections = req.MealSections

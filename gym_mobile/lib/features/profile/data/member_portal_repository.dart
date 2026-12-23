@@ -2,53 +2,45 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/api/api_client.dart';
 
+// Paths and field names here are the member portal's, served by
+// gym-backend/internal/handlers/member_portal_handler.go.
+
+// The server sends moments in UTC; the screens show the phone's own time.
+String _localTime(Object? text) =>
+    text is String ? DateTime.parse(text).toLocal().toIso8601String() : '';
+
+String? _filled(Object? text) =>
+    text is String && text.trim().isNotEmpty ? text.trim() : null;
+
 // ── Diet Plan ─────────────────────────────────────────────────────────────────
-class DietItem {
-  final String foodName;
-  final String? quantity;
-  final int? calories;
-  const DietItem({required this.foodName, this.quantity, this.calories});
-  factory DietItem.fromJson(Map<String, dynamic> j) {
-    final food = j['food'] as Map? ?? {};
-    return DietItem(
-      foodName: food['name'] as String? ?? j['name'] as String? ?? j['food_name'] as String? ?? '',
-      quantity: j['quantity']?.toString(),
-      calories: (j['calories'] as num?)?.toInt() ?? (food['calories_per_100g'] as num?)?.toInt(),
-    );
-  }
-}
-
-class DietMeal {
-  final String mealName;
-  final String? timeSuggestion;
-  final List<DietItem> items;
-  const DietMeal({required this.mealName, this.timeSuggestion, required this.items});
-  factory DietMeal.fromJson(Map<String, dynamic> j) {
-    final foodList = j['foods'] as List? ?? j['items'] as List? ?? [];
-    return DietMeal(
-      mealName: j['meal_type'] as String? ?? j['meal_name'] as String? ?? 'Meal',
-      timeSuggestion: j['time_suggestion'] as String?,
-      items: foodList.map((f) => DietItem.fromJson(f as Map<String, dynamic>)).toList(),
-    );
-  }
-}
-
+// The trainer writes the plan as free text.
 class DietPlan {
   final int id;
   final String title;
   final String? trainerName;
-  final List<DietMeal> meals;
-  const DietPlan({required this.id, required this.title, this.trainerName, required this.meals});
+  final int calories;
+  final double proteinG;
+  final double carbsG;
+  final double fatG;
+  final String details;
+  final String? notes;
+  const DietPlan({required this.id, required this.title, this.trainerName,
+      this.calories = 0, this.proteinG = 0, this.carbsG = 0, this.fatG = 0,
+      required this.details, this.notes});
   factory DietPlan.fromJson(Map<String, dynamic> j) {
-    final trainer = j['trainer'] as Map? ?? {};
-    final trainerUser = trainer['user'] as Map? ?? {};
-    final trainerName = '${trainerUser['first_name'] ?? ''} ${trainerUser['last_name'] ?? ''}'.trim();
-    final mealList = j['meals'] as List? ?? j['diet_meals'] as List? ?? [];
+    final t = j['template'] as Map<String, dynamic>? ?? const {};
     return DietPlan(
-      id: j['id'] as int? ?? 0,
-      title: j['title'] as String? ?? j['name'] as String? ?? 'My Diet Plan',
-      trainerName: trainerName.isEmpty ? null : trainerName,
-      meals: mealList.map((m) => DietMeal.fromJson(m as Map<String, dynamic>)).toList(),
+      id:          j['id'] as int,
+      title:       _filled(j['title']) ?? 'My Diet Plan',
+      trainerName: _filled(j['trainer_name']),
+      calories:    (t['total_calories'] as num?)?.toInt() ?? 0,
+      proteinG:    (t['protein_g'] as num?)?.toDouble() ?? 0,
+      carbsG:      (t['carbs_g'] as num?)?.toDouble() ?? 0,
+      fatG:        (t['fat_g'] as num?)?.toDouble() ?? 0,
+      details: [_filled(j['description']), _filled(t['meal_plan'])]
+          .whereType<String>()
+          .join('\n\n'),
+      notes:       _filled(j['notes']),
     );
   }
 }
@@ -63,19 +55,14 @@ class PTSession {
   final String? notes;
   const PTSession({required this.id, required this.sessionDate, this.trainerName,
       this.durationMinutes, required this.status, this.notes});
-  factory PTSession.fromJson(Map<String, dynamic> j) {
-    final trainer = j['trainer'] as Map? ?? {};
-    final trainerUser = trainer['user'] as Map? ?? {};
-    final tn = '${trainerUser['first_name'] ?? ''} ${trainerUser['last_name'] ?? ''}'.trim();
-    return PTSession(
-      id: j['id'] as int? ?? 0,
-      sessionDate: j['session_date'] as String? ?? j['scheduled_at'] as String? ?? '',
-      trainerName: tn.isEmpty ? null : tn,
-      durationMinutes: (j['duration_minutes'] as num?)?.toInt(),
-      status: j['status'] as String? ?? 'scheduled',
-      notes: j['notes'] as String?,
-    );
-  }
+  factory PTSession.fromJson(Map<String, dynamic> j) => PTSession(
+    id:              j['id'] as int,
+    sessionDate:     _localTime(j['scheduled_at']),
+    trainerName:     _filled(j['trainer_name']),
+    durationMinutes: (j['duration_minutes'] as num?)?.toInt(),
+    status:          j['status'] as String? ?? 'scheduled',
+    notes:           j['notes'] as String?,
+  );
 }
 
 // ── Body Measurements ─────────────────────────────────────────────────────────
@@ -140,20 +127,15 @@ class TrainerFeedbackItem {
   final String feedbackDate;
   const TrainerFeedbackItem({required this.id, this.trainerName, required this.feedback,
       this.rating, this.goals, this.recommendations, required this.feedbackDate});
-  factory TrainerFeedbackItem.fromJson(Map<String, dynamic> j) {
-    final trainer = j['trainer'] as Map? ?? {};
-    final trainerUser = trainer['user'] as Map? ?? {};
-    final tn = '${trainerUser['first_name'] ?? ''} ${trainerUser['last_name'] ?? ''}'.trim();
-    return TrainerFeedbackItem(
-      id:              j['id'] as int? ?? 0,
-      trainerName:     tn.isEmpty ? null : tn,
-      feedback:        j['feedback'] as String? ?? '',
-      rating:          j['rating'] as String?,
-      goals:           j['goals'] as String?,
-      recommendations: j['recommendations'] as String?,
-      feedbackDate:    j['feedback_date'] as String? ?? j['created_at'] as String? ?? '',
-    );
-  }
+  factory TrainerFeedbackItem.fromJson(Map<String, dynamic> j) => TrainerFeedbackItem(
+    id:              j['id'] as int,
+    trainerName:     _filled(j['trainer_name']),
+    feedback:        j['feedback'] as String? ?? '',
+    rating:          j['rating'] as String?,
+    goals:           j['goals'] as String?,
+    recommendations: j['recommendations'] as String?,
+    feedbackDate:    j['feedback_date'] as String? ?? '',
+  );
 }
 
 // ── Attendance ────────────────────────────────────────────────────────────────
@@ -164,10 +146,8 @@ class PortalAttendance {
   const PortalAttendance({required this.date, required this.checkInTime});
 
   factory PortalAttendance.fromJson(Map<String, dynamic> j) {
-    final checkIn = j['check_in_time'] as String? ?? j['created_at'] as String? ?? '';
-    String date = j['date'] as String? ?? '';
-    if (date.isEmpty && checkIn.length >= 10) date = checkIn.substring(0, 10);
-    return PortalAttendance(date: date, checkInTime: checkIn);
+    final checkIn = _localTime(j['check_in']);
+    return PortalAttendance(date: checkIn.substring(0, 10), checkInTime: checkIn);
   }
 }
 
@@ -189,14 +169,22 @@ class PortalPayment {
     required this.status,
   });
 
-  factory PortalPayment.fromJson(Map<String, dynamic> j) => PortalPayment(
-    id:            j['id'] as int? ?? 0,
-    amount:        (j['amount'] as num? ?? 0).toDouble(),
-    paymentDate:   j['payment_date'] as String? ?? j['created_at'] as String? ?? '',
-    planName:      j['plan_name'] as String? ?? '',
-    paymentMethod: j['payment_method'] as String? ?? '',
-    status:        j['status'] as String? ?? 'completed',
-  );
+  static const _methods = {
+    'cash': 'Cash', 'upi': 'UPI', 'card': 'Card',
+    'bank_transfer': 'Bank transfer', 'razorpay': 'Razorpay', 'other': 'Other',
+  };
+
+  factory PortalPayment.fromJson(Map<String, dynamic> j) {
+    final method = j['payment_method'] as String? ?? '';
+    return PortalPayment(
+      id:            j['id'] as int,
+      amount:        (j['amount'] as num).toDouble(),
+      paymentDate:   _localTime(j['paid_at']),
+      planName:      '', // not sent; the screens say "Membership Payment"
+      paymentMethod: _methods[method] ?? method,
+      status:        j['status'] as String? ?? 'completed',
+    );
+  }
 }
 
 // ── Stats ─────────────────────────────────────────────────────────────────────
@@ -220,31 +208,19 @@ class MemberPortalRepository {
   final Dio _dio;
 
   Future<List<PortalAttendance>> getAttendance() async {
-    try {
-      final res = await _dio.get('/attendance');
-      final body = res.data as Map? ?? {};
-      final data = body['data'] as Map? ?? body;
-      final list = data['attendance'] as List? ??
-          data['records'] as List? ??
-          (body['data'] is List ? body['data'] as List : []);
-      return list.map((r) => PortalAttendance.fromJson(r as Map<String, dynamic>)).toList();
-    } catch (_) {
-      return [];
-    }
+    final res = await _dio.get('/attendance');
+    final records = unwrap(res)['records'] as List? ?? [];
+    return records
+        .map((r) => PortalAttendance.fromJson(r as Map<String, dynamic>))
+        .toList();
   }
 
   Future<List<PortalPayment>> getPayments() async {
-    try {
-      final res = await _dio.get('/payments');
-      final body = res.data as Map? ?? {};
-      final data = body['data'] as Map? ?? body;
-      final list = data['payments'] as List? ??
-          data['records'] as List? ??
-          (body['data'] is List ? body['data'] as List : []);
-      return list.map((p) => PortalPayment.fromJson(p as Map<String, dynamic>)).toList();
-    } catch (_) {
-      return [];
-    }
+    final res = await _dio.get('/payments');
+    final payments = unwrap(res)['payments'] as List? ?? [];
+    return payments
+        .map((p) => PortalPayment.fromJson(p as Map<String, dynamic>))
+        .toList();
   }
 
   Future<MemberStats> getStats() async {
@@ -277,56 +253,24 @@ class MemberPortalRepository {
   }
 
   Future<DietPlan?> getDietPlan() async {
-    try {
-      final res = await _dio.get('/diet-plan');
-      final body = res.data as Map? ?? {};
-      final data = body['data'] as Map? ?? body;
-      final plan = data['plan'] as Map? ?? data['diet_plan'] as Map? ??
-          data['assignment'] as Map? ?? (data.containsKey('id') ? data : null);
-      if (plan == null || plan.isEmpty) return null;
-      return DietPlan.fromJson(Map<String, dynamic>.from(plan));
-    } catch (_) {
-      return null;
-    }
+    final res = await _dio.get('/diet-plan');
+    final plan = unwrap(res)['data'] as Map<String, dynamic>?;
+    return plan == null ? null : DietPlan.fromJson(plan);
   }
 
   Future<List<PTSession>> getPTSessions() async {
-    try {
-      final res = await _dio.get('/pt-sessions');
-      final body = res.data as Map? ?? {};
-      final data = body['data'] as Map? ?? body;
-      final list = data['sessions'] as List? ?? data['pt_sessions'] as List? ??
-          (body['data'] is List ? body['data'] as List : []);
-      return list.map((s) => PTSession.fromJson(s as Map<String, dynamic>)).toList();
-    } catch (_) {
-      return [];
-    }
+    final res = await _dio.get('/pt-sessions');
+    return rowsOf(res).map(PTSession.fromJson).toList();
   }
 
   Future<List<BodyMeasurement>> getMeasurements() async {
-    try {
-      final res = await _dio.get('/measurements');
-      final body = res.data as Map? ?? {};
-      final data = body['data'] as Map? ?? body;
-      final list = data['measurements'] as List? ?? data['records'] as List? ??
-          (body['data'] is List ? body['data'] as List : []);
-      return list.map((m) => BodyMeasurement.fromJson(m as Map<String, dynamic>)).toList();
-    } catch (_) {
-      return [];
-    }
+    final res = await _dio.get('/measurements');
+    return rowsOf(res).map(BodyMeasurement.fromJson).toList();
   }
 
   Future<List<PortalNotification>> getNotifications() async {
-    try {
-      final res = await _dio.get('/notifications');
-      final body = res.data as Map? ?? {};
-      final data = body['data'] as Map? ?? body;
-      final list = data['notifications'] as List? ?? data['items'] as List? ??
-          (body['data'] is List ? body['data'] as List : []);
-      return list.map((n) => PortalNotification.fromJson(n as Map<String, dynamic>)).toList();
-    } catch (_) {
-      return [];
-    }
+    final res = await _dio.get('/notifications');
+    return rowsOf(res).map(PortalNotification.fromJson).toList();
   }
 
   Future<bool> markNotificationRead(int id) async {
@@ -339,16 +283,8 @@ class MemberPortalRepository {
   }
 
   Future<List<TrainerFeedbackItem>> getTrainerFeedback() async {
-    try {
-      final res = await _dio.get('/trainer-feedback');
-      final body = res.data as Map? ?? {};
-      final data = body['data'] as Map? ?? body;
-      final list = data['feedback'] as List? ?? data['items'] as List? ??
-          (body['data'] is List ? body['data'] as List : []);
-      return list.map((f) => TrainerFeedbackItem.fromJson(f as Map<String, dynamic>)).toList();
-    } catch (_) {
-      return [];
-    }
+    final res = await _dio.get('/trainer-feedback');
+    return rowsOf(res).map(TrainerFeedbackItem.fromJson).toList();
   }
 }
 

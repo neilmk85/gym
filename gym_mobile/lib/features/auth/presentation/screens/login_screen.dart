@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
+import '../../../../core/api/api_client.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../providers/auth_provider.dart';
 
@@ -102,10 +104,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   String _parseError(dynamic e) {
-    final s = e.toString();
-    if (s.contains('Invalid OTP') || s.contains('invalid')) return 'Invalid or expired OTP';
-    if (s.contains('not found') || s.contains('No member')) return 'Phone number not registered';
-    if (s.contains('SocketException') || s.contains('connection')) return 'No internet connection';
+    if (e is DioException) {
+      if (e.response == null) return 'No internet connection';
+      // 401 means the number isn't a member's: say the same as for a wrong code.
+      if (e.response?.statusCode == 401) return 'Invalid or expired OTP';
+      final reason = refusalReason(e);
+      if (reason != null) return '${reason[0].toUpperCase()}${reason.substring(1)}';
+    }
     return 'Something went wrong. Please try again.';
   }
 

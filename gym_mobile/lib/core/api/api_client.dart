@@ -25,6 +25,25 @@ Future<void> clearToken() async {
   try { await _storage.delete(key: _tokenKey); } catch (_) {}
 }
 
+/// What a member route sent, out of its {"success": …, "data": …} envelope.
+Map<String, dynamic> unwrap(Response<dynamic> res) =>
+    res.data['data'] as Map<String, dynamic>;
+
+/// The rows of a list sent as {"data": [...]} inside that envelope.
+List<Map<String, dynamic>> rowsOf(Response<dynamic> res) =>
+    ((unwrap(res)['data'] as List?) ?? []).cast<Map<String, dynamic>>();
+
+/// The server's own words for why it refused a request, if it gave any.
+String? refusalReason(Object error) {
+  if (error is! DioException) return null;
+  final body = error.response?.data;
+  if (body is! Map || body['error'] is! Map) return null;
+  final refusal = body['error'] as Map;
+  // A validation error keeps the useful sentence in "details".
+  final key = refusal['code'] == 'VAL_004' ? 'details' : 'message';
+  return refusal[key] as String?;
+}
+
 Dio buildDio() {
   final dio = Dio(BaseOptions(
     baseUrl: _baseUrl,

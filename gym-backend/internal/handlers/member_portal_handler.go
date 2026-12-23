@@ -20,6 +20,7 @@ import (
 	"gym-backend/internal/repositories"
 	"gym-backend/internal/response"
 	"gym-backend/internal/services"
+	"gym-backend/internal/utils"
 )
 
 type MemberPortalHandler struct {
@@ -30,6 +31,7 @@ type MemberPortalHandler struct {
 	paymentRepo repositories.PaymentRepository
 	otpRepo     repositories.OTPRepository
 	waSvc       services.WhatsAppService
+	bookingSvc  services.BookingService
 	jwtSecret   string
 	logger      *slog.Logger
 }
@@ -42,6 +44,7 @@ func NewMemberPortalHandler(
 	paymentRepo repositories.PaymentRepository,
 	otpRepo repositories.OTPRepository,
 	waSvc services.WhatsAppService,
+	bookingSvc services.BookingService,
 	jwtSecret string,
 	logger *slog.Logger,
 ) *MemberPortalHandler {
@@ -53,6 +56,7 @@ func NewMemberPortalHandler(
 		paymentRepo: paymentRepo,
 		otpRepo:     otpRepo,
 		waSvc:       waSvc,
+		bookingSvc:  bookingSvc,
 		jwtSecret:   jwtSecret,
 		logger:      logger,
 	}
@@ -258,16 +262,19 @@ func (h *MemberPortalHandler) Attendance(w http.ResponseWriter, r *http.Request)
 	}
 
 	since := time.Now().AddDate(0, 0, -90)
-	var records []struct {
+	records := []struct {
 		CheckIn  time.Time  `json:"check_in"`
 		CheckOut *time.Time `json:"check_out"`
-	}
-	h.db.Table("attendances").
-		Select("check_in, check_out").
-		Where("member_id = ? AND check_in >= ?", member.ID, since).
-		Order("check_in DESC").
+	}{}
+	if err := h.db.Table("attendances").
+		Select("check_in_at AS check_in, check_out_at AS check_out").
+		Where("member_id = ? AND check_in_at >= ?", member.ID, since).
+		Order("check_in_at DESC").
 		Limit(200).
-		Scan(&records)
+		Scan(&records).Error; err != nil {
+		response.Error(w, r, err)
+		return
+	}
 
 	response.JSON(w, r, http.StatusOK, map[string]any{"records": records})
 }
@@ -415,6 +422,7 @@ func (h *MemberPortalHandler) PTSessions(w http.ResponseWriter, r *http.Request)
 	type row struct {
 		ID              uint      `json:"id"`
 		SessionDate     string    `json:"session_date"`
+		ScheduledAt     time.Time `json:"scheduled_at"`
 		TrainerName     string    `json:"trainer_name"`
 		DurationMinutes int       `json:"duration_minutes"`
 		Status          string    `json:"status"`
@@ -426,6 +434,7 @@ func (h *MemberPortalHandler) PTSessions(w http.ResponseWriter, r *http.Request)
 		out = append(out, row{
 			ID:              s.ID,
 			SessionDate:     s.ScheduledAt.Format("2006-01-02"),
+			ScheduledAt:     s.ScheduledAt,
 			TrainerName:     h.trainerName(s.TrainerID),
 			DurationMinutes: s.DurationMinutes,
 			Status:          s.Status,
@@ -435,8 +444,9 @@ func (h *MemberPortalHandler) PTSessions(w http.ResponseWriter, r *http.Request)
 	response.JSON(w, r, http.StatusOK, map[string]any{"data": out})
 }
 
-// Classes returns upcoming group classes with booking status for this member.
-// GET /api/v1/member-portal/classes
+// Classes returns upcoming group classes with booking status for this member:
+// the ones on a given day at the gym, or else the next 20.
+// GET /api/v1/member-portal/classes?date=YYYY-MM-DD
 func (h *MemberPortalHandler) Classes(w http.ResponseWriter, r *http.Request) {
 	member, err := h.portalMember(r)
 	if err != nil {
@@ -444,24 +454,36 @@ func (h *MemberPortalHandler) Classes(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	from := time.Now()
+	query := h.db.Where("status IN ('scheduled','ongoing') AND is_active = true")
+	if date := r.URL.Query().Get("date"); date != "" {
+		day, err := utils.IndiaDay(date)
+		if err != nil {
+			response.Error(w, r, apperrors.ErrValidation("invalid date; use YYYY-MM-DD"))
+			return
+		}
+		if day.After(from) {
+			from = day
+		}
+		query = query.Where("start_time >= ? AND start_time < ?", from, day.AddDate(0, 0, 1))
+	} else {
+		query = query.Where("start_time >= ?", from).Limit(20)
+	}
 	var classes []models.Class
-	h.db.Where("start_time >= ? AND status IN ('scheduled','ongoing') AND is_active = true", time.Now()).
-		Order("start_time ASC").
-		Limit(20).
-		Find(&classes)
+	query.Order("start_time ASC").Find(&classes)
 
 	// Collect class IDs this member has confirmed/waitlisted bookings for
 	classIDs := make([]uint, 0, len(classes))
 	for _, c := range classes {
 		classIDs = append(classIDs, c.ID)
 	}
-	bookedSet := map[uint]bool{}
+	mine := map[uint]models.ClassBooking{}
 	if len(classIDs) > 0 {
 		var bookings []models.ClassBooking
 		h.db.Where("member_id = ? AND class_id IN ? AND status IN ('confirmed','waitlisted')", member.ID, classIDs).
 			Find(&bookings)
 		for _, b := range bookings {
-			bookedSet[b.ClassID] = true
+			mine[b.ClassID] = b
 		}
 	}
 
@@ -476,6 +498,8 @@ func (h *MemberPortalHandler) Classes(w http.ResponseWriter, r *http.Request) {
 		BookedCount     int       `json:"booked_count"`
 		SlotsLeft       int       `json:"slots_left"`
 		IsBooked        bool      `json:"is_booked"`
+		BookingID       uint      `json:"booking_id,omitempty"`
+		BookingStatus   string    `json:"booking_status,omitempty"`
 	}
 
 	out := make([]row, 0, len(classes))
@@ -488,6 +512,7 @@ func (h *MemberPortalHandler) Classes(w http.ResponseWriter, r *http.Request) {
 		if slots < 0 {
 			slots = 0
 		}
+		booking, booked := mine[c.ID]
 		out = append(out, row{
 			ID:              c.ID,
 			Name:            c.Name,
@@ -498,13 +523,16 @@ func (h *MemberPortalHandler) Classes(w http.ResponseWriter, r *http.Request) {
 			Capacity:        c.MaxCapacity,
 			BookedCount:     c.CurrentEnrollment,
 			SlotsLeft:       slots,
-			IsBooked:        bookedSet[c.ID],
+			IsBooked:        booked,
+			BookingID:       booking.ID,
+			BookingStatus:   booking.Status,
 		})
 	}
 	response.JSON(w, r, http.StatusOK, map[string]any{"data": out})
 }
 
-// BookClass books (or waitlists) a class for this member.
+// BookClass books (or waitlists) a class for this member, under the same rules
+// as a booking made at the front desk.
 // POST /api/v1/member-portal/classes/{id}/book
 func (h *MemberPortalHandler) BookClass(w http.ResponseWriter, r *http.Request) {
 	member, err := h.portalMember(r)
@@ -519,61 +547,22 @@ func (h *MemberPortalHandler) BookClass(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	var class models.Class
-	if h.db.First(&class, classID).Error != nil {
-		response.Error(w, r, apperrors.ErrValidation("class not found"))
-		return
-	}
-	if class.Status == models.ClassStatusCancelled || class.Status == models.ClassStatusCompleted {
-		response.Error(w, r, apperrors.ErrValidation("class is not available for booking"))
-		return
-	}
-
-	// Check already booked
-	var existing models.ClassBooking
-	res := h.db.Where("class_id = ? AND member_id = ? AND status IN ('confirmed','waitlisted')", classID, member.ID).First(&existing)
-	if res.Error == nil {
-		response.Error(w, r, apperrors.ErrValidation("already booked for this class"))
-		return
-	}
-
-	status := models.BookingStatusConfirmed
-	var waitlistPos *int
-	if class.CurrentEnrollment >= class.MaxCapacity {
-		status = models.BookingStatusWaitlisted
-		pos := class.WaitlistCount + 1
-		waitlistPos = &pos
-	}
-
-	now := time.Now()
-	booking := models.ClassBooking{
-		ClassID:          uint(classID),
-		MemberID:         &member.ID,
-		Status:           status,
-		WaitlistPosition: waitlistPos,
-		BookedAt:         now,
-	}
-	if err := h.db.Create(&booking).Error; err != nil {
+	booking, err := h.bookingSvc.Book(services.BookClassRequest{ClassID: uint(classID), MemberID: member.ID}, member.UserID)
+	if err != nil {
 		response.Error(w, r, err)
 		return
-	}
-
-	// Update class counters
-	if status == models.BookingStatusConfirmed {
-		h.db.Model(&class).UpdateColumn("current_enrollment", gorm.Expr("current_enrollment + 1"))
-	} else {
-		h.db.Model(&class).UpdateColumn("waitlist_count", gorm.Expr("waitlist_count + 1"))
 	}
 
 	response.JSON(w, r, http.StatusCreated, map[string]any{
 		"data": map[string]any{
 			"booking_id": booking.ID,
-			"status":     status,
+			"status":     booking.Status,
 		},
 	})
 }
 
-// CancelBooking cancels a class booking.
+// CancelBooking cancels one of this member's bookings; a freed seat goes to the
+// first person waiting.
 // DELETE /api/v1/member-portal/bookings/{id}
 func (h *MemberPortalHandler) CancelBooking(w http.ResponseWriter, r *http.Request) {
 	member, err := h.portalMember(r)
@@ -593,24 +582,11 @@ func (h *MemberPortalHandler) CancelBooking(w http.ResponseWriter, r *http.Reque
 		response.Error(w, r, apperrors.ErrValidation("booking not found"))
 		return
 	}
-	if booking.Status == models.BookingStatusCancelled {
-		response.Error(w, r, apperrors.ErrValidation("booking already cancelled"))
+
+	req := services.CancelBookingRequest{Reason: "Cancelled by the member"}
+	if _, err := h.bookingSvc.CancelBooking(booking.ID, req, member.UserID); err != nil {
+		response.Error(w, r, err)
 		return
-	}
-
-	now := time.Now()
-	h.db.Model(&booking).Updates(map[string]any{
-		"status":       models.BookingStatusCancelled,
-		"cancelled_at": now,
-	})
-
-	// Decrement class counter
-	if booking.Status == models.BookingStatusConfirmed {
-		h.db.Model(&models.Class{}).Where("id = ?", booking.ClassID).
-			UpdateColumn("current_enrollment", gorm.Expr("current_enrollment - 1"))
-	} else if booking.Status == models.BookingStatusWaitlisted {
-		h.db.Model(&models.Class{}).Where("id = ?", booking.ClassID).
-			UpdateColumn("waitlist_count", gorm.Expr("waitlist_count - 1"))
 	}
 
 	response.JSON(w, r, http.StatusOK, map[string]any{"message": "booking cancelled"})

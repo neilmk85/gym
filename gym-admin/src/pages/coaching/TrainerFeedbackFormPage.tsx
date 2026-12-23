@@ -39,7 +39,7 @@ export default function TrainerFeedbackFormPage() {
   const mutation = useMutation({
     mutationFn: (data: FormValues) => coachingApi.createTrainerFeedback(data),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['coaching', 'feedback'] })
+      qc.invalidateQueries({ queryKey: ['trainer-feedback'] })
       toast.success('Feedback submitted')
       navigate('/coaching/feedback')
     },

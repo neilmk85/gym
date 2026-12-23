@@ -14,7 +14,6 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select'
 import { enquiriesApi } from '@/api/enquiries.api'
 import { crmApi } from '@/api/crm.api'
-import { QUERY_KEYS } from '@/lib/constants'
 
 // ─── Schema ───────────────────────────────────────────────────────────────────
 
@@ -128,7 +127,7 @@ export default function EnquiryFormPage() {
   const isEdit = Boolean(id)
 
   const { data, isLoading } = useQuery({
-    queryKey: [QUERY_KEYS.enquiries, id],
+    queryKey: ['enquiries', Number(id)],
     queryFn: () => enquiriesApi.getById(Number(id)),
     enabled: isEdit,
   })
@@ -196,7 +195,7 @@ export default function EnquiryFormPage() {
       return result
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: [QUERY_KEYS.enquiries] })
+      qc.invalidateQueries({ queryKey: ['enquiries'] })
       toast.success(isEdit ? 'Enquiry updated' : 'Enquiry created')
       navigate('/enquiries')
     },

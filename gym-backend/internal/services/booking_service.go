@@ -105,9 +105,8 @@ func (s *bookingService) Book(req BookClassRequest, actorID uint) (*models.Class
 		if dp.Status != models.DayPassStatusActive {
 			return nil, apperrors.New(http.StatusConflict, "BKG_014", "Day pass is not active", "")
 		}
-		passDay := dp.PassDate.Truncate(24 * time.Hour)
-		classDay := class.StartTime.Truncate(24 * time.Hour)
-		if !passDay.Equal(classDay) {
+		// Compare the day at the gym: an early class is still the previous day in UTC.
+		if utils.InIndia(class.StartTime).Format("2006-01-02") != dp.PassDate.Format("2006-01-02") {
 			return nil, apperrors.New(http.StatusConflict, "BKG_015", "Day pass date does not match the class date", "")
 		}
 		booking.DayPassID = req.DayPassID

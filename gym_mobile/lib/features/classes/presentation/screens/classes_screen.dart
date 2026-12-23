@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import '../../../../core/api/api_client.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../data/classes_repository.dart';
 
 class ClassesScreen extends ConsumerStatefulWidget {
@@ -41,8 +41,6 @@ class _ClassesScreenState extends ConsumerState<ClassesScreen>
 
   @override
   Widget build(BuildContext context) {
-    final memberId = ref.watch(memberProfileProvider).valueOrNull?.id ?? 0;
-
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
@@ -153,11 +151,8 @@ class _ClassesScreenState extends ConsumerState<ClassesScreen>
               child: TabBarView(
                 controller: _tabController,
                 children: [
-                  _AllClassesTab(
-                    dateStr:  _selectedDateStr,
-                    memberId: memberId,
-                  ),
-                  _MyBookingsTab(memberId: memberId),
+                  _AllClassesTab(dateStr: _selectedDateStr),
+                  const _MyBookingsTab(),
                 ],
               ),
             ),
@@ -170,28 +165,77 @@ class _ClassesScreenState extends ConsumerState<ClassesScreen>
 
 // ── All Classes tab ───────────────────────────────────────────────────────────
 class _AllClassesTab extends ConsumerWidget {
-  const _AllClassesTab({required this.dateStr, required this.memberId});
+  const _AllClassesTab({required this.dateStr});
   final String dateStr;
-  final int memberId;
+
+  void _say(BuildContext context, String message) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  // Seats and bookings may have changed, whether or not the request worked.
+  void _reload(BuildContext context, WidgetRef ref) {
+    if (!context.mounted) return;
+    ref.invalidate(classesProvider(dateStr));
+    ref.invalidate(myBookingsProvider);
+  }
+
+  Future<void> _book(BuildContext context, WidgetRef ref, GymClass c) async {
+    try {
+      final status = await ref.read(classesRepoProvider).bookClass(c.id);
+      if (status == 'waitlisted' && context.mounted) {
+        _say(context, 'The class just filled up. You are on the waitlist.');
+      }
+    } catch (e) {
+      if (context.mounted) {
+        _say(context, refusalReason(e) ?? 'Could not book the class. Please try again.');
+      }
+    }
+    if (context.mounted) _reload(context, ref);
+  }
+
+  Future<void> _cancel(BuildContext context, WidgetRef ref, GymClass c) async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        backgroundColor: AppColors.card,
+        title: Text(c.isWaitlisted ? 'Leave the waitlist?' : 'Cancel this booking?',
+            style: const TextStyle(color: AppColors.textPrimary)),
+        content: Text('${c.name}, ${DateFormat('EEE d MMM, h:mm a').format(c.start)}',
+            style: const TextStyle(color: AppColors.textSecondary)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Keep it', style: TextStyle(color: AppColors.textMuted)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: Text(c.isWaitlisted ? 'Leave' : 'Cancel booking',
+                style: const TextStyle(color: AppColors.error)),
+          ),
+        ],
+      ),
+    );
+    if (sure != true || !context.mounted) return;
+    try {
+      await ref.read(classesRepoProvider).cancelBooking(c.myBookingId!);
+    } catch (e) {
+      if (context.mounted) {
+        _say(context, refusalReason(e) ?? 'Could not cancel. Please try again.');
+      }
+    }
+    if (context.mounted) _reload(context, ref);
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final classesAsync  = ref.watch(classesProvider(dateStr));
-    final bookingsAsync = ref.watch(myBookingsProvider(memberId));
+    final classesAsync = ref.watch(classesProvider(dateStr));
 
     return classesAsync.when(
       loading: () => const Center(child: CircularProgressIndicator(color: AppColors.primary)),
       error:   (_, __) => const Center(
           child: Text('Could not load classes', style: TextStyle(color: AppColors.textMuted))),
       data: (classes) {
-        final myBookings = bookingsAsync.valueOrNull ?? [];
-        final bookedMap  = {for (final b in myBookings) b.classId: b.id};
-
-        // Merge booking status into classes
-        for (final c in classes) {
-          c.myBookingId = bookedMap[c.id];
-        }
-
         if (classes.isEmpty) {
           return Center(
             child: Column(
@@ -210,27 +254,10 @@ class _AllClassesTab extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
           itemCount: classes.length,
           itemBuilder: (context, i) => _ClassTile(
+            key: ValueKey(classes[i].id),
             gymClass: classes[i],
-            onBook: () async {
-              final repo = ref.read(classesRepoProvider);
-              final id   = await repo.bookClass(classes[i].id);
-              if (id != null) {
-                ref.invalidate(classesProvider(dateStr));
-                ref.invalidate(myBookingsProvider(memberId));
-              } else if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Could not book class. Please try again.')));
-              }
-            },
-            onCancel: () async {
-              final bookingId = classes[i].myBookingId;
-              if (bookingId == null) return;
-              final ok = await ref.read(classesRepoProvider).cancelBooking(bookingId);
-              if (ok) { // ignore: curly_braces_in_flow_control_structures
-                ref.invalidate(classesProvider(dateStr));
-                ref.invalidate(myBookingsProvider(memberId));
-              }
-            },
+            onBook:   () => _book(context, ref, classes[i]),
+            onCancel: () => _cancel(context, ref, classes[i]),
           ),
         );
       },
@@ -240,16 +267,13 @@ class _AllClassesTab extends ConsumerWidget {
 
 // ── My Bookings tab ───────────────────────────────────────────────────────────
 class _MyBookingsTab extends ConsumerWidget {
-  const _MyBookingsTab({required this.memberId});
-  final int memberId;
+  const _MyBookingsTab();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
-    final repoAsync = ref.watch(FutureProvider.autoDispose((r) =>
-        r.read(classesRepoProvider).getMyBookings(memberId, fromDate: today)));
+    final bookingsAsync = ref.watch(myBookingsProvider);
 
-    return repoAsync.when(
+    return bookingsAsync.when(
       loading: () => const Center(child: CircularProgressIndicator(color: AppColors.primary)),
       error:   (_, __) => const Center(
           child: Text('Could not load bookings', style: TextStyle(color: AppColors.textMuted))),
@@ -282,7 +306,7 @@ class _MyBookingsTab extends ConsumerWidget {
 
 // ── Class tile ────────────────────────────────────────────────────────────────
 class _ClassTile extends StatefulWidget {
-  const _ClassTile({required this.gymClass, required this.onBook, required this.onCancel});
+  const _ClassTile({super.key, required this.gymClass, required this.onBook, required this.onCancel});
   final GymClass gymClass;
   final Future<void> Function() onBook;
   final Future<void> Function() onCancel;
@@ -293,11 +317,6 @@ class _ClassTile extends StatefulWidget {
 
 class _ClassTileState extends State<_ClassTile> {
   bool _loading = false;
-
-  String _fmtTime(String t) {
-    try { return DateFormat('h:mm a').format(DateFormat('HH:mm:ss').parse(t)); }
-    catch (_) { return t; }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -320,11 +339,11 @@ class _ClassTileState extends State<_ClassTile> {
         children: [
           // Time column
           SizedBox(
-            width: 56,
+            width: 64,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(_fmtTime(c.startTime),
+                Text(DateFormat('h:mm a').format(c.start),
                     style: const TextStyle(color: AppColors.textSecondary, fontSize: 12, fontWeight: FontWeight.w600)),
                 Text('${c.durationMinutes}m',
                     style: const TextStyle(color: AppColors.textMuted, fontSize: 11)),
@@ -346,7 +365,7 @@ class _ClassTileState extends State<_ClassTile> {
                         color: AppColors.primary.withOpacity(0.12),
                         borderRadius: BorderRadius.circular(20),
                       ),
-                      child: Text(c.category,
+                      child: Text(c.typeLabel,
                           style: const TextStyle(color: AppColors.primary, fontSize: 10, fontWeight: FontWeight.w600)),
                     ),
                   ],
@@ -389,7 +408,9 @@ class _ClassTileState extends State<_ClassTile> {
                           : null,
                     ),
                     child: Text(
-                      isBooked ? '✓ Booked' : isFull ? 'Full' : 'Book',
+                      isBooked
+                          ? (c.isWaitlisted ? 'Waitlisted' : '✓ Booked')
+                          : isFull ? 'Full' : 'Book',
                       style: TextStyle(
                         color: isBooked
                             ? AppColors.primary
@@ -415,30 +436,45 @@ class _BookingTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colour = booking.isWaitlisted ? AppColors.warning : AppColors.success;
+    final when = DateFormat('EEE d MMM · h:mm a').format(booking.start);
+
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppColors.card,
         borderRadius: BorderRadius.circular(14),
-        border: Border(left: BorderSide(color: AppColors.primary, width: 3)),
+        border: Border.all(color: AppColors.divider),
       ),
       child: Row(
         children: [
-          const Icon(Icons.check_circle, color: AppColors.primary, size: 20),
+          Icon(booking.isWaitlisted ? Icons.hourglass_top : Icons.check_circle,
+              color: colour, size: 20),
           const SizedBox(width: 12),
           Expanded(
-            child: Text('Booking #${booking.id}',
-                style: const TextStyle(color: AppColors.textPrimary, fontSize: 14, fontWeight: FontWeight.w500)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(booking.className,
+                    style: const TextStyle(color: AppColors.textPrimary, fontSize: 15, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 2),
+                Text(when,
+                    style: const TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+                if (booking.trainerName.isNotEmpty)
+                  Text(booking.trainerName,
+                      style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+              ],
+            ),
           ),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
-              color: AppColors.success.withOpacity(0.12),
+              color: colour.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(20),
             ),
-            child: Text(booking.status.toUpperCase(),
-                style: const TextStyle(color: AppColors.success, fontSize: 10, fontWeight: FontWeight.w700)),
+            child: Text(booking.isWaitlisted ? 'WAITLISTED' : 'CONFIRMED',
+                style: TextStyle(color: colour, fontSize: 10, fontWeight: FontWeight.w700)),
           ),
         ],
       ),

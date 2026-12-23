@@ -2,7 +2,7 @@ import { apiFetch } from './client'
 import type { PaginatedData } from '@/types/common.types'
 
 export const promoCodesApi = {
-  list: () => apiFetch<PaginatedData<unknown>>('/promo-codes'),
+  list: () => apiFetch<PaginatedData<unknown>>('/promo-codes', { params: { active_only: false, per_page: 100 } }),
   getById: (id: number) => apiFetch<unknown>(`/promo-codes/${id}`),
   create: (data: Record<string, unknown>) =>
     apiFetch<unknown>('/promo-codes', { method: 'POST', body: JSON.stringify(data) }),

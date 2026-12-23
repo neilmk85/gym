@@ -15,6 +15,7 @@ import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 
 import { promoCodesApi } from '@/api/promo-codes.api'
+import { usePlans } from './usePlans'
 import { QUERY_KEYS } from '@/lib/constants'
 import { formatDate } from '@/lib/utils'
 
@@ -27,7 +28,7 @@ interface PromoCode {
   discount_value: number
   max_uses?: number
   max_uses_per_member: number
-  usage_count: number
+  current_uses: number
   valid_from?: string
   valid_until?: string
   expires_at?: string
@@ -56,6 +57,10 @@ export default function PromoCodesPage() {
 
   // ── Query ──────────────────────────────────────────────────────────────────
 
+  // A code stores plan numbers; show the plans' names
+  const plans = usePlans()
+  const planName = (planId: string) => plans.find(p => String(p.id) === planId)?.name ?? `Plan #${planId}`
+
   const { data, isLoading, isError } = useQuery({
     queryKey: QUERY_KEYS.promoCodes,
     queryFn: () => promoCodesApi.list(),
@@ -76,7 +81,7 @@ export default function PromoCodesPage() {
       list = list.filter(p =>
         p.code.toLowerCase().includes(q) ||
         p.discount_type?.toLowerCase().includes(q) ||
-        p.applicable_plans?.some(pl => pl.toLowerCase().includes(q))
+        p.applicable_plans?.some(pl => planName(pl).toLowerCase().includes(q))
       )
     }
     return list
@@ -134,7 +139,7 @@ export default function PromoCodesPage() {
           { label: 'Total',      value: allPromoCodes.length,                                              sub: 'all codes'   },
           { label: 'Active',     value: allPromoCodes.filter(p => p.is_active).length,                    sub: 'usable'      },
           { label: 'Inactive',   value: allPromoCodes.filter(p => !p.is_active).length,                   sub: 'disabled'    },
-          { label: 'Total Used', value: allPromoCodes.reduce((s, p) => s + (p.usage_count ?? 0), 0),      sub: 'redemptions' },
+          { label: 'Total Used', value: allPromoCodes.reduce((s, p) => s + (p.current_uses ?? 0), 0),      sub: 'redemptions' },
         ]}
         actions={
           <Button onClick={() => navigate('/promo-codes/new')}>
@@ -226,8 +231,8 @@ export default function PromoCodesPage() {
                     const expiryStr = promo.valid_until ?? promo.expires_at
                     const usageLabel =
                       promo.max_uses != null
-                        ? `${promo.usage_count} / ${promo.max_uses}`
-                        : `${promo.usage_count} / ∞`
+                        ? `${promo.current_uses} / ${promo.max_uses}`
+                        : `${promo.current_uses} / ∞`
 
                     return (
                       <tr key={promo.id ?? idx} className="hover:bg-muted/30 transition-colors">
@@ -260,7 +265,7 @@ export default function PromoCodesPage() {
                             <div className="flex flex-wrap gap-1">
                               {promo.applicable_plans.map((plan) => (
                                 <Badge key={plan} variant="outline" className="text-xs capitalize">
-                                  {plan}
+                                  {planName(plan)}
                                 </Badge>
                               ))}
                             </div>

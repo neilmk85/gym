@@ -30,6 +30,7 @@ import {
 } from '@/components/ui/dialog'
 
 import { dayPassesApi } from '@/api/day-passes.api'
+import { PAYMENT_METHODS, PURPOSES } from './options'
 import { plansApi } from '@/api/plans.api'
 import { membersApi } from '@/api/members.api'
 import { subscriptionsApi } from '@/api/subscriptions.api'
@@ -52,6 +53,8 @@ interface DayPass {
   price: number
   status: 'active' | 'used' | 'expired' | 'cancelled'
   notes: string
+  payment_method?: string
+  purpose?: string
   created_by_id?: number
   checked_in_at?: string
   created_at: string
@@ -350,7 +353,7 @@ function ConvertToMemberModal({
     },
     onSuccess: () => {
       toast.success('Guest successfully converted to member!')
-      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.members })
+      queryClient.invalidateQueries({ queryKey: ['members'] })
       onClose()
     },
     onError: (err: Error) => {
@@ -662,7 +665,7 @@ export default function DayPassDetailPage() {
       setEditOpen(false)
       invalidate()
     },
-    onError: () => toast.error('Failed to update day pass'),
+    onError: (err: Error) => toast.error(err.message || 'Failed to update day pass'),
   })
 
   const deleteMutation = useMutation({
@@ -675,10 +678,8 @@ export default function DayPassDetailPage() {
   })
 
   const handleEdit = (values: EditFormValues) => {
-    updateMutation.mutate({
-      ...values,
-      guest_email: values.guest_email || undefined,
-    })
+    // Sent as they are: an emptied email, phone or notes box clears it
+    updateMutation.mutate(values)
   }
 
   // ── Parsed notes ─────────────────────────────────────────────────────────
@@ -877,6 +878,20 @@ export default function DayPassDetailPage() {
                   </span>
                 }
               />
+              {pass.payment_method && (
+                <InfoRow
+                  icon={<CreditCard className="h-4 w-4" />}
+                  label="Paid by"
+                  value={PAYMENT_METHODS[pass.payment_method] ?? pass.payment_method}
+                />
+              )}
+              {pass.purpose && (
+                <InfoRow
+                  icon={<Star className="h-4 w-4" />}
+                  label="Purpose"
+                  value={PURPOSES[pass.purpose] ?? pass.purpose}
+                />
+              )}
               <InfoRow
                 icon={<Building2 className="h-4 w-4" />}
                 label="Facility ID"

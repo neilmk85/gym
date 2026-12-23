@@ -575,8 +575,6 @@ export default function AddMemberPage() {
         guest_email: data.guest_email || undefined,
         guest_phone: data.guest_phone || undefined,
         pass_date:   passDate,
-        valid_from:  `${passDate}T00:00:00Z`,
-        valid_until: `${passDate}T23:59:59Z`,
         price:       Number(data.price),
         notes:       extraInfo || undefined,
       })

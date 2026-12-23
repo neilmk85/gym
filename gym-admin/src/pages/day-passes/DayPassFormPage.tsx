@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Controller } from 'react-hook-form'
 import { useValidatedForm } from '@/hooks/useValidatedForm'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -13,13 +12,13 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Skeleton } from '@/components/ui/skeleton'
-import { DatePickerField } from '@/components/shared/DatePickerField'
 import { PhoneInput } from '@/components/shared/PhoneInput'
 import { dayPassesApi } from '@/api/day-passes.api'
 import { facilitiesApi } from '@/api/facilities.api'
 import { classesApi } from '@/api/classes.api'
 import { bookingsApi } from '@/api/bookings.api'
 import { QUERY_KEYS } from '@/lib/constants'
+import { PAYMENT_METHODS, PURPOSES } from './options'
 
 const createSchema = z.object({
   guest_first_name: z.string().min(1, 'First name is required'),
@@ -46,6 +45,15 @@ const editSchema = z.object({
 
 type CreateFormValues = z.infer<typeof createSchema>
 type EditFormValues   = z.infer<typeof editSchema>
+
+interface SavedPass {
+  guest_name: string
+  guest_email: string
+  guest_phone: string
+  price: number
+  notes: string
+  status: EditFormValues['status']
+}
 
 const SECTION_COLORS: Record<string, { icon: string; title: string; dot: string }> = {
   blue:    { icon: 'bg-blue-50 border border-blue-200 text-blue-600',    title: 'text-blue-700',    dot: 'bg-blue-500' },
@@ -92,15 +100,15 @@ export default function DayPassFormPage() {
   const { id } = useParams<{ id: string }>()
   const isEdit = Boolean(id)
 
-  const { data: passData, isLoading } = useQuery({
-    queryKey: [QUERY_KEYS.dayPasses, id],
-    queryFn: () => dayPassesApi.getPass(Number(id)),
+  const { data: passData, isLoading, isLoadingError } = useQuery({
+    queryKey: QUERY_KEYS.dayPass(Number(id)),
+    queryFn: () => dayPassesApi.getById(Number(id)),
     enabled: isEdit,
   })
-  const pass = (passData as any)?.day_pass
+  const pass = passData as SavedPass | undefined
 
   const { data: facilitiesData } = useQuery({
-    queryKey: [QUERY_KEYS.facilities],
+    queryKey: QUERY_KEYS.facilities,
     queryFn: () => facilitiesApi.list(),
     enabled: !isEdit,
   })
@@ -117,7 +125,7 @@ export default function DayPassFormPage() {
   const watchedPrice    = createForm.watch('price')
 
   const { data: classesData } = useQuery({
-    queryKey: [QUERY_KEYS.classes, watchedPassDate],
+    queryKey: ['classes', 'for-day-pass', watchedPassDate],
     queryFn: () => classesApi.list({ date: watchedPassDate, status: 'scheduled', per_page: 100 }),
     enabled: !isEdit && !!watchedPassDate,
   })
@@ -144,11 +152,11 @@ export default function DayPassFormPage() {
   const createMutation = useMutation({
     mutationFn: (data: CreateFormValues) => {
       const { guest_first_name, guest_last_name, ...rest } = data
-      return dayPassesApi.createPass({ ...rest, guest_name: `${guest_first_name} ${guest_last_name}`.trim() })
+      return dayPassesApi.create({ ...rest, guest_name: `${guest_first_name} ${guest_last_name}`.trim() })
     },
     onSuccess: async (res: any) => {
-      qc.invalidateQueries({ queryKey: [QUERY_KEYS.dayPasses] })
-      const newPass = res?.day_pass ?? res
+      qc.invalidateQueries({ queryKey: ['day-passes'] })
+      const newPass = res
       if (selectedClassId && newPass?.id) {
         try {
           const booking = await bookingsApi.bookClass({ day_pass_id: newPass.id, class_id: selectedClassId }) as any
@@ -159,33 +167,40 @@ export default function DayPassFormPage() {
             toast.success('Day pass issued and class booked!')
           }
         } catch (err: any) {
-          toast.warning(`Day pass issued (ID: ${newPass.id}), but class booking failed: ${err?.response?.data?.error ?? 'unknown error'}`)
+          toast.warning(`Day pass issued (ID: ${newPass.id}), but class booking failed: ${err?.message ?? 'unknown error'}`)
         }
       } else {
         toast.success('Day pass issued successfully')
       }
       navigate('/day-passes')
     },
-    onError: (err: any) => toast.error(err?.response?.data?.error ?? 'Failed to issue pass'),
+    onError: (err: Error) => toast.error(err.message || 'Failed to issue pass'),
   })
 
   const updateMutation = useMutation({
     mutationFn: (data: EditFormValues) => {
       const { guest_first_name, guest_last_name, ...rest } = data
-      return dayPassesApi.updatePass(Number(id), { ...rest, guest_name: `${guest_first_name} ${guest_last_name}`.trim() })
+      return dayPassesApi.update(Number(id), { ...rest, guest_name: `${guest_first_name} ${guest_last_name}`.trim() })
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: [QUERY_KEYS.dayPasses] })
+      qc.invalidateQueries({ queryKey: ['day-passes'] })
       toast.success('Day pass updated')
       navigate('/day-passes')
     },
-    onError: (err: any) => toast.error(err?.response?.data?.error ?? 'Failed to update pass'),
+    onError: (err: Error) => toast.error(err.message || 'Failed to update pass'),
   })
 
   if (isEdit && isLoading) return (
     <div className="space-y-4">
       <Skeleton className="h-10 w-64" />
       <Skeleton className="h-96 w-full" />
+    </div>
+  )
+
+  if (isEdit && isLoadingError) return (
+    <div className="space-y-4">
+      <p className="text-sm text-destructive">Could not load this day pass.</p>
+      <Button variant="outline" onClick={() => navigate('/day-passes')}>Back to day passes</Button>
     </div>
   )
 
@@ -246,11 +261,7 @@ export default function DayPassFormPage() {
                   <select className="w-full h-9 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring"
                     {...createForm.register('purpose')}>
                     <option value="">— Select —</option>
-                    <option value="trial">Trial / First visit</option>
-                    <option value="guest_of_member">Guest of a member</option>
-                    <option value="event">Event / Workshop</option>
-                    <option value="facility_use">Facility use only</option>
-                    <option value="other">Other</option>
+                    {Object.entries(PURPOSES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                   </select>
                 </Field>
               </div>
@@ -271,8 +282,7 @@ export default function DayPassFormPage() {
                   </select>
                 </Field>
                 <Field label="Pass Date" required error={errs.pass_date?.message}>
-                  <Controller control={createForm.control} name="pass_date"
-                    render={({ field }) => <DatePickerField value={field.value} onChange={field.onChange} />} />
+                  <Input type="date" {...createForm.register('pass_date')} />
                 </Field>
                 <div className="col-span-2">
                   <Field label="Book a Class from today's schedule (optional)">
@@ -316,10 +326,7 @@ export default function DayPassFormPage() {
                 <Field label="Payment Method">
                   <select className="w-full h-9 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring"
                     {...createForm.register('payment_method')}>
-                    <option value="cash">Cash</option>
-                    <option value="upi">UPI</option>
-                    <option value="card">Card</option>
-                    <option value="complimentary">Complimentary</option>
+                    {Object.entries(PAYMENT_METHODS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                   </select>
                 </Field>
                 {!(watchedPrice === 0 || String(watchedPrice) === '0') && (

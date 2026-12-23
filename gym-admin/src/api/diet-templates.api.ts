@@ -1,7 +1,7 @@
 import { apiFetch } from './client'
 
 export const dietTemplatesApi = {
-  list: (params?: { category?: string; active_only?: boolean }) =>
+  list: (params?: { category?: string; active_only?: boolean; per_page?: number }) =>
     apiFetch<{ diet_templates: unknown[]; meta: unknown }>('/diet-templates', { params }),
   getById: (id: number) => apiFetch<unknown>(`/diet-templates/${id}`),
   create: (data: Record<string, unknown>) =>
