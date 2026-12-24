@@ -129,12 +129,16 @@ function playUnregisteredBeep() {
   })
 }
 
+// The only member scan that makes a sound: one whose membership has run out.
+const isExpiredMember = (s: ScanEntry) => s.subject_type === 'member' && s.membership_status === 'expired'
+
 export function BiometricScanToast() {
   const [scan, setScan] = useState<ScanEntry | null>(null)
   const [visible, setVisible] = useState(false)
   const [exiting, setExiting] = useState(false)
   const [alertPulse, setAlertPulse] = useState(false)
   const lastKeyRef = useRef<string | null>(null)
+  const hasAnswerRef = useRef(false)
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const dismiss = () => {
@@ -148,7 +152,11 @@ export function BiometricScanToast() {
     const poll = async () => {
       try {
         const data = await apiFetch<ScanEntry | null>('/biometric/last-scan')
-        if (!alive || !data) return
+        if (!alive) return
+        // The first answer holds whatever scan came before this page was opened.
+        const fromBeforeOpening = !hasAnswerRef.current
+        hasAnswerRef.current = true
+        if (!data) return
         const key = `${data.device_user_id}:${data.scanned_at}`
         if (key !== lastKeyRef.current) {
           lastKeyRef.current = key
@@ -159,14 +167,13 @@ export function BiometricScanToast() {
           if (hideTimer.current) clearTimeout(hideTimer.current)
           hideTimer.current = setTimeout(dismiss, 7000)
 
-          // Play alert sound for expired/non-active members
-          const isExpiredScan = data.subject_type === 'member' &&
-            data.membership_status && data.membership_status !== 'active'
-          const isUnregistered = !data.subject_id
-          if (isExpiredScan) {
+          // Sound only for an expired member or a number linked to nobody, and
+          // not again for an old scan each time a page is opened.
+          if (fromBeforeOpening) return
+          if (isExpiredMember(data)) {
             playAlertBeep()
             setAlertPulse(true)
-          } else if (isUnregistered) {
+          } else if (!data.subject_id) {
             playUnregisteredBeep()
           }
         } else {
@@ -175,9 +182,7 @@ export function BiometricScanToast() {
             const merged = { ...prev, ...data }
             // If enriched data comes in and shows expired, trigger alert
             const wasUnknown = !prev.membership_status
-            const isNowExpired = merged.subject_type === 'member' &&
-              merged.membership_status && merged.membership_status !== 'active'
-            if (wasUnknown && isNowExpired) {
+            if (wasUnknown && isExpiredMember(merged)) {
               playAlertBeep()
               setAlertPulse(true)
             }
