@@ -3,6 +3,7 @@ import { useValidatedForm } from '@/hooks/useValidatedForm'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { toast } from 'sonner'
+import { useUnlockDoor } from '@/components/biometric/useUnlockDoor'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { PhoneInput } from '@/components/shared/PhoneInput'
@@ -775,11 +776,7 @@ function BiometricSettingsTab() {
     onError: () => toast.error('Failed to save setting'),
   })
 
-  const openDoorMutation = useMutation({
-    mutationFn: () => apiFetch('/biometric/open-door', { method: 'POST' }),
-    onSuccess: () => toast.success('Door open signal sent — door will unlock in ~1 second'),
-    onError: () => toast.error('Failed to send door open signal'),
-  })
+  const openDoorMutation = useUnlockDoor()
 
   const autoUnlink = settings?.auto_unlink_expired ?? false
 
@@ -789,10 +786,10 @@ function BiometricSettingsTab() {
         <CardHeader>
           <CardTitle className="text-base flex items-center gap-2">
             <DoorOpen className="h-4 w-4 text-primary" />
-            Open Door
+            Unlock Door
           </CardTitle>
           <CardDescription>
-            Remotely unlock the gym door via the biometric device relay. The door will unlock for 5 seconds. Requires the local agent to be running on the gym PC.
+            Unlocks the gym door through the attendance machine, for the time set on the machine. The same button is in the left menu for all staff.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -802,7 +799,7 @@ function BiometricSettingsTab() {
             className="gap-2"
           >
             <DoorOpen className="h-4 w-4" />
-            {openDoorMutation.isPending ? 'Sending…' : 'Open Door'}
+            {openDoorMutation.isPending ? 'Unlocking…' : 'Unlock Door'}
           </Button>
         </CardContent>
       </Card>

@@ -65,8 +65,6 @@ var (
 	pendingSyncVal  *syncReq
 
 	// Door-open state — set by admin, consumed once by local agent
-	openDoorMu      sync.Mutex
-	pendingOpenDoor bool
 )
 
 type syncReq struct {
@@ -678,36 +676,6 @@ func (h *BiometricHandler) EnrollActive(w http.ResponseWriter, r *http.Request) 
 		"active":         true,
 		"device_user_id": req.DeviceUserID,
 	})
-}
-
-// RequestOpenDoor is called by admin UI to queue a door-open.
-// POST /api/v1/biometric/open-door  (authenticated)
-func (h *BiometricHandler) RequestOpenDoor(w http.ResponseWriter, r *http.Request) {
-	openDoorMu.Lock()
-	pendingOpenDoor = true
-	openDoorMu.Unlock()
-
-	w.Header().Set("Content-Type", "application/json")
-	w.Write([]byte(`{"status":"queued"}`))
-}
-
-// OpenDoorPending is polled by the local agent every second.
-// GET /api/v1/biometric/open-door-pending  (authenticated)
-// Returns {"pending":true} once and clears the flag so it fires only once per click.
-func (h *BiometricHandler) OpenDoorPending(w http.ResponseWriter, r *http.Request) {
-	openDoorMu.Lock()
-	pending := pendingOpenDoor
-	if pending {
-		pendingOpenDoor = false
-	}
-	openDoorMu.Unlock()
-
-	w.Header().Set("Content-Type", "application/json")
-	if pending {
-		w.Write([]byte(`{"pending":true}`))
-	} else {
-		w.Write([]byte(`{"pending":false}`))
-	}
 }
 
 func (h *BiometricHandler) persistEnroll(subjectType string, subjectID uint, deviceUserID string) {

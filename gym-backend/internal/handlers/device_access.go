@@ -8,6 +8,8 @@ import (
 	"sync"
 	"time"
 
+	"gym-backend/internal/apperrors"
+	"gym-backend/internal/middleware"
 	"gym-backend/internal/models"
 	"gym-backend/internal/repositories"
 	"gym-backend/internal/response"
@@ -78,7 +80,12 @@ func enqueueAccess(deviceUserID, name, action, method, source string, onDone fun
 	defer accessMu.Unlock()
 	accessSeq++
 	c := &accessCmd{ID: accessSeq, DeviceUserID: deviceUserID, Name: name, Action: action, Method: method, onDone: onDone}
-	accessQueue = append(accessQueue, c)
+	if action == "unlock" {
+		// Someone is waiting at the door: go ahead of any block/allow work.
+		accessQueue = append([]*accessCmd{c}, accessQueue...)
+	} else {
+		accessQueue = append(accessQueue, c)
+	}
 	accessPending[deviceUserID] = time.Now()
 	accessLog = append(accessLog, &AccessLogEntry{
 		ID: c.ID, DeviceUserID: deviceUserID, Action: action, Method: method, Source: source, QueuedAt: time.Now(),
@@ -87,6 +94,63 @@ func enqueueAccess(deviceUserID, name, action, method, source string, onDone fun
 		accessLog = accessLog[len(accessLog)-60:]
 	}
 	return c.ID
+}
+
+// How long a door unlock waits for the machine before it is thrown away.
+var unlockWait = 10 * time.Second
+
+// cancelAccess drops a command the machine has not collected yet, and reports
+// whether it was still waiting (and so will never run).
+func cancelAccess(id int) bool {
+	accessMu.Lock()
+	defer accessMu.Unlock()
+	delete(accessInflight, id)
+	for i, c := range accessQueue {
+		if c.ID == id {
+			accessQueue = append(accessQueue[:i], accessQueue[i+1:]...)
+			return true
+		}
+	}
+	return false
+}
+
+// POST /api/v1/biometric/open-door  (staff)
+// Unlocks the gym door through the attendance machine and answers only once the
+// machine has replied. A command it does not collect in time is removed, so the
+// door can never open later on its own.
+func (h *BiometricHandler) RequestOpenDoor(w http.ResponseWriter, r *http.Request) {
+	var userID uint
+	if claims := middleware.ClaimsFromContext(r.Context()); claims != nil {
+		userID = claims.UserID
+	}
+	done := make(chan bool, 1)
+	id := enqueueAccess("-", "", "unlock", "unlock", "door", func(ok bool) { done <- ok })
+	h.logger.Info("door unlock requested", "id", id, "user_id", userID)
+
+	select {
+	case ok := <-done:
+		if !ok {
+			response.Error(w, r, apperrors.New(http.StatusBadGateway, "DOOR_001", "The attendance machine refused to open the door", ""))
+			return
+		}
+		response.JSON(w, r, http.StatusOK, map[string]any{"opened": true})
+	case <-time.After(unlockWait):
+		msg := "The attendance machine did not reply, so the door may not have opened"
+		if cancelAccess(id) {
+			msg = "The door was not opened: the attendance machine is not connected"
+		}
+		response.Error(w, r, apperrors.New(http.StatusGatewayTimeout, "DOOR_002", msg, ""))
+	case <-r.Context().Done():
+		cancelAccess(id)
+	}
+}
+
+// GET /api/v1/biometric/open-door-pending  (staff)
+// The gym PC program used to open the door itself and may still ask. The
+// attendance machine now does it, so there is never anything for it to do.
+func (h *BiometricHandler) OpenDoorPending(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Write([]byte(`{"pending":false}`))
 }
 
 // POST /api/v1/biometric/device-access  (super admin)

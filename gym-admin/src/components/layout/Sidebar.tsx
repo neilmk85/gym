@@ -5,7 +5,7 @@ import {
   LayoutDashboard, Users, CreditCard, Receipt, Dumbbell,
   BookOpen, UserCheck, ClipboardList, Tag, Building2, BarChart3,
   Bell, ScrollText, Settings, ChevronLeft, ChevronRight, ChevronDown,
-  Salad, Trophy, Ticket, UtensilsCrossed, Moon, Sun, LogOut, ChevronUp,
+  Salad, Trophy, Ticket, UtensilsCrossed, Moon, Sun, LogOut, ChevronUp, DoorOpen,
   TrendingDown, CalendarDays, MessageSquare, Wallet, Shield,
   Star, ShoppingCart, DollarSign, GitBranch, Package2, BarChart2, UserPlus, Warehouse, KeyRound, Repeat, Wrench, ShieldCheck,
   Activity, TrendingUp, AlertTriangle, Copy, Filter, LineChart,
@@ -22,6 +22,7 @@ import {
 import { toast } from 'sonner'
 import type { Role } from '@/types/auth.types'
 import { useMyPermissions } from '@/hooks/useMyPermissions'
+import { useUnlockDoor } from '@/components/biometric/useUnlockDoor'
 
 interface NavItem {
   label: string
@@ -238,6 +239,8 @@ export function Sidebar() {
 
   const isGroupOpen = (label: string) => openGroups[label] ?? false
 
+  const unlockDoor = useUnlockDoor()
+
   const handleLogout = async () => {
     const refreshToken = localStorage.getItem('gym_refresh_token') ?? ''
     try { await authApi.logout(refreshToken) } catch { /* ignore */ }
@@ -442,6 +445,22 @@ export function Sidebar() {
 
       {/* ── Bottom bar ── */}
       <div className="border-t border-cyan-50 px-2 py-3 bg-white space-y-1">
+        {/* Door — every staff login may open it */}
+        <button
+          type="button"
+          onClick={() => unlockDoor.mutate()}
+          disabled={unlockDoor.isPending}
+          className={cn(
+            'w-full flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-white bg-[#007a99] hover:bg-[#006680] disabled:opacity-60 transition-all duration-150',
+            sidebarCollapsed && 'px-2',
+          )}
+          title={sidebarCollapsed ? 'Unlock door' : undefined}
+          aria-label="Unlock door"
+        >
+          <DoorOpen className="h-4 w-4 shrink-0" />
+          {!sidebarCollapsed && <span>{unlockDoor.isPending ? 'Unlocking…' : 'Unlock door'}</span>}
+        </button>
+
         {/* Profile row */}
         {user && (
           <div

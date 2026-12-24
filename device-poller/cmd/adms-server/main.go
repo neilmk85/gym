@@ -974,7 +974,7 @@ type accessCommand struct {
 	ID           int
 	DeviceUserID string
 	Name         string
-	Action       string // block | allow | info
+	Action       string // block | allow | info | unlock
 	Method       string
 }
 
@@ -1029,6 +1029,9 @@ func buildAccessCmd(a *accessCommand) string {
 		return fmt.Sprintf("C:%s:DATA UPD USERINFO\r\nTab\tPIN\tName\tPassword\tCard\tRole\tVerify\t\r\n%s\t%s\t\t\t0\t%s\t\r\n", id, pin, name, verify)
 	case "info":
 		return fmt.Sprintf("C:%s:INFO\r\n", id)
+	case "unlock":
+		// Opens the door for the lock time set on the machine.
+		return fmt.Sprintf("C:%s:AC_UNLOCK\r\n", id)
 	}
 	return "OK"
 }
