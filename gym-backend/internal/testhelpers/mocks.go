@@ -4,6 +4,8 @@
 package testhelpers
 
 import (
+	"slices"
+	"sync"
 	"time"
 
 	"gym-backend/internal/models"
@@ -358,7 +360,7 @@ func (m *MockPlanRepo) FindByID(id uint) (*models.Plan, error) {
 	return nil, nil
 }
 
-func (m *MockPlanRepo) List(req utils.PageRequest, facilityID *uint, activeOnly bool) ([]*models.Plan, int64, error) {
+func (m *MockPlanRepo) List(req utils.PageRequest, facilityID *uint, activeOnly bool, _, _ string) ([]*models.Plan, int64, error) {
 	var out []*models.Plan
 	for _, p := range m.Plans {
 		out = append(out, p)
@@ -471,7 +473,7 @@ func (m *MockSubRepo) FindExpiredActive(now time.Time) ([]*models.Subscription, 
 	}
 	var out []*models.Subscription
 	for _, s := range m.Subs {
-		if s.Status == models.SubStatusActive && s.EndDate.Before(now) && !s.AutoRenew {
+		if s.Status == models.SubStatusActive && s.EndDate.Before(now) {
 			out = append(out, s)
 		}
 	}
@@ -548,9 +550,10 @@ func (m *MockPaymentRepo) SumBySubscription(subscriptionID uint) (float64, error
 // ─── PromoCodeRepository ──────────────────────────────────────────────────────
 
 type MockPromoRepo struct {
-	Codes  map[uint]*models.PromoCode
-	ByCode map[string]*models.PromoCode
-	NextID uint
+	Codes      map[uint]*models.PromoCode
+	ByCode     map[string]*models.PromoCode
+	NextID     uint
+	MemberUses map[uint]int64 // times each member has used a code
 }
 
 func NewMockPromoRepo() *MockPromoRepo {
@@ -606,7 +609,7 @@ func (m *MockPromoRepo) Deactivate(id uint) error {
 func (m *MockPromoRepo) RecordUsage(usage *models.PromoCodeUsage) error { return nil }
 
 func (m *MockPromoRepo) CountUsageByMember(promoID, memberID uint) (int64, error) {
-	return 0, nil
+	return m.MemberUses[memberID], nil
 }
 
 func (m *MockPromoRepo) IncrementUses(id uint) error {
@@ -648,7 +651,7 @@ func (m *MockBookingRepo) FindByID(id uint) (*models.ClassBooking, error) {
 
 func (m *MockBookingRepo) FindByMemberAndClass(memberID, classID uint) (*models.ClassBooking, error) {
 	for _, b := range m.Bookings {
-		if b.MemberID == memberID && b.ClassID == classID {
+		if b.MemberID != nil && *b.MemberID == memberID && b.ClassID == classID {
 			return b, nil
 		}
 	}
@@ -658,7 +661,7 @@ func (m *MockBookingRepo) FindByMemberAndClass(memberID, classID uint) (*models.
 func (m *MockBookingRepo) ListByMember(memberID uint, req utils.PageRequest) ([]*models.ClassBooking, int64, error) {
 	var out []*models.ClassBooking
 	for _, b := range m.Bookings {
-		if b.MemberID == memberID {
+		if b.MemberID != nil && *b.MemberID == memberID {
 			out = append(out, b)
 		}
 	}
@@ -724,7 +727,7 @@ func (m *MockBookingRepo) List(req utils.PageRequest, classID *uint, memberID *u
 		if classID != nil && b.ClassID != *classID {
 			continue
 		}
-		if memberID != nil && b.MemberID != *memberID {
+		if memberID != nil && (b.MemberID == nil || *b.MemberID != *memberID) {
 			continue
 		}
 		if status != "" && b.Status != status {
@@ -738,7 +741,7 @@ func (m *MockBookingRepo) List(req utils.PageRequest, classID *uint, memberID *u
 func (m *MockBookingRepo) ListUpcomingByMember(memberID uint, from time.Time, req utils.PageRequest) ([]*models.ClassBooking, int64, error) {
 	var out []*models.ClassBooking
 	for _, b := range m.Bookings {
-		if b.MemberID != memberID {
+		if b.MemberID == nil || *b.MemberID != memberID {
 			continue
 		}
 		if b.Status != models.BookingStatusConfirmed && b.Status != models.BookingStatusWaitlisted {
@@ -846,12 +849,23 @@ func (m *MockClassRepo) IncrementWaitlist(id uint, delta int) error {
 
 // ─── NotificationService (no-op) ─────────────────────────────────────────────
 
+// Services send notifications from their own goroutines, hence the lock.
 type MockNotifService struct {
-	Dispatched []services.DispatchEvent
+	mu         sync.Mutex
+	dispatched []services.DispatchEvent
+}
+
+// Sent returns the events dispatched so far.
+func (m *MockNotifService) Sent() []services.DispatchEvent {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return slices.Clone(m.dispatched)
 }
 
 func (m *MockNotifService) Dispatch(ev services.DispatchEvent) error {
-	m.Dispatched = append(m.Dispatched, ev)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.dispatched = append(m.dispatched, ev)
 	return nil
 }
 
@@ -1134,7 +1148,7 @@ func (m *MockPlanService) GetByID(id uint) (*models.Plan, error) {
 	if m.Err != nil { return nil, m.Err }
 	return m.Plan, nil
 }
-func (m *MockPlanService) List(req utils.PageRequest, facilityID *uint, activeOnly bool) ([]*models.Plan, int64, error) {
+func (m *MockPlanService) List(req utils.PageRequest, facilityID *uint, activeOnly bool, _, _ string) ([]*models.Plan, int64, error) {
 	if m.Err != nil { return nil, 0, m.Err }
 	return m.Plans, m.Total, nil
 }
@@ -1410,7 +1424,7 @@ func (m *MockPromoService) Update(id uint, req services.UpdatePromoCodeRequest) 
 	return m.Promo, nil
 }
 func (m *MockPromoService) Deactivate(id uint, actorID uint) error { return m.Err }
-func (m *MockPromoService) ValidateForPlan(code string, planID uint) (*services.PromoValidationResult, error) {
+func (m *MockPromoService) ValidateForPlan(code string, planID, memberID uint) (*services.PromoValidationResult, error) {
 	if m.Err != nil { return nil, m.Err }
 	return m.Result, nil
 }
@@ -1496,4 +1510,102 @@ type MockAuditService struct {
 func (m *MockAuditService) List(req utils.PageRequest, userID *uint, resourceType string) ([]*models.AuditLog, int64, error) {
 	if m.Err != nil { return nil, 0, m.Err }
 	return m.Logs, m.Total, nil
+}
+
+// Methods no test relies on yet. They fail loudly if one starts to.
+
+func (m *MockUserRepo) HardDelete(userID uint) error {
+	panic("MockUserRepo.HardDelete is not set up in this test")
+}
+
+func (m *MockUserRepo) ListStaff(search, role, status string, page, perPage int) ([]*models.User, int64, error) {
+	panic("MockUserRepo.ListStaff is not set up in this test")
+}
+
+func (m *MockUserRepo) UpdateFields(userID uint, fields map[string]interface{}) error {
+	panic("MockUserRepo.UpdateFields is not set up in this test")
+}
+
+func (m *MockMemberRepo) FindActiveWithNoActiveSub() ([]*models.Member, error) {
+	return nil, nil
+}
+
+func (m *MockMemberRepo) FindByDeviceUserID(deviceUserID string) (*models.Member, error) {
+	panic("MockMemberRepo.FindByDeviceUserID is not set up in this test")
+}
+
+func (m *MockMemberRepo) GetMaxNumericDeviceUserID() (uint32, error) {
+	return 0, nil
+}
+
+func (m *MockPlanRepo) Activate(id uint) error {
+	panic("MockPlanRepo.Activate is not set up in this test")
+}
+
+func (m *MockSubRepo) FindExpiringInDays(days int) ([]*models.Subscription, error) {
+	panic("MockSubRepo.FindExpiringInDays is not set up in this test")
+}
+
+func (m *MockTrainerRepo) FindByDeviceUserID(deviceUserID string) (*models.TrainerProfile, error) {
+	panic("MockTrainerRepo.FindByDeviceUserID is not set up in this test")
+}
+
+func (m *MockTrainerRepo) UpdateDeviceUserID(id uint, deviceUserID *string) error {
+	panic("MockTrainerRepo.UpdateDeviceUserID is not set up in this test")
+}
+
+func (m *MockAuthService) ForceResetPassword(userID uint, newPassword string) error {
+	panic("MockAuthService.ForceResetPassword is not set up in this test")
+}
+
+func (m *MockAuthService) GetUserByID(userID uint) (*models.User, error) {
+	panic("MockAuthService.GetUserByID is not set up in this test")
+}
+
+func (m *MockAuthService) UpdateProfile(userID uint, firstName, lastName, phone string) (*models.User, error) {
+	panic("MockAuthService.UpdateProfile is not set up in this test")
+}
+
+func (m *MockPlanService) Activate(id uint, actorID uint, ipAddress string) error {
+	panic("MockPlanService.Activate is not set up in this test")
+}
+
+func (m *MockSubService) ConfirmUpgradeWithQuote(quoteID uint, actorID uint, ipAddress string) (*models.Subscription, error) {
+	panic("MockSubService.ConfirmUpgradeWithQuote is not set up in this test")
+}
+
+func (m *MockSubService) FreezeSubscription(subID uint, req services.FreezeSubscriptionRequest, actorID uint) (*models.SubscriptionFreeze, error) {
+	panic("MockSubService.FreezeSubscription is not set up in this test")
+}
+
+func (m *MockSubService) GetEntitlementLedger(subID uint) ([]*models.EntitlementLedger, error) {
+	panic("MockSubService.GetEntitlementLedger is not set up in this test")
+}
+
+func (m *MockSubService) GetUpgradeQuote(subID uint, newPlanID uint, actorID uint) (*services.UpgradeQuoteResponse, error) {
+	panic("MockSubService.GetUpgradeQuote is not set up in this test")
+}
+
+func (m *MockSubService) ListFreezesBySubscription(subID uint) ([]*models.SubscriptionFreeze, error) {
+	panic("MockSubService.ListFreezesBySubscription is not set up in this test")
+}
+
+func (m *MockSubService) ListTransfers(req utils.PageRequest) ([]*repositories.TransferRow, int64, error) {
+	panic("MockSubService.ListTransfers is not set up in this test")
+}
+
+func (m *MockSubService) Renew(subID uint, actorID uint) (*models.Subscription, error) {
+	panic("MockSubService.Renew is not set up in this test")
+}
+
+func (m *MockSubService) Transfer(subID uint, req services.TransferSubscriptionRequest, actorID uint) (*models.Subscription, *models.Subscription, error) {
+	panic("MockSubService.Transfer is not set up in this test")
+}
+
+func (m *MockSubService) UnfreezeSubscription(freezeID uint, actorID uint) (*models.SubscriptionFreeze, error) {
+	panic("MockSubService.UnfreezeSubscription is not set up in this test")
+}
+
+func (m *MockTrainerService) LinkDevice(trainerID uint, deviceUserID string) (*models.TrainerProfile, error) {
+	panic("MockTrainerService.LinkDevice is not set up in this test")
 }

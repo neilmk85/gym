@@ -1,8 +1,5 @@
 package services
 
-// Other test files here do not compile at present, so run this with:
-//   go test ./internal/services/invoice_link.go ./internal/services/invoice_link_test.go
-
 import (
 	"strings"
 	"testing"

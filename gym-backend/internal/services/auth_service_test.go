@@ -120,7 +120,7 @@ func TestLogin_Success(t *testing.T) {
 	hash, _ := bcrypt.GenerateFromPassword([]byte("SecurePass@1"), bcrypt.DefaultCost)
 	userRepo.Users[1] = &models.User{
 		ID: 1, Email: "alice@example.com", PasswordHash: string(hash),
-		Role: "member", Status: "active", EmailVerified: true,
+		Role: "member", Status: "active", EmailVerified: true, LoginEnabled: true,
 	}
 	userRepo.EmailIdx["alice@example.com"] = userRepo.Users[1]
 
@@ -140,7 +140,7 @@ func TestLogin_WrongPassword(t *testing.T) {
 	hash, _ := bcrypt.GenerateFromPassword([]byte("CorrectPass@1"), bcrypt.DefaultCost)
 	userRepo.Users[1] = &models.User{
 		ID: 1, Email: "alice@example.com", PasswordHash: string(hash),
-		Role: "member", Status: "active", EmailVerified: true,
+		Role: "member", Status: "active", EmailVerified: true, LoginEnabled: true,
 	}
 	userRepo.EmailIdx["alice@example.com"] = userRepo.Users[1]
 
@@ -160,7 +160,7 @@ func TestLogin_UnverifiedEmail(t *testing.T) {
 	hash, _ := bcrypt.GenerateFromPassword([]byte("SecurePass@1"), bcrypt.DefaultCost)
 	userRepo.Users[1] = &models.User{
 		ID: 1, Email: "unverified@example.com", PasswordHash: string(hash),
-		Role: "member", Status: "active", EmailVerified: false,
+		Role: "member", Status: "active", EmailVerified: false, LoginEnabled: true,
 	}
 	userRepo.EmailIdx["unverified@example.com"] = userRepo.Users[1]
 
@@ -194,7 +194,7 @@ func TestLogin_LockedAccount(t *testing.T) {
 	lockedUntil := time.Now().Add(10 * time.Minute)
 	userRepo.Users[1] = &models.User{
 		ID: 1, Email: "locked@example.com", PasswordHash: string(hash),
-		Role: "member", Status: "active", EmailVerified: true,
+		Role: "member", Status: "active", EmailVerified: true, LoginEnabled: true,
 		LockedUntil: &lockedUntil,
 	}
 	userRepo.EmailIdx["locked@example.com"] = userRepo.Users[1]
@@ -217,7 +217,7 @@ func TestValidateAccessToken_Success(t *testing.T) {
 	hash, _ := bcrypt.GenerateFromPassword([]byte("SecurePass@1"), bcrypt.DefaultCost)
 	userRepo.Users[1] = &models.User{
 		ID: 1, Email: "alice@example.com", PasswordHash: string(hash),
-		Role: "admin", Status: "active", EmailVerified: true,
+		Role: "admin", Status: "active", EmailVerified: true, LoginEnabled: true,
 	}
 	userRepo.EmailIdx["alice@example.com"] = userRepo.Users[1]
 
@@ -247,7 +247,7 @@ func TestChangePassword_Success(t *testing.T) {
 	hash, _ := bcrypt.GenerateFromPassword([]byte("OldPass@1"), bcrypt.DefaultCost)
 	userRepo.Users[1] = &models.User{
 		ID: 1, Email: "alice@example.com", PasswordHash: string(hash),
-		Role: "member", Status: "active", EmailVerified: true,
+		Role: "member", Status: "active", EmailVerified: true, LoginEnabled: true,
 	}
 	userRepo.EmailIdx["alice@example.com"] = userRepo.Users[1]
 

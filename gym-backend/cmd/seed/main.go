@@ -118,7 +118,7 @@ func seedTrainer(authSvc services.AuthService, userRepo repositories.UserReposit
 	}
 
 	t := &models.TrainerProfile{
-		UserID:     info.ID,
+		UserID:     &info.ID,
 		FacilityID: facilityID,
 		IsActive:   true,
 	}

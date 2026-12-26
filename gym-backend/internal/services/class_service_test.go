@@ -158,7 +158,7 @@ func TestClass_Create_InactiveTrainer(t *testing.T) {
 	svc, _, trainerRepo, _, _ := newClassSvc(t)
 
 	trainerRepo.Trainers[1] = &models.TrainerProfile{
-		ID: 1, UserID: 50, FacilityID: 1, IsActive: false,
+		ID: 1, UserID: uintPtr(50), FacilityID: 1, IsActive: false,
 	}
 	trainerID := uint(1)
 
@@ -176,7 +176,7 @@ func TestClass_Create_TrainerWrongFacility(t *testing.T) {
 	svc, _, trainerRepo, _, _ := newClassSvc(t)
 
 	trainerRepo.Trainers[1] = &models.TrainerProfile{
-		ID: 1, UserID: 50, FacilityID: 2, IsActive: true, // belongs to facility 2
+		ID: 1, UserID: uintPtr(50), FacilityID: 2, IsActive: true, // belongs to facility 2
 	}
 	trainerID := uint(1)
 
@@ -194,7 +194,7 @@ func TestClass_Create_WithValidTrainer(t *testing.T) {
 	svc, _, trainerRepo, _, _ := newClassSvc(t)
 
 	trainerRepo.Trainers[1] = &models.TrainerProfile{
-		ID: 1, UserID: 50, FacilityID: 1, IsActive: true,
+		ID: 1, UserID: uintPtr(50), FacilityID: 1, IsActive: true,
 	}
 	trainerID := uint(1)
 
@@ -337,10 +337,10 @@ func TestClass_Cancel_NotifiesEnrolledMembers(t *testing.T) {
 
 	// Seed two confirmed bookings; the service fetches them to notify.
 	bookingRepo.Bookings[1] = &models.ClassBooking{
-		ID: 1, ClassID: 1, MemberID: 1, Status: models.BookingStatusConfirmed,
+		ID: 1, ClassID: 1, MemberID: uintPtr(1), Status: models.BookingStatusConfirmed,
 	}
 	bookingRepo.Bookings[2] = &models.ClassBooking{
-		ID: 2, ClassID: 1, MemberID: 2, Status: models.BookingStatusConfirmed,
+		ID: 2, ClassID: 1, MemberID: uintPtr(2), Status: models.BookingStatusConfirmed,
 	}
 
 	err := svc.Cancel(1, 99, "")
@@ -349,7 +349,7 @@ func TestClass_Cancel_NotifiesEnrolledMembers(t *testing.T) {
 	// Notifications dispatched asynchronously for each enrolled member.
 	time.Sleep(20 * time.Millisecond)
 	count := 0
-	for _, d := range notifSvc.Dispatched {
+	for _, d := range notifSvc.Sent() {
 		if d.Type == models.NotifClassCancelled {
 			count++
 		}

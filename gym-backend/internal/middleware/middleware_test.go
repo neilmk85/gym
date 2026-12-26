@@ -95,7 +95,7 @@ func TestAuthenticate_ValidToken_InjectsClaims(t *testing.T) {
 	authSvc.ClaimsToReturn = &services.Claims{
 		UserID: 42,
 		Email:  "alice@gym.com",
-		Role:   constants.RoleAdmin,
+		Role:   constants.RoleOwner,
 	}
 
 	// Handler that reads claims back out of context.
@@ -137,9 +137,9 @@ func chainAuthRole(authSvc *testhelpers.MockAuthService, roles ...string) http.H
 
 func TestRequireRoles_AdminAllowed(t *testing.T) {
 	authSvc := testhelpers.NewMockAuthService()
-	authSvc.ClaimsToReturn = &services.Claims{UserID: 1, Role: constants.RoleAdmin}
+	authSvc.ClaimsToReturn = &services.Claims{UserID: 1, Role: constants.RoleOwner}
 
-	h := chainAuthRole(authSvc, constants.RoleAdmin)
+	h := chainAuthRole(authSvc, constants.RoleOwner)
 	rec := doRequest(h, http.MethodGet, "/", map[string]string{"Authorization": "Bearer tok"})
 
 	assert.Equal(t, http.StatusOK, rec.Code)
@@ -149,7 +149,7 @@ func TestRequireRoles_MemberDenied(t *testing.T) {
 	authSvc := testhelpers.NewMockAuthService()
 	authSvc.ClaimsToReturn = &services.Claims{UserID: 3, Role: constants.RoleMember}
 
-	h := chainAuthRole(authSvc, constants.RoleAdmin, constants.RoleManager)
+	h := chainAuthRole(authSvc, constants.RoleOwner, constants.RoleManager)
 	rec := doRequest(h, http.MethodGet, "/", map[string]string{"Authorization": "Bearer tok"})
 
 	assert.Equal(t, http.StatusForbidden, rec.Code)
@@ -161,7 +161,7 @@ func TestRequireRoles_ManagerAllowedOnAdminManagerRoute(t *testing.T) {
 	authSvc := testhelpers.NewMockAuthService()
 	authSvc.ClaimsToReturn = &services.Claims{UserID: 2, Role: constants.RoleManager}
 
-	h := chainAuthRole(authSvc, constants.RoleAdmin, constants.RoleManager)
+	h := chainAuthRole(authSvc, constants.RoleOwner, constants.RoleManager)
 	rec := doRequest(h, http.MethodGet, "/", map[string]string{"Authorization": "Bearer tok"})
 
 	assert.Equal(t, http.StatusOK, rec.Code)
@@ -169,7 +169,7 @@ func TestRequireRoles_ManagerAllowedOnAdminManagerRoute(t *testing.T) {
 
 func TestRequireRoles_NilClaims_Returns403(t *testing.T) {
 	// Claims never injected (nil context value).
-	h := middleware.RequireRoles(constants.RoleAdmin)(okHandler)
+	h := middleware.RequireRoles(constants.RoleOwner)(okHandler)
 	rec := doRequest(h, http.MethodGet, "/", nil)
 
 	assert.Equal(t, http.StatusForbidden, rec.Code)

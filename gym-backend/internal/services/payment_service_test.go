@@ -30,7 +30,7 @@ func newPaymentSvc(t *testing.T) (
 	notifSvc    := &testhelpers.MockNotifService{}
 	logger      := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelError}))
 
-	svc := services.NewPaymentService(paymentRepo, memberRepo, subRepo, nil, auditRepo, notifSvc, services.NewWhatsAppService("", "", "", logger), logger)
+	svc := services.NewPaymentService(paymentRepo, memberRepo, subRepo, nil, auditRepo, notifSvc, services.NewWhatsAppService("", "", "", logger), &testhelpers.MockEmailService{}, logger)
 
 	// Seed member (ID=1) and active subscription (ID=1).
 	memberRepo.Members[1] = testhelpers.ActiveMember(1, 10, nil)
@@ -74,7 +74,7 @@ func TestPayment_Record_Success(t *testing.T) {
 
 	// Notification dispatched asynchronously — give goroutine time to run.
 	time.Sleep(10 * time.Millisecond)
-	assert.Len(t, notifSvc.Dispatched, 1)
+	assert.Len(t, notifSvc.Sent(), 1)
 }
 
 func TestPayment_Record_MemberNotFound(t *testing.T) {
@@ -164,7 +164,7 @@ func TestPayment_Refund_Full(t *testing.T) {
 
 	// Notification dispatched asynchronously — give goroutine time to run.
 	time.Sleep(10 * time.Millisecond)
-	assert.Len(t, notifSvc.Dispatched, 1)
+	assert.Len(t, notifSvc.Sent(), 1)
 }
 
 func TestPayment_Refund_Partial(t *testing.T) {

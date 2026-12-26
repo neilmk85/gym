@@ -171,7 +171,7 @@ func TestSubscription_Pause_InvalidDuration(t *testing.T) {
 	_, err := svc.Pause(1, services.PauseSubscriptionRequest{Months: 0}, 99, "")
 	require.Error(t, err)
 
-	_, err = svc.Pause(1, services.PauseSubscriptionRequest{Months: 4}, 99, "")
+	_, err = svc.Pause(1, services.PauseSubscriptionRequest{Days: 366}, 99, "")
 	require.Error(t, err)
 }
 

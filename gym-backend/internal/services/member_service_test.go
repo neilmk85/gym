@@ -49,6 +49,7 @@ func TestMember_Create_Success(t *testing.T) {
 		FirstName:  "Alice",
 		LastName:   "Smith",
 		Email:      "alice@gym.com",
+		Phone:      "9876543210",
 		FacilityID: 1,
 	}, 99, "127.0.0.1")
 
@@ -63,7 +64,7 @@ func TestMember_Create_Success(t *testing.T) {
 	// Welcome notification dispatched via goroutine.
 	time.Sleep(10 * time.Millisecond)
 	found := false
-	for _, d := range notifSvc.Dispatched {
+	for _, d := range notifSvc.Sent() {
 		if d.Type == models.NotifWelcome {
 			found = true
 		}
@@ -77,6 +78,7 @@ func TestMember_Create_MissingFirstName(t *testing.T) {
 	_, err := svc.Create(services.CreateMemberRequest{
 		LastName:   "Smith",
 		Email:      "a@gym.com",
+		Phone:      "9876543210",
 		FacilityID: 1,
 	}, 99, "")
 
@@ -90,6 +92,7 @@ func TestMember_Create_MissingFacilityID(t *testing.T) {
 		FirstName: "Alice",
 		LastName:  "Smith",
 		Email:     "a@gym.com",
+		Phone:     "9876543210",
 	}, 99, "")
 
 	require.Error(t, err)
@@ -105,6 +108,7 @@ func TestMember_Create_SignupError(t *testing.T) {
 		FirstName:  "Bob",
 		LastName:   "Jones",
 		Email:      "dup@gym.com",
+		Phone:      "9876543210",
 		FacilityID: 1,
 	}, 99, "")
 
@@ -226,7 +230,7 @@ func TestMember_Freeze_Success(t *testing.T) {
 
 	time.Sleep(10 * time.Millisecond)
 	found := false
-	for _, d := range notifSvc.Dispatched {
+	for _, d := range notifSvc.Sent() {
 		if d.Type == models.NotifMemberFrozen {
 			found = true
 		}
@@ -280,7 +284,7 @@ func TestMember_Unfreeze_Success(t *testing.T) {
 
 	time.Sleep(10 * time.Millisecond)
 	found := false
-	for _, d := range notifSvc.Dispatched {
+	for _, d := range notifSvc.Sent() {
 		if d.Type == models.NotifMemberUnfrozen {
 			found = true
 		}

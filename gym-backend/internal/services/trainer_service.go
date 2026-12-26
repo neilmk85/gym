@@ -126,8 +126,8 @@ func (s *trainerService) Create(req CreateTrainerRequest, actorID uint, ipAddres
 		if err != nil || user == nil {
 			return nil, apperrors.ErrUserNotFound
 		}
-		if user.Role != constants.RoleTrainer && user.Role != constants.RoleTrainer {
-			return nil, apperrors.ErrValidation("user must have a trainer or trainer_assistant role")
+		if user.Role != constants.RoleTrainer {
+			return nil, apperrors.ErrValidation("user must have a trainer role")
 		}
 		// Ensure no existing profile.
 		existing, _ := s.trainerRepo.FindByUserID(req.UserID)

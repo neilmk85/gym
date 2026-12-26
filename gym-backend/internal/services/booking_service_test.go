@@ -34,7 +34,7 @@ func newBookingSvc(t *testing.T) (
 	notifSvc    := &testhelpers.MockNotifService{}
 	logger      := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelError}))
 
-	svc := services.NewBookingService(bookingRepo, classRepo, memberRepo, planRepo, subRepo, notifSvc, logger)
+	svc := services.NewBookingService(bookingRepo, classRepo, memberRepo, planRepo, subRepo, nil, notifSvc, logger)
 
 	// Seed basic plan (ID=1) with group class access.
 	planID := uint(1)
@@ -68,8 +68,8 @@ func TestBooking_Book_Confirmed(t *testing.T) {
 
 	// Notification dispatched asynchronously — give goroutine time to run.
 	time.Sleep(10 * time.Millisecond)
-	require.Len(t, notifSvc.Dispatched, 1)
-	assert.Equal(t, models.NotifBookingConfirmed, notifSvc.Dispatched[0].Type)
+	require.Len(t, notifSvc.Sent(), 1)
+	assert.Equal(t, models.NotifBookingConfirmed, notifSvc.Sent()[0].Type)
 }
 
 // ─── Book — waitlisted path ───────────────────────────────────────────────────
@@ -98,8 +98,8 @@ func TestBooking_Book_Waitlisted(t *testing.T) {
 	assert.Equal(t, 1, len(bookingRepo.Bookings))
 
 	time.Sleep(10 * time.Millisecond)
-	require.Len(t, notifSvc.Dispatched, 1)
-	assert.Equal(t, models.NotifBookingWaitlisted, notifSvc.Dispatched[0].Type)
+	require.Len(t, notifSvc.Sent(), 1)
+	assert.Equal(t, models.NotifBookingWaitlisted, notifSvc.Sent()[0].Type)
 }
 
 // ─── Book — duplicate booking ─────────────────────────────────────────────────
@@ -171,7 +171,7 @@ func TestBooking_Cancel_ConfirmedPromotesWaitlist(t *testing.T) {
 	bookingRepo.Bookings[1] = &models.ClassBooking{
 		ID:       1,
 		ClassID:  1,
-		MemberID: 1,
+		MemberID: uintPtr(1),
 		Status:   models.BookingStatusConfirmed,
 	}
 
@@ -182,7 +182,7 @@ func TestBooking_Cancel_ConfirmedPromotesWaitlist(t *testing.T) {
 	bookingRepo.Bookings[2] = &models.ClassBooking{
 		ID:               2,
 		ClassID:          1,
-		MemberID:         2,
+		MemberID:         uintPtr(2),
 		Status:           models.BookingStatusWaitlisted,
 		WaitlistPosition: &pos,
 	}
@@ -202,7 +202,7 @@ func TestBooking_Cancel_ConfirmedPromotesWaitlist(t *testing.T) {
 	// Promotion notification dispatched asynchronously.
 	time.Sleep(10 * time.Millisecond)
 	found := false
-	for _, d := range notifSvc.Dispatched {
+	for _, d := range notifSvc.Sent() {
 		if d.Type == models.NotifBookingPromoted {
 			found = true
 		}
@@ -221,11 +221,11 @@ func TestBooking_Cancel_WaitlistedShiftsPositions(t *testing.T) {
 
 	pos1, pos2 := 1, 2
 	bookingRepo.Bookings[1] = &models.ClassBooking{
-		ID: 1, ClassID: 1, MemberID: 2,
+		ID: 1, ClassID: 1, MemberID: uintPtr(2),
 		Status: models.BookingStatusWaitlisted, WaitlistPosition: &pos1,
 	}
 	bookingRepo.Bookings[2] = &models.ClassBooking{
-		ID: 2, ClassID: 1, MemberID: 3,
+		ID: 2, ClassID: 1, MemberID: uintPtr(3),
 		Status: models.BookingStatusWaitlisted, WaitlistPosition: &pos2,
 	}
 
@@ -242,7 +242,7 @@ func TestBooking_Cancel_AlreadyCancelled(t *testing.T) {
 	svc, bookingRepo, _, _, _, _ := newBookingSvc(t)
 
 	bookingRepo.Bookings[1] = &models.ClassBooking{
-		ID: 1, ClassID: 1, MemberID: 1, Status: models.BookingStatusCancelled,
+		ID: 1, ClassID: 1, MemberID: uintPtr(1), Status: models.BookingStatusCancelled,
 	}
 
 	_, err := svc.CancelBooking(1, services.CancelBookingRequest{}, 10)
@@ -258,7 +258,7 @@ func TestBooking_MarkAttended_Success(t *testing.T) {
 	svc, bookingRepo, _, _, _, _ := newBookingSvc(t)
 
 	bookingRepo.Bookings[1] = &models.ClassBooking{
-		ID: 1, ClassID: 1, MemberID: 1, Status: models.BookingStatusConfirmed,
+		ID: 1, ClassID: 1, MemberID: uintPtr(1), Status: models.BookingStatusConfirmed,
 	}
 
 	b, err := svc.MarkAttended(1, 99)
@@ -270,7 +270,7 @@ func TestBooking_MarkAttended_NotConfirmed(t *testing.T) {
 	svc, bookingRepo, _, _, _, _ := newBookingSvc(t)
 
 	bookingRepo.Bookings[1] = &models.ClassBooking{
-		ID: 1, ClassID: 1, MemberID: 1, Status: models.BookingStatusWaitlisted,
+		ID: 1, ClassID: 1, MemberID: uintPtr(1), Status: models.BookingStatusWaitlisted,
 	}
 
 	_, err := svc.MarkAttended(1, 99)
@@ -284,7 +284,7 @@ func TestBooking_MarkNoShow_Success(t *testing.T) {
 	svc, bookingRepo, _, _, _, _ := newBookingSvc(t)
 
 	bookingRepo.Bookings[1] = &models.ClassBooking{
-		ID: 1, ClassID: 1, MemberID: 1, Status: models.BookingStatusConfirmed,
+		ID: 1, ClassID: 1, MemberID: uintPtr(1), Status: models.BookingStatusConfirmed,
 	}
 
 	b, err := svc.MarkNoShow(1, 99)
@@ -329,9 +329,9 @@ func TestBooking_Book_WrongFacility(t *testing.T) {
 func TestBooking_List_NoFilters(t *testing.T) {
 	svc, bookingRepo, _, _, _, _ := newBookingSvc(t)
 
-	bookingRepo.Bookings[1] = &models.ClassBooking{ID: 1, ClassID: 1, MemberID: 1, Status: models.BookingStatusConfirmed}
-	bookingRepo.Bookings[2] = &models.ClassBooking{ID: 2, ClassID: 1, MemberID: 2, Status: models.BookingStatusWaitlisted}
-	bookingRepo.Bookings[3] = &models.ClassBooking{ID: 3, ClassID: 2, MemberID: 3, Status: models.BookingStatusCancelled}
+	bookingRepo.Bookings[1] = &models.ClassBooking{ID: 1, ClassID: 1, MemberID: uintPtr(1), Status: models.BookingStatusConfirmed}
+	bookingRepo.Bookings[2] = &models.ClassBooking{ID: 2, ClassID: 1, MemberID: uintPtr(2), Status: models.BookingStatusWaitlisted}
+	bookingRepo.Bookings[3] = &models.ClassBooking{ID: 3, ClassID: 2, MemberID: uintPtr(3), Status: models.BookingStatusCancelled}
 
 	req := utils.PageRequest{Page: 1, PerPage: 20}
 	results, _, err := svc.List(req, nil, nil, "")
@@ -343,9 +343,9 @@ func TestBooking_List_NoFilters(t *testing.T) {
 func TestBooking_List_FilterByClassID(t *testing.T) {
 	svc, bookingRepo, _, _, _, _ := newBookingSvc(t)
 
-	bookingRepo.Bookings[1] = &models.ClassBooking{ID: 1, ClassID: 1, MemberID: 1, Status: models.BookingStatusConfirmed}
-	bookingRepo.Bookings[2] = &models.ClassBooking{ID: 2, ClassID: 1, MemberID: 2, Status: models.BookingStatusConfirmed}
-	bookingRepo.Bookings[3] = &models.ClassBooking{ID: 3, ClassID: 2, MemberID: 3, Status: models.BookingStatusConfirmed}
+	bookingRepo.Bookings[1] = &models.ClassBooking{ID: 1, ClassID: 1, MemberID: uintPtr(1), Status: models.BookingStatusConfirmed}
+	bookingRepo.Bookings[2] = &models.ClassBooking{ID: 2, ClassID: 1, MemberID: uintPtr(2), Status: models.BookingStatusConfirmed}
+	bookingRepo.Bookings[3] = &models.ClassBooking{ID: 3, ClassID: 2, MemberID: uintPtr(3), Status: models.BookingStatusConfirmed}
 
 	classID := uint(1)
 	req := utils.PageRequest{Page: 1, PerPage: 20}
@@ -361,9 +361,9 @@ func TestBooking_List_FilterByClassID(t *testing.T) {
 func TestBooking_List_FilterByStatus(t *testing.T) {
 	svc, bookingRepo, _, _, _, _ := newBookingSvc(t)
 
-	bookingRepo.Bookings[1] = &models.ClassBooking{ID: 1, ClassID: 1, MemberID: 1, Status: models.BookingStatusConfirmed}
-	bookingRepo.Bookings[2] = &models.ClassBooking{ID: 2, ClassID: 1, MemberID: 2, Status: models.BookingStatusConfirmed}
-	bookingRepo.Bookings[3] = &models.ClassBooking{ID: 3, ClassID: 1, MemberID: 3, Status: models.BookingStatusCancelled}
+	bookingRepo.Bookings[1] = &models.ClassBooking{ID: 1, ClassID: 1, MemberID: uintPtr(1), Status: models.BookingStatusConfirmed}
+	bookingRepo.Bookings[2] = &models.ClassBooking{ID: 2, ClassID: 1, MemberID: uintPtr(2), Status: models.BookingStatusConfirmed}
+	bookingRepo.Bookings[3] = &models.ClassBooking{ID: 3, ClassID: 1, MemberID: uintPtr(3), Status: models.BookingStatusCancelled}
 
 	req := utils.PageRequest{Page: 1, PerPage: 20}
 	results, _, err := svc.List(req, nil, nil, models.BookingStatusConfirmed)
@@ -402,9 +402,9 @@ func TestBooking_ListUpcomingByMember_OnlyConfirmedAndWaitlisted(t *testing.T) {
 	svc, bookingRepo, _, _, _, _ := newBookingSvc(t)
 
 	// memberRepo.Members[1] is already seeded by newBookingSvc.
-	bookingRepo.Bookings[1] = &models.ClassBooking{ID: 1, ClassID: 1, MemberID: 1, Status: models.BookingStatusConfirmed}
-	bookingRepo.Bookings[2] = &models.ClassBooking{ID: 2, ClassID: 1, MemberID: 1, Status: models.BookingStatusWaitlisted}
-	bookingRepo.Bookings[3] = &models.ClassBooking{ID: 3, ClassID: 1, MemberID: 1, Status: models.BookingStatusCancelled}
+	bookingRepo.Bookings[1] = &models.ClassBooking{ID: 1, ClassID: 1, MemberID: uintPtr(1), Status: models.BookingStatusConfirmed}
+	bookingRepo.Bookings[2] = &models.ClassBooking{ID: 2, ClassID: 1, MemberID: uintPtr(1), Status: models.BookingStatusWaitlisted}
+	bookingRepo.Bookings[3] = &models.ClassBooking{ID: 3, ClassID: 1, MemberID: uintPtr(1), Status: models.BookingStatusCancelled}
 
 	req := utils.PageRequest{Page: 1, PerPage: 20}
 	results, _, err := svc.ListUpcomingByMember(1, req)

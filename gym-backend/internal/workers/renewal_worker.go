@@ -113,7 +113,7 @@ func (w *RenewalWorker) expire(sub *models.Subscription) {
 }
 
 func (w *RenewalWorker) expirePastSubscriptions(now time.Time) error {
-	// Find active subscriptions past their end_date with auto_renew = false.
+	// Find active subscriptions past their end_date.
 	subs, err := w.subRepo.FindExpiredActive(now)
 	if err != nil {
 		return err

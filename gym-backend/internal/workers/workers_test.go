@@ -79,33 +79,28 @@ func newRenewalWorker(t *testing.T) (
 	return w, subRepo, memberRepo, auditRepo
 }
 
-func TestRenewalWorker_AutoRenew_ExtendsSubscription(t *testing.T) {
-	w, subRepo, _, _ := newRenewalWorker(t)
+// Auto-renewal was removed, but subscriptions still carry the flag (on by default).
+// It must not keep a finished membership alive: that would keep the door open.
+func TestRenewalWorker_AutoRenewFlag_DoesNotExtend(t *testing.T) {
+	w, subRepo, memberRepo, _ := newRenewalWorker(t)
 
-	now := time.Now()
-	endDate := now.Add(2 * 24 * time.Hour) // expires in 2 days → within 3-day horizon
-
-	planID := uint(1)
-	sub := &models.Subscription{
+	endDate := time.Now().Add(-24 * time.Hour)
+	subRepo.Subs[1] = &models.Subscription{
 		ID:        1,
 		MemberID:  1,
-		PlanID:    planID,
+		PlanID:    1,
 		Status:    models.SubStatusActive,
 		AutoRenew: true,
 		EndDate:   endDate,
-		Plan: models.Plan{
-			ID:                planID,
-			BillingPeriodDays: 30,
-		},
+		Plan:      models.Plan{ID: 1, BillingPeriodDays: 30},
 	}
-	subRepo.Subs[1] = sub
+	memberRepo.Members[1] = testhelpers.ActiveMember(1, 10, nil)
 
 	w.Start(cancelledCtx())
 
-	// EndDate should have been extended by BillingPeriodDays.
-	updated := subRepo.Subs[1]
-	assert.True(t, updated.EndDate.After(endDate), "end date should be extended")
-	assert.Equal(t, models.SubStatusActive, updated.Status)
+	assert.Equal(t, models.SubStatusExpired, subRepo.Subs[1].Status)
+	assert.True(t, subRepo.Subs[1].EndDate.Equal(endDate), "end date should not move")
+	assert.Equal(t, models.MemberStatusExpired, memberRepo.Members[1].MembershipStatus)
 }
 
 func TestRenewalWorker_NoAutoRenew_ExpiredSub_MarksMemberExpired(t *testing.T) {
@@ -168,7 +163,7 @@ func newNotifWorker(t *testing.T) (
 	classRepo   := testhelpers.NewMockClassRepo()
 	bookingRepo := testhelpers.NewMockBookingRepo()
 	notifSvc    := &testhelpers.MockNotifService{}
-	w := workers.NewNotificationWorker(subRepo, memberRepo, classRepo, bookingRepo, notifSvc, silentLogger)
+	w := workers.NewNotificationWorker(subRepo, memberRepo, classRepo, bookingRepo, notifSvc, &testhelpers.MockEmailService{}, silentLogger)
 	return w, subRepo, memberRepo, classRepo, bookingRepo, notifSvc
 }
 
@@ -190,7 +185,7 @@ func TestNotifWorker_ExpiryWarning_7Days_DispatchesNotification(t *testing.T) {
 
 	// At least one expiry-warning notification should have been dispatched (7-day bucket).
 	found := false
-	for _, d := range notifSvc.Dispatched {
+	for _, d := range notifSvc.Sent() {
 		if d.Type == models.NotifSubExpiry7d {
 			found = true
 		}
@@ -216,14 +211,14 @@ func TestNotifWorker_ClassReminder_Dispatches_ForConfirmedBookings(t *testing.T)
 	bookingRepo.Bookings[1] = &models.ClassBooking{
 		ID:       1,
 		ClassID:  1,
-		MemberID: 1,
+		MemberID: uintPtr(1),
 		Status:   models.BookingStatusConfirmed,
 	}
 
 	w.Start(cancelledCtx())
 
 	found := false
-	for _, d := range notifSvc.Dispatched {
+	for _, d := range notifSvc.Sent() {
 		if d.Type == models.NotifClassReminder {
 			found = true
 		}
@@ -248,13 +243,13 @@ func TestNotifWorker_ClassReminder_SkipsWaitlistedBookings(t *testing.T) {
 	bookingRepo.Bookings[1] = &models.ClassBooking{
 		ID:       1,
 		ClassID:  1,
-		MemberID: 1,
+		MemberID: uintPtr(1),
 		Status:   models.BookingStatusWaitlisted, // not confirmed
 	}
 
 	w.Start(cancelledCtx())
 
-	for _, d := range notifSvc.Dispatched {
+	for _, d := range notifSvc.Sent() {
 		assert.NotEqual(t, models.NotifClassReminder, d.Type, "waitlisted member should not get reminder")
 	}
 }
@@ -273,7 +268,7 @@ func TestNotifWorker_ClassReminder_OutsideWindow_NoNotification(t *testing.T) {
 
 	w.Start(cancelledCtx())
 
-	for _, d := range notifSvc.Dispatched {
+	for _, d := range notifSvc.Sent() {
 		assert.NotEqual(t, models.NotifClassReminder, d.Type)
 	}
 }

@@ -3,6 +3,8 @@ package handlers_test
 import (
 	"bytes"
 	"encoding/json"
+	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -66,6 +68,10 @@ func newTestServer(t *testing.T) (*httptest.Server, *testDeps) {
 	// nil db is fine here — only HealthHandler uses it, and we don't call /health in these tests.
 	handler := router.New(
 		cfg, nil,
+		testhelpers.NewMockMemberRepo(),
+		nil, // attendance data
+		slog.New(slog.NewTextHandler(io.Discard, nil)),
+		nil, nil, nil, nil, // permissions, user, staff and trainer data
 		deps.authSvc,
 		deps.memberSvc,
 		deps.planSvc,
@@ -80,6 +86,10 @@ func newTestServer(t *testing.T) (*httptest.Server, *testDeps) {
 		deps.auditSvc,
 		deps.facilitySvc,
 		deps.promoSvc,
+		// The services below are not tested here.
+		nil, nil, nil, nil, nil, nil, nil, nil, nil,
+		nil, nil, nil, nil, nil, nil, nil, nil, nil,
+		nil, nil, nil, nil, nil, nil, nil, nil, nil,
 	)
 
 	srv := httptest.NewServer(handler)
@@ -92,7 +102,7 @@ func adminClaims() *services.Claims {
 	return &services.Claims{
 		UserID:        1,
 		Email:         "admin@gym.com",
-		Role:          constants.RoleAdmin,
+		Role:          constants.RoleOwner,
 		EmailVerified: true,
 	}
 }
@@ -199,6 +209,24 @@ func TestHandler_MemberRole_AdminRoute_Returns403(t *testing.T) {
 	assert.False(t, env["success"].(bool))
 }
 
+// Member logins use the member portal; the staff routes must turn them away.
+func TestHandler_MemberLogin_RefusedOnStaffRoutes(t *testing.T) {
+	srv, deps := newTestServer(t)
+	deps.authSvc.ClaimsToReturn = memberClaims()
+
+	for _, route := range []struct{ method, path string }{
+		{http.MethodGet, "/api/v1/classes"},
+		{http.MethodGet, "/api/v1/classes/1"},
+		{http.MethodPost, "/api/v1/bookings"},
+		{http.MethodGet, "/api/v1/bookings/1"},
+		{http.MethodGet, "/api/v1/promo-codes/validate?code=SAVE10&plan_id=1"},
+	} {
+		resp := doRequest(t, srv, route.method, route.path, nil, "test-token")
+		resp.Body.Close()
+		assert.Equal(t, http.StatusForbidden, resp.StatusCode, "%s %s", route.method, route.path)
+	}
+}
+
 // ─── Plan handler tests ───────────────────────────────────────────────────────
 
 func TestHandler_Plan_List_Success(t *testing.T) {
@@ -299,7 +327,7 @@ func TestHandler_Plan_Create_ManagerForbidden(t *testing.T) {
 func TestHandler_Class_List_Success(t *testing.T) {
 	srv, deps := newTestServer(t)
 
-	deps.authSvc.ClaimsToReturn = memberClaims()
+	deps.authSvc.ClaimsToReturn = managerClaims()
 	deps.classSvc.Classes = []*models.Class{
 		testhelpers.ScheduledClass(1, 20, 5),
 		testhelpers.ScheduledClass(2, 15, 3),
@@ -320,7 +348,7 @@ func TestHandler_Class_List_Success(t *testing.T) {
 func TestHandler_Class_GetByID_Success(t *testing.T) {
 	srv, deps := newTestServer(t)
 
-	deps.authSvc.ClaimsToReturn = memberClaims()
+	deps.authSvc.ClaimsToReturn = managerClaims()
 	deps.classSvc.Class = testhelpers.ScheduledClass(1, 20, 0)
 
 	resp := doRequest(t, srv, http.MethodGet, "/api/v1/classes/1", nil, "test-token")
@@ -378,11 +406,11 @@ func TestHandler_Class_Cancel_AdminOnly(t *testing.T) {
 func TestHandler_Booking_Book_Success(t *testing.T) {
 	srv, deps := newTestServer(t)
 
-	deps.authSvc.ClaimsToReturn = memberClaims()
+	deps.authSvc.ClaimsToReturn = managerClaims()
 	deps.bookingSvc.Booking = &models.ClassBooking{
 		ID:       1,
 		ClassID:  1,
-		MemberID: 1,
+		MemberID: uintPtr(1),
 		Status:   models.BookingStatusConfirmed,
 	}
 
@@ -400,7 +428,7 @@ func TestHandler_Booking_Book_Success(t *testing.T) {
 func TestHandler_Booking_Book_ServiceError(t *testing.T) {
 	srv, deps := newTestServer(t)
 
-	deps.authSvc.ClaimsToReturn = memberClaims()
+	deps.authSvc.ClaimsToReturn = managerClaims()
 	deps.bookingSvc.Err = apperrors.New(http.StatusForbidden, "BKG_012", "Member is not enrolled at the class facility", "")
 
 	resp := doRequest(t, srv, http.MethodPost, "/api/v1/bookings", map[string]interface{}{
@@ -418,11 +446,11 @@ func TestHandler_Booking_Book_ServiceError(t *testing.T) {
 func TestHandler_Booking_GetByID_Success(t *testing.T) {
 	srv, deps := newTestServer(t)
 
-	deps.authSvc.ClaimsToReturn = memberClaims()
+	deps.authSvc.ClaimsToReturn = managerClaims()
 	deps.bookingSvc.Booking = &models.ClassBooking{
 		ID:       1,
 		ClassID:  1,
-		MemberID: 3,
+		MemberID: uintPtr(3),
 		Status:   models.BookingStatusConfirmed,
 	}
 
@@ -437,8 +465,8 @@ func TestHandler_Booking_List_AdminManager(t *testing.T) {
 
 	deps.authSvc.ClaimsToReturn = managerClaims()
 	deps.bookingSvc.Bookings = []*models.ClassBooking{
-		{ID: 1, ClassID: 1, MemberID: 1, Status: models.BookingStatusConfirmed},
-		{ID: 2, ClassID: 1, MemberID: 2, Status: models.BookingStatusWaitlisted},
+		{ID: 1, ClassID: 1, MemberID: uintPtr(1), Status: models.BookingStatusConfirmed},
+		{ID: 2, ClassID: 1, MemberID: uintPtr(2), Status: models.BookingStatusWaitlisted},
 	}
 	deps.bookingSvc.Total = 2
 
@@ -497,7 +525,7 @@ func TestHandler_Member_List_MemberForbidden(t *testing.T) {
 func TestHandler_Promo_Validate_Success(t *testing.T) {
 	srv, deps := newTestServer(t)
 
-	deps.authSvc.ClaimsToReturn = memberClaims()
+	deps.authSvc.ClaimsToReturn = managerClaims()
 	deps.promoSvc.Result = &services.PromoValidationResult{
 		Code:           "SAVE10",
 		DiscountType:   "percentage",
@@ -518,7 +546,7 @@ func TestHandler_Promo_Validate_Success(t *testing.T) {
 func TestHandler_Promo_Validate_InvalidCode(t *testing.T) {
 	srv, deps := newTestServer(t)
 
-	deps.authSvc.ClaimsToReturn = memberClaims()
+	deps.authSvc.ClaimsToReturn = managerClaims()
 	deps.promoSvc.Err = apperrors.New(http.StatusNotFound, "PRO_002", "Promo code not found", "")
 
 	resp := doRequest(t, srv, http.MethodGet, "/api/v1/promo-codes/validate?code=NOSUCHCODE&plan_id=1", nil, "test-token")

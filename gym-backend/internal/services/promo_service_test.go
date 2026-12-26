@@ -37,7 +37,7 @@ func TestPromoValidate_Success_Percentage(t *testing.T) {
 		IsActive:      true,
 	}
 
-	result, err := svc.ValidateForPlan("SAVE10", 1)
+	result, err := svc.ValidateForPlan("SAVE10", 1, 0)
 
 	require.NoError(t, err)
 	assert.Equal(t, float64(999), result.OriginalPrice)
@@ -56,7 +56,7 @@ func TestPromoValidate_Success_FixedAmount(t *testing.T) {
 		IsActive:      true,
 	}
 
-	result, err := svc.ValidateForPlan("FIXED100", 1)
+	result, err := svc.ValidateForPlan("FIXED100", 1, 0)
 
 	require.NoError(t, err)
 	assert.Equal(t, float64(100), result.DiscountAmount)
@@ -66,7 +66,7 @@ func TestPromoValidate_Success_FixedAmount(t *testing.T) {
 func TestPromoValidate_MissingCode(t *testing.T) {
 	svc, _, _ := newPromoSvc(t)
 
-	_, err := svc.ValidateForPlan("", 1)
+	_, err := svc.ValidateForPlan("", 1, 0)
 
 	require.Error(t, err)
 }
@@ -82,7 +82,7 @@ func TestPromoValidate_MissingPlanID(t *testing.T) {
 		IsActive:      true,
 	}
 
-	_, err := svc.ValidateForPlan("SAVE10", 0)
+	_, err := svc.ValidateForPlan("SAVE10", 0, 0)
 
 	require.Error(t, err)
 }
@@ -90,7 +90,7 @@ func TestPromoValidate_MissingPlanID(t *testing.T) {
 func TestPromoValidate_CodeNotFound(t *testing.T) {
 	svc, _, _ := newPromoSvc(t)
 
-	_, err := svc.ValidateForPlan("NOSUCHCODE", 1)
+	_, err := svc.ValidateForPlan("NOSUCHCODE", 1, 0)
 
 	require.Error(t, err)
 	var appErr *apperrors.AppError
@@ -109,7 +109,7 @@ func TestPromoValidate_CodeInactive(t *testing.T) {
 		IsActive:      false,
 	}
 
-	_, err := svc.ValidateForPlan("INACTIVE", 1)
+	_, err := svc.ValidateForPlan("INACTIVE", 1, 0)
 
 	require.Error(t, err)
 	var appErr *apperrors.AppError
@@ -129,7 +129,7 @@ func TestPromoValidate_PlanNotFound(t *testing.T) {
 	}
 
 	// plan_id=999 does not exist in planRepo.
-	_, err := svc.ValidateForPlan("SAVE10", 999)
+	_, err := svc.ValidateForPlan("SAVE10", 999, 0)
 
 	require.Error(t, err)
 	var appErr *apperrors.AppError
@@ -151,10 +151,32 @@ func TestPromoValidate_ExceedsMaxUses(t *testing.T) {
 		CurrentUses:   5,
 	}
 
-	_, err := svc.ValidateForPlan("MAXED", 1)
+	_, err := svc.ValidateForPlan("MAXED", 1, 0)
 
 	require.Error(t, err)
 	var appErr *apperrors.AppError
 	require.ErrorAs(t, err, &appErr)
 	assert.Equal(t, "PRO_007", appErr.Code)
+}
+
+func TestPromoValidate_AlreadyUsedByThisMember(t *testing.T) {
+	svc, promoRepo, _ := newPromoSvc(t)
+
+	promoRepo.ByCode["ONCE"] = &models.PromoCode{
+		ID:               1,
+		Code:             "ONCE",
+		DiscountType:     models.DiscountTypeFixedAmount,
+		DiscountValue:    100,
+		MaxUsesPerMember: 1,
+		IsActive:         true,
+	}
+	promoRepo.MemberUses = map[uint]int64{7: 1}
+
+	_, err := svc.ValidateForPlan("ONCE", 1, 7)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "already used")
+
+	result, err := svc.ValidateForPlan("ONCE", 1, 8)
+	require.NoError(t, err)
+	assert.Equal(t, float64(100), result.DiscountAmount)
 }
