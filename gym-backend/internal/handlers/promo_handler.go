@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"gym-backend/internal/apperrors"
+	"gym-backend/internal/constants"
 	"gym-backend/internal/middleware"
 	"gym-backend/internal/repositories"
 	"gym-backend/internal/response"
@@ -127,7 +128,7 @@ func (h *PromoHandler) Deactivate(w http.ResponseWriter, r *http.Request) {
 	response.JSON(w, r, http.StatusOK, map[string]string{"message": "Promo code deactivated"})
 }
 
-// GET /api/v1/promo-codes/validate?code=SAVE10&plan_id=1
+// GET /api/v1/promo-codes/validate?code=SAVE10&plan_id=1&member_id=2
 func (h *PromoHandler) Validate(w http.ResponseWriter, r *http.Request) {
 	code := r.URL.Query().Get("code")
 	planIDStr := r.URL.Query().Get("plan_id")
@@ -138,7 +139,13 @@ func (h *PromoHandler) Validate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	result, err := h.promoSvc.ValidateForPlan(code, uint(planID))
+	// Staff may name the member being sold to. A member's own login may not ask about others.
+	var memberID uint64
+	if claims := middleware.ClaimsFromContext(r.Context()); claims != nil && claims.Role != constants.RoleMember {
+		memberID, _ = strconv.ParseUint(r.URL.Query().Get("member_id"), 10, 64)
+	}
+
+	result, err := h.promoSvc.ValidateForPlan(code, uint(planID), uint(memberID))
 	if err != nil {
 		response.Error(w, r, err)
 		return

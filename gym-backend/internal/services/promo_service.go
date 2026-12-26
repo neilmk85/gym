@@ -59,7 +59,7 @@ type PromoService interface {
 	List(req utils.PageRequest, facilityID *uint, activeOnly bool) ([]*models.PromoCode, int64, error)
 	Update(id uint, req UpdatePromoCodeRequest) (*models.PromoCode, error)
 	Deactivate(id uint, actorID uint) error
-	ValidateForPlan(code string, planID uint) (*PromoValidationResult, error)
+	ValidateForPlan(code string, planID, memberID uint) (*PromoValidationResult, error)
 }
 
 type promoService struct {
@@ -224,7 +224,9 @@ func (s *promoService) Deactivate(id uint, actorID uint) error {
 	return nil
 }
 
-func (s *promoService) ValidateForPlan(code string, planID uint) (*PromoValidationResult, error) {
+// ValidateForPlan says what a code would take off a plan, or why it is refused.
+// With a memberID it also checks how often that member has used the code.
+func (s *promoService) ValidateForPlan(code string, planID, memberID uint) (*PromoValidationResult, error) {
 	if code == "" {
 		return nil, apperrors.ErrValidation("code is required")
 	}
@@ -263,6 +265,16 @@ func (s *promoService) ValidateForPlan(code string, planID uint) (*PromoValidati
 
 	if !promoCoversPlan(pc, planID) {
 		return nil, apperrors.New(http.StatusConflict, "PRO_008", "Promo code is not applicable to this plan", "")
+	}
+
+	if memberID != 0 {
+		used, err := s.promoRepo.CountUsageByMember(pc.ID, memberID)
+		if err != nil {
+			return nil, apperrors.ErrInternal
+		}
+		if int(used) >= pc.MaxUsesPerMember {
+			return nil, apperrors.New(http.StatusConflict, "PRO_005", "Promo code already used by this member", "")
+		}
 	}
 
 	originalPrice := plan.PriceAmount

@@ -15,6 +15,7 @@ import { subscriptionsApi } from '@/api/subscriptions.api'
 import { plansApi } from '@/api/plans.api'
 import { QUERY_KEYS } from '@/lib/constants'
 import { formatCurrency } from '@/lib/utils'
+import { usePromoCheck } from '@/hooks/usePromoCheck'
 
 const schema = z.object({
   member_id: z.coerce.number().int().positive('Member ID required'),
@@ -62,16 +63,19 @@ export default function SubscriptionFormPage() {
   const maxDiscountPercent: number = selectedPlan?.max_discount_percent ?? 0
   const price: number = selectedPlan?.price_amount ?? 0
   const maxDiscountAmount = price > 0 ? (price * maxDiscountPercent) / 100 : 0
-  const finalAmount = Math.max(0, price - Number(watchedDiscount))
+  // The server takes the promo discount off on top of the one typed by hand.
+  const promo = usePromoCheck(watch('promo_code') ?? '', selectedPlan?.id, Number(watch('member_id')) || undefined)
+  const finalAmount = Math.round(Math.max(0, price - Number(watchedDiscount) - promo.discount) * 100) / 100
   const discountExceedsMax = maxDiscountPercent > 0 && Number(watchedDiscount) > maxDiscountAmount
 
   const mutation = useMutation({
     mutationFn: (data: FormValues) => {
       if (discountExceedsMax) {
-        throw new Error(`Discount cannot exceed ₹${maxDiscount.toLocaleString('en-IN')} for this plan`)
+        throw new Error(`Discount cannot exceed ₹${maxDiscountAmount.toLocaleString('en-IN')} for this plan`)
       }
       return subscriptionsApi.create({
         ...data,
+        promo_code: data.promo_code?.trim() || undefined,
         manual_discount_amount: data.manual_discount_amount || 0,
       })
     },
@@ -136,7 +140,7 @@ export default function SubscriptionFormPage() {
                 </Label>
                 {selectedPlan && price > 0 && (
                   <span className="text-xs text-muted-foreground">
-                    Final: <span className={`font-semibold ${Number(watchedDiscount) > 0 ? 'text-emerald-600' : 'text-foreground'}`}>
+                    Final: <span className={`font-semibold ${finalAmount < price ? 'text-emerald-600' : 'text-foreground'}`}>
                       {formatCurrency(finalAmount)}
                     </span>
                   </span>
@@ -166,7 +170,14 @@ export default function SubscriptionFormPage() {
 
             <div className="space-y-1.5">
               <Label>Promo Code</Label>
-              <Input {...register('promo_code')} placeholder="SAVE10" />
+              <Input
+                {...register('promo_code')}
+                placeholder="SAVE10"
+                className={`uppercase ${promo.refusal ? 'border-destructive focus-visible:ring-destructive' : ''}`}
+              />
+              <p aria-live="polite" className={`text-xs ${promo.refusal ? 'text-destructive' : promo.applied ? 'text-emerald-600' : 'text-muted-foreground'}`}>
+                {promo.refusal || (promo.applied ? `${formatCurrency(promo.discount)} off applied` : promo.checking ? 'Checking code…' : '')}
+              </p>
             </div>
 
             <div className="grid grid-cols-2 gap-4">
@@ -182,7 +193,7 @@ export default function SubscriptionFormPage() {
 
             <div className="flex justify-end gap-2 pt-2">
               <Button type="button" variant="outline" onClick={() => navigate('/memberships')}>Cancel</Button>
-              <Button type="submit" disabled={mutation.isPending || discountExceedsMax}>
+              <Button type="submit" disabled={mutation.isPending || discountExceedsMax || promo.checking || !!promo.refusal}>
                 {mutation.isPending ? 'Creating...' : 'Create Membership'}
               </Button>
             </div>

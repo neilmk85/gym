@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { subscriptionsApi } from '@/api/subscriptions.api'
 import { plansApi } from '@/api/plans.api'
 import { paymentsApi } from '@/api/payments.api'
+import { usePromoCheck } from '@/hooks/usePromoCheck'
 import type { Plan } from '@/types/plan.types'
 import type { Subscription } from '@/types/subscription.types'
 import {
@@ -30,7 +31,8 @@ function formatDate(d: string | undefined) {
 }
 
 function fmtCurrency(n: number) {
-  return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n)
+  // Paise are shown only when a percentage discount leaves some.
+  return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }).format(n)
 }
 
 function initials(name: string) {
@@ -116,7 +118,10 @@ export default function MembershipRenewalPage() {
   const planPrice = activePlan?.price_amount ?? 0
   const billingDays = activePlan?.billing_period_days ?? 30
   const endDate = addDays(startDate, billingDays)
-  const finalAmount = Math.max(0, planPrice - discountAmount)
+  const memberId = oldSub?.member_id
+  // The server takes the promo discount off on top of the one typed by hand.
+  const promo = usePromoCheck(promoCode, activePlan?.id, memberId)
+  const finalAmount = Math.round(Math.max(0, planPrice - discountAmount - promo.discount) * 100) / 100
 
   // Auto-fill amount paid to net payable whenever it changes (plan/discount switch).
   // userEditedPay1 tracks whether the user has manually changed the field so we
@@ -134,8 +139,6 @@ export default function MembershipRenewalPage() {
     return `${sub.member.user.first_name ?? ''} ${sub.member.user.last_name ?? ''}`.trim()
   }, [oldSub])
 
-  const memberId = oldSub?.member_id
-
   const totalPaid = isSplit
     ? (Number(pay1Amount) || 0) + (Number(pay2Amount) || 0)
     : Number(pay1Amount) || 0
@@ -145,6 +148,8 @@ export default function MembershipRenewalPage() {
     !!activePlan &&
     !!memberId &&
     startDate &&
+    !promo.checking &&
+    !promo.refusal &&
     (isSplit
       ? (Number(pay1Amount) || 0) > 0 || (Number(pay2Amount) || 0) > 0
       : true)
@@ -157,7 +162,7 @@ export default function MembershipRenewalPage() {
         plan_id: activePlan!.id,
         start_date: startDate,
         manual_discount_amount: discountAmount,
-        promo_code: promoCode || undefined,
+        promo_code: promoCode.trim() || undefined,
       })
 
       const promises: Promise<unknown>[] = []
@@ -227,6 +232,11 @@ export default function MembershipRenewalPage() {
     )
   }
 
+  const endsOn = String(oldSub.end_date ?? '').slice(0, 10)
+  const hasEnded = oldSub.status === 'expired' || endsOn < new Date().toLocaleDateString('en-CA')
+  const badge =
+    oldSub.status === 'cancelled' ? 'Cancelled' : hasEnded ? 'Expired' : oldSub.status === 'paused' ? 'Paused' : 'Active'
+
   const steps = [
     { label: 'Plan',     done: !!activePlan },
     { label: 'Pricing',  done: !!activePlan },
@@ -253,8 +263,12 @@ export default function MembershipRenewalPage() {
                 <span className="text-gray-300">·</span>
                 <span>{oldSub.plan?.name}</span>
                 <span className="text-gray-300">·</span>
-                <span>ended {formatDate(oldSub.end_date as string)}</span>
-                <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-red-100 text-red-600 dark:bg-red-900/40 dark:text-red-400">Expired</span>
+                <span>{hasEnded ? 'ended' : 'ends'} {formatDate(oldSub.end_date as string)}</span>
+                <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold ${badge === 'Active'
+                  ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400'
+                  : badge === 'Paused'
+                    ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400'
+                    : 'bg-red-100 text-red-600 dark:bg-red-900/40 dark:text-red-400'}`}>{badge}</span>
               </div>
             </div>
           </div>
@@ -394,8 +408,11 @@ export default function MembershipRenewalPage() {
                       value={promoCode}
                       onChange={e => setPromoCode(e.target.value.toUpperCase())}
                       placeholder="Optional"
-                      className="w-full h-9 px-3 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-[#00B4D8] uppercase"
+                      className={`w-full h-9 px-3 rounded-lg border bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-[#00B4D8] uppercase ${promo.refusal ? 'border-red-400' : 'border-gray-300 dark:border-gray-700'}`}
                     />
+                    <p aria-live="polite" className={`mt-1 text-xs ${promo.refusal ? 'text-red-600 dark:text-red-400' : promo.applied ? 'text-green-600' : 'text-gray-400'}`}>
+                      {promo.refusal || (promo.applied ? `${fmtCurrency(promo.discount)} off applied` : promo.checking ? 'Checking code…' : '')}
+                    </p>
                   </div>
                 </div>
 
@@ -462,6 +479,9 @@ export default function MembershipRenewalPage() {
                           placeholder={String(finalAmount)}
                           className="w-full h-9 px-3 rounded-lg border-2 border-[#1D9BF0] bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-[#1D9BF0]"
                         />
+                        {balanceDue < 0 && (
+                          <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">{fmtCurrency(-balanceDue)} more than the net payable</p>
+                        )}
                       </div>
                       <div>
                         <label className="block text-xs font-medium text-gray-500 mb-1">Payment Date</label>
@@ -651,6 +671,9 @@ export default function MembershipRenewalPage() {
                     {discountAmount > 0 && (
                       <Row label="Discount" value={`− ${fmtCurrency(discountAmount)}`} valueClass="text-green-600" />
                     )}
+                    {promo.applied && (
+                      <Row label={`Promo ${promo.applied.code}`} value={`− ${fmtCurrency(promo.discount)}`} valueClass="text-green-600" />
+                    )}
                     <div className="flex items-center justify-between pt-1">
                       <span className="font-semibold text-gray-900 dark:text-gray-100">Net Payable</span>
                       <span className="text-lg font-bold text-[#007a99]">{fmtCurrency(finalAmount)}</span>
@@ -696,7 +719,11 @@ export default function MembershipRenewalPage() {
 
               {!canRenew && activePlan && (
                 <p className="text-xs text-center text-gray-400">
-                  {!activePlan ? 'Select a plan' : 'Fill in the payment details to continue'}
+                  {promo.refusal
+                    ? 'Fix or clear the promo code to continue'
+                    : promo.checking
+                      ? 'Checking the promo code…'
+                      : 'Fill in the payment details to continue'}
                 </p>
               )}
             </div>
